@@ -20,7 +20,7 @@ from aiogram.types import (
 from .config import Settings
 from .db import Database
 from .i18n import tr
-from .icon_library import ICON_CATALOG, build_icon_pack_assets, find_icon_key
+from .icon_library import ICON_PACKS, build_icon_pack_assets, find_icon_pack_key
 from .keyboards import (
     anim_picker_kb,
     append_picker_kb,
@@ -392,17 +392,23 @@ def build_router(
         prefs = await db.ensure_user(uid)
         parts = (message.text or "").split(maxsplit=1)
         if len(parts) > 1:
-            key = find_icon_key(parts[1])
+            key = find_icon_pack_key(parts[1])
             if key:
-                spec, _tiles, preview = await asyncio.to_thread(build_icon_pack_assets, key, renderer.fonts, False)
-                await message.answer_photo(
-                    BufferedInputFile(preview, filename=f"{key}_icons.png"),
-                    caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> — {len(_tiles)} icons ready!\nChoose Custom Emoji (100×100) or Sticker Pack (512×512):",
-                    reply_markup=icon_preview_kb(prefs.lang, key),
-                )
+                wait_msg = await message.answer("⏳ Fetching real icon artwork…")
+                try:
+                    spec, tiles, preview = await build_icon_pack_assets(key, as_sticker=False)
+                    await wait_msg.delete()
+                    await message.answer_photo(
+                        BufferedInputFile(preview, filename=f"{key}_icons.png"),
+                        caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> ({len(tiles)} icons)\n{html.escape(spec.description)}",
+                        reply_markup=icon_preview_kb(prefs.lang, key),
+                    )
+                except Exception as exc:
+                    await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
                 return
         await message.answer(
-            "🗂 <b>Ethiopian Banks, Telegram, Social & JOIN BIRR Icons</b>\nTap any brand (or type <code>telegram</code>, <code>telebirr</code>, <code>cbe</code>, <code>boa</code>, <code>joinbirr</code>):",
+            "🗂 <b>Real Icon Packs (Exchangers, Bot Devs, Channel Owners & JOIN BIRR)</b>\n"
+            "Tap a pack below, or send a keyword (<code>crypto</code>, <code>trading</code>, <code>botdev</code>, <code>channel</code>, <code>joinbirr</code>):",
             reply_markup=icons_menu_kb(prefs.lang),
         )
 
@@ -530,16 +536,21 @@ def build_router(
                 await _run_import_pack(message, bot, db, uid, prefs.lang, names[0])
             return
 
-        # Auto-match icon keywords (telegram, telebirr, cbe, boa, joinbirr, etc.)!
-        icon_key = find_icon_key(raw)
+        # Auto-match real icon pack keywords (joinbirr, crypto, trading, botdev, channel)!
+        icon_key = find_icon_pack_key(raw)
         if icon_key:
             await db.set_pending_action(uid, None)
-            spec, _tiles, preview = await asyncio.to_thread(build_icon_pack_assets, icon_key, renderer.fonts, False)
-            await message.answer_photo(
-                BufferedInputFile(preview, filename=f"{icon_key}_icons.png"),
-                caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> — {len(_tiles)} icons ready!\nChoose Custom Emoji (100×100), Sticker Pack (512×512), or Text Banner:",
-                reply_markup=icon_preview_kb(prefs.lang, icon_key),
-            )
+            wait_msg = await message.answer("⏳ Fetching real icon artwork…")
+            try:
+                spec, tiles, preview = await build_icon_pack_assets(icon_key, as_sticker=False)
+                await wait_msg.delete()
+                await message.answer_photo(
+                    BufferedInputFile(preview, filename=f"{icon_key}_icons.png"),
+                    caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> ({len(tiles)} icons)\n{html.escape(spec.description)}",
+                    reply_markup=icon_preview_kb(prefs.lang, icon_key),
+                )
+            except Exception as exc:
+                await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
             return
 
         if len(raw) > settings.max_text_len:
@@ -575,31 +586,36 @@ def build_router(
         if action == "menu":
             await callback.answer()
             await callback.message.answer(
-                "🗂 <b>Ethiopian Banks, Telegram, Social & JOIN BIRR Icons</b>\nTap any brand:",
+                "🗂 <b>Real Icon Packs (Exchangers, Bot Devs, Channel Owners & JOIN BIRR)</b>\nTap a pack:",
                 reply_markup=icons_menu_kb(lang),
             )
             return
 
         key = parts[2] if len(parts) > 2 else ""
-        if key not in ICON_CATALOG:
-            await callback.answer("Icon not found", show_alert=True)
+        if key not in ICON_PACKS:
+            await callback.answer("Icon pack not found", show_alert=True)
             return
 
         if action == "show":
-            await callback.answer("🎨")
-            spec, _tiles, preview = await asyncio.to_thread(build_icon_pack_assets, key, renderer.fonts, False)
-            await callback.message.answer_photo(
-                BufferedInputFile(preview, filename=f"{key}_icons.png"),
-                caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> — {len(_tiles)} icons ready!\nChoose Custom Emoji (100×100) or Sticker Pack (512×512):",
-                reply_markup=icon_preview_kb(lang, key),
-            )
+            await callback.answer("⏳")
+            wait_msg = await callback.message.answer("⏳ Fetching real icon artwork…")
+            try:
+                spec, tiles, preview = await build_icon_pack_assets(key, as_sticker=False)
+                await wait_msg.delete()
+                await callback.message.answer_photo(
+                    BufferedInputFile(preview, filename=f"{key}_icons.png"),
+                    caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> ({len(tiles)} icons)\n{html.escape(spec.description)}",
+                    reply_markup=icon_preview_kb(lang, key),
+                )
+            except Exception as exc:
+                await wait_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
             return
 
         if action == "text":
             await callback.answer()
-            spec = ICON_CATALOG[key]
+            spec = ICON_PACKS[key]
             opts = RenderOptions(
-                text=spec.title.split("(")[0].strip() if key != "joinbirr" else "JOIN BIRR",
+                text="JOIN BIRR" if key == "joinbirr" else spec.title.split("(")[0].strip()[:24],
                 mode="banner",
                 style="pill",
                 color="emerald" if key == "joinbirr" else "diamond",
@@ -615,10 +631,10 @@ def build_router(
             as_sticker = action == "sticker"
             await callback.answer("⏳")
             status_msg = await callback.message.answer(
-                f"⏳ Building <b>{html.escape(ICON_CATALOG[key].title)}</b> {'Sticker' if as_sticker else 'Custom Emoji'} pack…"
+                f"⏳ Building <b>{html.escape(ICON_PACKS[key].title)}</b> {'Sticker' if as_sticker else 'Custom Emoji'} pack…"
             )
             try:
-                spec, tiles, _preview = await asyncio.to_thread(build_icon_pack_assets, key, renderer.fonts, as_sticker)
+                spec, tiles, _preview = await build_icon_pack_assets(key, as_sticker=as_sticker)
                 stype = "regular" if as_sticker else "custom_emoji"
                 pack_title = build_pack_title(
                     f"{spec.title} {'Stickers' if as_sticker else 'Emojis'}",

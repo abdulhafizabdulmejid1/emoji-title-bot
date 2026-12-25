@@ -361,50 +361,11 @@ def photo_grid_kb(lang: str) -> InlineKeyboardMarkup:
 def icons_menu_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(text="💰 JOIN BIRR Logo", callback_data="ic:show:joinbirr"),
-                InlineKeyboardButton(text="✈️ Telegram (8)", callback_data="ic:show:telegram"),
-            ],
-            [
-                InlineKeyboardButton(text="💚 Telebirr", callback_data="ic:show:telebirr"),
-                InlineKeyboardButton(text="🏦 CBE", callback_data="ic:show:cbe"),
-                InlineKeyboardButton(text="🦁 BOA", callback_data="ic:show:boa"),
-            ],
-            [
-                InlineKeyboardButton(text="🏛 Dashen", callback_data="ic:show:dashen"),
-                InlineKeyboardButton(text="🏦 Awash", callback_data="ic:show:awash"),
-                InlineKeyboardButton(text="📱 M-Pesa", callback_data="ic:show:mpesa"),
-            ],
-            [
-                InlineKeyboardButton(text="⚡ Chapa", callback_data="ic:show:chapa"),
-                InlineKeyboardButton(text="📡 EthioTel", callback_data="ic:show:ethiotelecom"),
-                InlineKeyboardButton(text="🪙 ETB Birr", callback_data="ic:show:birr"),
-            ],
-            [
-                InlineKeyboardButton(text="🇪🇹 Ethiopia", callback_data="ic:show:ethiopia"),
-                InlineKeyboardButton(text="▶️ YouTube", callback_data="ic:show:youtube"),
-                InlineKeyboardButton(text="🎵 TikTok", callback_data="ic:show:tiktok"),
-            ],
-            [
-                InlineKeyboardButton(text="📸 Instagram", callback_data="ic:show:instagram"),
-                InlineKeyboardButton(text="💬 WhatsApp", callback_data="ic:show:whatsapp"),
-                InlineKeyboardButton(text="💎 Diamond", callback_data="ic:show:diamond"),
-            ],
-            [
-                InlineKeyboardButton(text="🏦 Coop", callback_data="ic:show:coop"),
-                InlineKeyboardButton(text="🏦 Hibret", callback_data="ic:show:hibret"),
-                InlineKeyboardButton(text="🏦 Zemen", callback_data="ic:show:zemen"),
-            ],
-            [
-                InlineKeyboardButton(text="🐝 Nib", callback_data="ic:show:nib"),
-                InlineKeyboardButton(text="☕ Bunna", callback_data="ic:show:bunna"),
-                InlineKeyboardButton(text="🌊 Abay", callback_data="ic:show:abay"),
-            ],
-            [
-                InlineKeyboardButton(text="🏦 Wegagen", callback_data="ic:show:wegagen"),
-                InlineKeyboardButton(text="🌸 Enat", callback_data="ic:show:enat"),
-                InlineKeyboardButton(text="💳 ArifPay", callback_data="ic:show:arifpay"),
-            ],
+            [InlineKeyboardButton(text="💰 JOIN BIRR Logo (6)", callback_data="ic:show:joinbirr")],
+            [InlineKeyboardButton(text="💱 Crypto & Exchangers (12 Real Logos)", callback_data="ic:show:crypto")],
+            [InlineKeyboardButton(text="📈 P2P Trading & Escrow 3D (12)", callback_data="ic:show:trading")],
+            [InlineKeyboardButton(text="🤖 Bot Developer 3D (12)", callback_data="ic:show:botdev")],
+            [InlineKeyboardButton(text="📢 Channel Owner 3D (12)", callback_data="ic:show:channel")],
         ]
     )
 
