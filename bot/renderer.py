@@ -343,37 +343,33 @@ def _render_styled_canvas(
     margin_y = 66 if style in ("pill", "rounded", "square", "ticket") else (56 if style == "ribbon" else (22 if has_bg else 20))
 
     if style == "pill":
-        # Exact clean flat capsule pill (matching last sticker in recording: #4B9DD7 + crisp white text!)
+        # Exact horizontal gradient pill (sampled directly from user's reference: #2C88CF -> #57ABE7)
         pill_box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = (h - 2 * margin_y) // 2
         pill_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(pill_mask).rounded_rectangle(pill_box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(pill_mask, (*bg1, 255)))
+        canvas.alpha_composite(_colorize_mask(pill_mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
 
     elif style == "rounded":
-        # Clean flat rounded box (00:46 in recording)
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(38, (h - 2 * margin_y) // 4)
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, (*bg1, 255)))
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
 
     elif style == "square":
-        # Crisp box / rectangle (00:42 in recording)
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).rounded_rectangle(box, radius=6, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, (*bg1, 255)))
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
 
     elif style == "ticket":
-        # Notched stamp / ticket badge (00:36 in recording)
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         mask = Image.new("L", (w, h), 0)
         md = ImageDraw.Draw(mask)
         md.rounded_rectangle(box, radius=20, fill=255)
         notch_r = 22
         mid_y = h // 2
-        # Corner scallops & side notches cut cleanly to alpha=0
         for cx, cy in [
             (margin_x, margin_y),
             (w - margin_x, margin_y),
@@ -383,7 +379,7 @@ def _render_styled_canvas(
             (w - margin_x, mid_y),
         ]:
             md.ellipse((cx - notch_r, cy - notch_r, cx + notch_r, cy + notch_r), fill=0)
-        canvas.alpha_composite(_colorize_mask(mask, (*bg1, 255)))
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
 
     elif style == "ribbon":
         # Waving curved ribbon banner (00:24 in recording)

@@ -74,14 +74,14 @@ async def run_bot() -> None:
 
     await bot.set_my_commands(
         [
-            BotCommand(command="start", description="Main menu / ዋና ማውጫ"),
-            BotCommand(command="create", description="Create animated emoji / ኢሞጂ ፍጠር"),
-            BotCommand(command="import", description="Import t.me/addemoji pack / ፓክ አስገባ"),
-            BotCommand(command="merge", description="Merge 2+ emoji packs / ፓኮች አዋህድ"),
-            BotCommand(command="my_emoji", description="My packs & Emoji IDs / የኔ ፓኮች"),
-            BotCommand(command="styles", description="Styles & Diamond Ice / ቅጦች & ቀለም"),
-            BotCommand(command="settings", description="Language & defaults / ቅንብሮች"),
-            BotCommand(command="help", description="Usage guide / እርዳታ"),
+            BotCommand(command="start", description="Start / Simple text-to-emoji"),
+            BotCommand(command="icons", description="Telegram, Telebirr, CBE, BOA & JOIN BIRR icons"),
+            BotCommand(command="create", description="Create emoji banner / ኢሞጂ ፍጠር"),
+            BotCommand(command="import", description="Import t.me/addemoji pack"),
+            BotCommand(command="merge", description="Merge 2+ emoji packs"),
+            BotCommand(command="my_emoji", description="My packs & Emoji IDs"),
+            BotCommand(command="settings", description="Language & defaults"),
+            BotCommand(command="help", description="Usage guide"),
         ]
     )
 

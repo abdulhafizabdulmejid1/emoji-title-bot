@@ -20,6 +20,7 @@ from aiogram.types import (
 from .config import Settings
 from .db import Database
 from .i18n import tr
+from .icon_library import ICON_CATALOG, build_icon_pack_assets, find_icon_key
 from .keyboards import (
     anim_picker_kb,
     append_picker_kb,
@@ -29,6 +30,8 @@ from .keyboards import (
     confirm_delete_kb,
     fmt_picker_kb,
     font_picker_kb,
+    icon_preview_kb,
+    icons_menu_kb,
     main_menu_kb,
     merge_picker_kb,
     mode_picker_kb,
@@ -381,6 +384,28 @@ def build_router(
         await _set_merge_selection(uid, set())
         await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=merge_picker_kb(prefs.lang, packs, set()))
 
+    @router.message(Command("icons", "icon"))
+    async def cmd_icons(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) > 1:
+            key = find_icon_key(parts[1])
+            if key:
+                spec, _tiles, preview = await asyncio.to_thread(build_icon_pack_assets, key, renderer.fonts, False)
+                await message.answer_photo(
+                    BufferedInputFile(preview, filename=f"{key}_icons.png"),
+                    caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> — {len(_tiles)} icons ready!\nChoose Custom Emoji (100×100) or Sticker Pack (512×512):",
+                    reply_markup=icon_preview_kb(prefs.lang, key),
+                )
+                return
+        await message.answer(
+            "🗂 <b>Ethiopian Banks, Telegram, Social & JOIN BIRR Icons</b>\nTap any brand (or type <code>telegram</code>, <code>telebirr</code>, <code>cbe</code>, <code>boa</code>, <code>joinbirr</code>):",
+            reply_markup=icons_menu_kb(prefs.lang),
+        )
+
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
         if not await guard_message(message):
@@ -505,6 +530,18 @@ def build_router(
                 await _run_import_pack(message, bot, db, uid, prefs.lang, names[0])
             return
 
+        # Auto-match icon keywords (telegram, telebirr, cbe, boa, joinbirr, etc.)!
+        icon_key = find_icon_key(raw)
+        if icon_key:
+            await db.set_pending_action(uid, None)
+            spec, _tiles, preview = await asyncio.to_thread(build_icon_pack_assets, icon_key, renderer.fonts, False)
+            await message.answer_photo(
+                BufferedInputFile(preview, filename=f"{icon_key}_icons.png"),
+                caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> — {len(_tiles)} icons ready!\nChoose Custom Emoji (100×100), Sticker Pack (512×512), or Text Banner:",
+                reply_markup=icon_preview_kb(prefs.lang, icon_key),
+            )
+            return
+
         if len(raw) > settings.max_text_len:
             await message.answer(tr(prefs.lang, "text_too_long", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
             return
@@ -523,6 +560,112 @@ def build_router(
         )
         await db.save_draft(uid, opts)
         await _send_or_update_preview(message, renderer, prefs.lang, opts, edit_existing=False)
+
+    # ---------- Icon & Sticker Library callbacks ----------
+    @router.callback_query(F.data.startswith("ic:"))
+    async def cb_icons(callback: CallbackQuery, bot: Bot) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        lang = prefs.lang
+        parts = callback.data.split(":", 2)
+        action = parts[1]
+
+        if action == "menu":
+            await callback.answer()
+            await callback.message.answer(
+                "🗂 <b>Ethiopian Banks, Telegram, Social & JOIN BIRR Icons</b>\nTap any brand:",
+                reply_markup=icons_menu_kb(lang),
+            )
+            return
+
+        key = parts[2] if len(parts) > 2 else ""
+        if key not in ICON_CATALOG:
+            await callback.answer("Icon not found", show_alert=True)
+            return
+
+        if action == "show":
+            await callback.answer("🎨")
+            spec, _tiles, preview = await asyncio.to_thread(build_icon_pack_assets, key, renderer.fonts, False)
+            await callback.message.answer_photo(
+                BufferedInputFile(preview, filename=f"{key}_icons.png"),
+                caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> — {len(_tiles)} icons ready!\nChoose Custom Emoji (100×100) or Sticker Pack (512×512):",
+                reply_markup=icon_preview_kb(lang, key),
+            )
+            return
+
+        if action == "text":
+            await callback.answer()
+            spec = ICON_CATALOG[key]
+            opts = RenderOptions(
+                text=spec.title.split("(")[0].strip() if key != "joinbirr" else "JOIN BIRR",
+                mode="banner",
+                style="pill",
+                color="emerald" if key == "joinbirr" else "diamond",
+                font="bold",
+                fmt="static",
+                animation="none",
+            )
+            await db.save_draft(uid, opts)
+            await _send_or_update_preview(callback.message, renderer, lang, opts, edit_existing=False)
+            return
+
+        if action in ("emoji", "sticker"):
+            as_sticker = action == "sticker"
+            await callback.answer("⏳")
+            status_msg = await callback.message.answer(
+                f"⏳ Building <b>{html.escape(ICON_CATALOG[key].title)}</b> {'Sticker' if as_sticker else 'Custom Emoji'} pack…"
+            )
+            try:
+                spec, tiles, _preview = await asyncio.to_thread(build_icon_pack_assets, key, renderer.fonts, as_sticker)
+                stype = "regular" if as_sticker else "custom_emoji"
+                pack_title = build_pack_title(
+                    f"{spec.title} {'Stickers' if as_sticker else 'Emojis'}",
+                    settings.watermark_suffix,
+                )
+
+                async def on_prog(done: int, total: int) -> None:
+                    try:
+                        await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
+                    except TelegramBadRequest:
+                        pass
+
+                short_name, count, items = await upload_new_emoji_pack(
+                    bot=bot,
+                    user_id=uid,
+                    bot_username=bot_username,
+                    title=pack_title,
+                    tiles=tiles,
+                    needs_repainting=False,
+                    sticker_type=stype,
+                    on_progress=on_prog,
+                )
+                await db.record_pack(
+                    uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items]
+                )
+                saved = await db.get_pack_by_short_name(uid, short_name)
+                link_kind = "addstickers" if as_sticker else "addemoji"
+                link = f"https://t.me/{link_kind}/{short_name}"
+                await status_msg.edit_text(
+                    f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
+                    f"🧩 Items: <b>{count}</b> ({'512×512 Sticker' if as_sticker else '100×100 Custom Emoji'})\n"
+                    f"🔗 {link}",
+                    reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None)
+                    if not as_sticker
+                    else None,
+                    disable_web_page_preview=True,
+                )
+                if as_sticker:
+                    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+                    await status_msg.edit_reply_markup(
+                        reply_markup=InlineKeyboardMarkup(
+                            inline_keyboard=[[InlineKeyboardButton(text="➕ Add Sticker Pack", url=link)]]
+                        )
+                    )
+            except Exception as exc:
+                logger.exception("Icon pack build failed for %s", key)
+                await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])))
 
     # ---------- Navigation ----------
     @router.callback_query(F.data.startswith("nav:"))

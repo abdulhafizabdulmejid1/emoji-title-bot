@@ -290,14 +290,16 @@ async def upload_new_emoji_pack(
     title: str,
     tiles: list[RenderedEmoji],
     needs_repainting: bool = False,
+    sticker_type: str = "custom_emoji",
     on_progress: Callable[[int, int], Awaitable[None]] | None = None,
     on_flood: Callable[[int], Awaitable[None]] | None = None,
 ) -> tuple[str, int, list[CustomEmojiInfo]]:
-    """Create a Telegram custom emoji set, upload all tiles, and confirm via getStickerSet + getCustomEmojiStickers."""
+    """Create a Telegram custom_emoji or regular sticker set, upload all tiles, and confirm via getStickerSet."""
     if not tiles:
-        raise ValueError("Cannot create an empty emoji pack.")
-    if len(tiles) > TELEGRAM_MAX_PACK_SIZE:
-        tiles = tiles[:TELEGRAM_MAX_PACK_SIZE]
+        raise ValueError("Cannot create an empty emoji/sticker pack.")
+    max_cap = 120 if sticker_type == "regular" else TELEGRAM_MAX_PACK_SIZE
+    if len(tiles) > max_cap:
+        tiles = tiles[:max_cap]
 
     short_name = build_pack_short_name(title, bot_username)
     first_batch = [_to_input_sticker(t) for t in tiles[:TELEGRAM_INITIAL_BATCH]]
@@ -308,8 +310,8 @@ async def upload_new_emoji_pack(
             name=short_name,
             title=title[:64],
             stickers=first_batch,
-            sticker_type="custom_emoji",
-            needs_repainting=True if needs_repainting else None,
+            sticker_type=sticker_type,
+            needs_repainting=True if (needs_repainting and sticker_type == "custom_emoji") else None,
         ),
         on_flood=on_flood,
     )
@@ -331,13 +333,30 @@ async def upload_new_emoji_pack(
             on_flood=on_flood,
         )
         if not ok:
-            raise RuntimeError(f"Telegram rejected emoji #{uploaded + 1} during addStickerToSet.")
+            raise RuntimeError(f"Telegram rejected item #{uploaded + 1} during addStickerToSet.")
         uploaded += 1
         if on_progress and (uploaded % 5 == 0 or uploaded == len(tiles)):
             await on_progress(uploaded, len(tiles))
 
-    confirmed = await fetch_custom_emoji_pack(bot, short_name)
-    return confirmed.short_name, len(confirmed.items), confirmed.items
+    if sticker_type == "custom_emoji":
+        confirmed = await fetch_custom_emoji_pack(bot, short_name)
+        return confirmed.short_name, len(confirmed.items), confirmed.items
+
+    # Confirm regular sticker set via getStickerSet
+    ss = await _retry_on_flood(lambda: bot.get_sticker_set(short_name))
+    items = [
+        CustomEmojiInfo(
+            custom_emoji_id="",
+            file_id=str(getattr(st, "file_id", "")),
+            file_unique_id=str(getattr(st, "file_unique_id", "")),
+            emoji=str(getattr(st, "emoji", None) or "💎"),
+            sticker_format=_sticker_format_of(st),
+            needs_repainting=False,
+            source_pack=ss.name,
+        )
+        for st in (getattr(ss, "stickers", []) or [])
+    ]
+    return ss.name, len(items), items
 
 
 async def append_tiles_to_pack(

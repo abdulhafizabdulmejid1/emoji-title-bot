@@ -356,3 +356,67 @@ def photo_grid_kb(lang: str) -> InlineKeyboardMarkup:
     ]
     rows.append([InlineKeyboardButton(text=tr(lang, "btn_cancel"), callback_data="nav:cancel")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def icons_menu_kb(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="💰 JOIN BIRR Logo", callback_data="ic:show:joinbirr"),
+                InlineKeyboardButton(text="✈️ Telegram (8)", callback_data="ic:show:telegram"),
+            ],
+            [
+                InlineKeyboardButton(text="💚 Telebirr", callback_data="ic:show:telebirr"),
+                InlineKeyboardButton(text="🏦 CBE", callback_data="ic:show:cbe"),
+                InlineKeyboardButton(text="🦁 BOA", callback_data="ic:show:boa"),
+            ],
+            [
+                InlineKeyboardButton(text="🏛 Dashen", callback_data="ic:show:dashen"),
+                InlineKeyboardButton(text="🏦 Awash", callback_data="ic:show:awash"),
+                InlineKeyboardButton(text="📱 M-Pesa", callback_data="ic:show:mpesa"),
+            ],
+            [
+                InlineKeyboardButton(text="⚡ Chapa", callback_data="ic:show:chapa"),
+                InlineKeyboardButton(text="📡 EthioTel", callback_data="ic:show:ethiotelecom"),
+                InlineKeyboardButton(text="🪙 ETB Birr", callback_data="ic:show:birr"),
+            ],
+            [
+                InlineKeyboardButton(text="🇪🇹 Ethiopia", callback_data="ic:show:ethiopia"),
+                InlineKeyboardButton(text="▶️ YouTube", callback_data="ic:show:youtube"),
+                InlineKeyboardButton(text="🎵 TikTok", callback_data="ic:show:tiktok"),
+            ],
+            [
+                InlineKeyboardButton(text="📸 Instagram", callback_data="ic:show:instagram"),
+                InlineKeyboardButton(text="💬 WhatsApp", callback_data="ic:show:whatsapp"),
+                InlineKeyboardButton(text="💎 Diamond", callback_data="ic:show:diamond"),
+            ],
+            [
+                InlineKeyboardButton(text="🏦 Coop", callback_data="ic:show:coop"),
+                InlineKeyboardButton(text="🏦 Hibret", callback_data="ic:show:hibret"),
+                InlineKeyboardButton(text="🏦 Zemen", callback_data="ic:show:zemen"),
+            ],
+            [
+                InlineKeyboardButton(text="🐝 Nib", callback_data="ic:show:nib"),
+                InlineKeyboardButton(text="☕ Bunna", callback_data="ic:show:bunna"),
+                InlineKeyboardButton(text="🌊 Abay", callback_data="ic:show:abay"),
+            ],
+            [
+                InlineKeyboardButton(text="🏦 Wegagen", callback_data="ic:show:wegagen"),
+                InlineKeyboardButton(text="🌸 Enat", callback_data="ic:show:enat"),
+                InlineKeyboardButton(text="💳 ArifPay", callback_data="ic:show:arifpay"),
+            ],
+        ]
+    )
+
+
+def icon_preview_kb(lang: str, icon_key: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="💎 Create Custom Emoji Pack (100×100)", callback_data=f"ic:emoji:{icon_key}")],
+            [InlineKeyboardButton(text="🏷 Create Sticker Pack (512×512)", callback_data=f"ic:sticker:{icon_key}")],
+            [
+                InlineKeyboardButton(text="🔤 Text Banner Instead", callback_data=f"ic:text:{icon_key}"),
+                InlineKeyboardButton(text="🗂 All Icons", callback_data="ic:menu"),
+            ],
+        ]
+    )

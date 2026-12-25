@@ -68,7 +68,7 @@ class RenderOptions:
 PALETTES: dict[str, ColorPalette] = {
     "diamond": ColorPalette(
         "diamond", "Diamond", "ዳይመንድ", "💎",
-        "#FFFFFF", "#FFFFFF", "#4B9DD7", "#58AAE6", "#2A6FA3", "#7CC4F5"
+        "#FFFFFF", "#FFFFFF", "#2C88CF", "#57ABE7", "#1F6BA8", "#7CC4F5"
     ),
     "red": ColorPalette(
         "red", "Red", "ቀይ", "🔴",
