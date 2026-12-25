@@ -24,7 +24,7 @@ from .presets import ColorPalette, hex_to_rgb
 
 TGS_SIZE = 512
 TGS_FPS = 60
-TGS_FRAMES = 120  # 2.0 s seamless loop (<= 3.0 s max)
+TGS_FRAMES = 180  # 3.0 s exact Telegram maximum for ultra-slow, silky looping!
 MAX_TGS_BYTES = 64 * 1024  # Telegram hard limit: 64 KB compressed
 
 
@@ -282,17 +282,15 @@ def _grad_fill(
         s_prop: dict[str, Any] = {
             "a": 1,
             "k": [
-                _kf(0, [-280, -180], [180, -80]),
-                _kf(84, [180, -80], [280, -80]),
+                _kf(0, [-300, -180], [280, -80]),
                 {"t": TGS_FRAMES, "s": [280, -80]},
             ],
         }
         e_prop: dict[str, Any] = {
             "a": 1,
             "k": [
-                _kf(0, [-140, 180], [320, 120]),
-                _kf(84, [320, 120], [420, 120]),
-                {"t": TGS_FRAMES, "s": [420, 120]},
+                _kf(0, [-140, 180], [440, 120]),
+                {"t": TGS_FRAMES, "s": [440, 120]},
             ],
         }
     else:
@@ -337,32 +335,32 @@ def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict
     o: dict[str, Any] = {"a": 0, "k": 100}
 
     if animation == "pulse":
+        # One ultra-slow, gentle breath over the full 3.0s loop
         s = {
             "a": 1,
             "k": [
-                _kf(0, [96, 96, 100], [108, 108, 100]),
-                _kf(30, [108, 108, 100], [96, 96, 100]),
-                _kf(60, [96, 96, 100], [108, 108, 100]),
-                _kf(90, [108, 108, 100], [96, 96, 100]),
-                {"t": TGS_FRAMES, "s": [96, 96, 100]},
+                _kf(0, [98, 98, 100], [105, 105, 100]),
+                _kf(90, [105, 105, 100], [98, 98, 100]),
+                {"t": TGS_FRAMES, "s": [98, 98, 100]},
             ],
         }
     elif animation == "wave":
+        # One calm slow floating drift & tiny tilt over full 3.0s
         p = {
             "a": 1,
             "k": [
-                _kf(0, [256, 256, 0], [256, 234, 0]),
-                _kf(30, [256, 234, 0], [256, 278, 0]),
-                _kf(90, [256, 278, 0], [256, 256, 0]),
+                _kf(0, [256, 256, 0], [256, 242, 0]),
+                _kf(45, [256, 242, 0], [256, 270, 0]),
+                _kf(135, [256, 270, 0], [256, 256, 0]),
                 {"t": TGS_FRAMES, "s": [256, 256, 0]},
             ],
         }
         r = {
             "a": 1,
             "k": [
-                _kf(0, [0], [-6]),
-                _kf(30, [-6], [6]),
-                _kf(90, [6], [0]),
+                _kf(0, [0], [-3]),
+                _kf(45, [-3], [3]),
+                _kf(135, [3], [0]),
                 {"t": TGS_FRAMES, "s": [0]},
             ],
         }
@@ -370,43 +368,39 @@ def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict
         s = {
             "a": 1,
             "k": [
-                _kf(0, [10, 10, 100], [110, 110, 100]),
-                _kf(18, [110, 110, 100], [100, 100, 100]),
-                _kf(30, [100, 100, 100], [100, 100, 100]),
-                _kf(100, [100, 100, 100], [10, 10, 100]),
-                {"t": TGS_FRAMES, "s": [10, 10, 100]},
+                _kf(0, [85, 85, 100], [103, 103, 100]),
+                _kf(60, [103, 103, 100], [100, 100, 100]),
+                _kf(120, [100, 100, 100], [85, 85, 100]),
+                {"t": TGS_FRAMES, "s": [85, 85, 100]},
             ],
         }
         o = {
             "a": 1,
             "k": [
-                _kf(0, [0], [100]),
-                _kf(12, [100], [100]),
-                _kf(100, [100], [0]),
-                {"t": TGS_FRAMES, "s": [0]},
+                _kf(0, [20], [100]),
+                _kf(50, [100], [100]),
+                _kf(130, [100], [20]),
+                {"t": TGS_FRAMES, "s": [20]},
             ],
         }
     elif animation == "glitch":
+        # Slow calm micro-shift once per 3.0s loop
         p = {
             "a": 1,
             "k": [
                 _kf(0, [256, 256, 0], [256, 256, 0]),
-                _kf(20, [256, 256, 0], [240, 252, 0]),
-                _kf(23, [240, 252, 0], [272, 260, 0]),
-                _kf(26, [272, 260, 0], [256, 256, 0]),
-                _kf(70, [256, 256, 0], [268, 250, 0]),
-                _kf(74, [268, 250, 0], [244, 262, 0]),
-                _kf(78, [244, 262, 0], [256, 256, 0]),
+                _kf(70, [256, 256, 0], [248, 254, 0]),
+                _kf(90, [248, 254, 0], [264, 258, 0]),
+                _kf(110, [264, 258, 0], [256, 256, 0]),
                 {"t": TGS_FRAMES, "s": [256, 256, 0]},
             ],
         }
     elif animation == "shimmer":
-        # Subtle confident levitation paired with gradient sheen sweep
         s = {
             "a": 1,
             "k": [
-                _kf(0, [100, 100, 100], [103, 103, 100]),
-                _kf(60, [103, 103, 100], [100, 100, 100]),
+                _kf(0, [100, 100, 100], [102, 102, 100]),
+                _kf(90, [102, 102, 100], [100, 100, 100]),
                 {"t": TGS_FRAMES, "s": [100, 100, 100]},
             ],
         }
@@ -446,7 +440,7 @@ def _sparkle_layer(ind: int, cx: float, cy: float, radius: float, color_rgb: tup
         "ks": _transform(
             pos=[cx, cy, 0],
             scale={"a": 1, "k": sc_kfs},
-            rot={"a": 1, "k": [_kf(0, [0], [90]), {"t": TGS_FRAMES, "s": [90]}]},
+            rot={"a": 1, "k": [_kf(0, [0], [45]), {"t": TGS_FRAMES, "s": [45]}]},
         ),
         "ao": 0,
         "shapes": [

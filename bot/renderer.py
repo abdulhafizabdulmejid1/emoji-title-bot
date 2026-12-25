@@ -32,7 +32,7 @@ TILE_SIZE = 100
 SCALE = 3  # 3x supersampling for razor-sharp edges & anti-aliasing
 MAX_WEBM_BYTES = 250 * 1024  # Strictly under Telegram's 256 KB limit
 ANIM_FPS = 30
-ANIM_FRAMES = 60  # 2.0 seconds exact seamless loop
+ANIM_FRAMES = 90  # 3.0 seconds max Telegram duration for ultra-slow, smooth loops
 
 
 @dataclass
@@ -588,59 +588,58 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
     t = frame_idx / float(total_frames)
     w, h = base_rgba.size
     if anim == "pulse":
-        s = 1.0 + 0.06 * math.sin(2.0 * math.pi * t)
+        s = 1.0 + 0.035 * math.sin(2.0 * math.pi * t)
         nw, nh = max(1, int(w * s)), max(1, int(h * s))
         scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
         return out
     if anim == "wave":
-        # Smooth traveling horizontal sine ripple matching @EmojiTitleBot flag/wave animation
+        # Super-slow gentle traveling horizontal sine ripple
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         slice_w = max(4, w // 48)
         for x in range(0, w, slice_w):
             sw = min(slice_w, w - x)
             phase = (x / max(1.0, w)) * 2.0 * math.pi - (2.0 * math.pi * t)
-            dy = int(round(math.sin(phase) * 7.0))
+            dy = int(round(math.sin(phase) * 4.5))
             strip = base_rgba.crop((x, 0, x + sw, h))
             out.paste(strip, (x, dy))
         return out
     if anim == "reveal":
-        if t < 0.35:
-            p = max(0.05, t / 0.35)
+        if t < 0.45:
+            p = 0.80 + 0.20 * (t / 0.45)
             nw, nh = max(1, int(w * p)), max(1, int(h * p))
             scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
             out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
             out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
             return out
-        if t > 0.85:
-            fade = max(0.0, 1.0 - (t - 0.85) / 0.15)
+        if t > 0.78:
+            fade = max(0.2, 1.0 - 0.8 * ((t - 0.78) / 0.22))
             out = base_rgba.copy()
             out.putalpha(out.getchannel("A").point(lambda v: int(v * fade)))
             return out
         return base_rgba.copy()
     if anim == "glitch":
-        active = (0.18 <= t <= 0.25) or (0.62 <= t <= 0.68)
+        active = 0.46 <= t <= 0.54
         if not active:
             return base_rgba.copy()
-        dx = 6 if frame_idx % 2 == 0 else -5
+        dx = 3 if frame_idx % 2 == 0 else -3
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.paste(base_rgba, (dx, 0))
         return out
     if anim == "shimmer":
         out = base_rgba.copy()
-        if t <= 0.72:
-            cx = int((-0.25 + (t / 0.72) * 1.5) * w)
-            band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-            bd = ImageDraw.Draw(band)
-            bw = max(20, int(h * 0.24))
-            bd.polygon(
-                [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 2, h), (cx - bw * 2, h)],
-                fill=(255, 255, 255, 115),
-            )
-            band = band.filter(ImageFilter.GaussianBlur(8))
-            band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
-            out.alpha_composite(band)
+        cx = int((-0.25 + t * 1.5) * w)
+        band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(band)
+        bw = max(20, int(h * 0.26))
+        bd.polygon(
+            [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 2, h), (cx - bw * 2, h)],
+            fill=(255, 255, 255, 95),
+        )
+        band = band.filter(ImageFilter.GaussianBlur(10))
+        band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
+        out.alpha_composite(band)
         return out
     return base_rgba.copy()
 
@@ -832,7 +831,7 @@ def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bo
         format="GIF",
         save_all=True,
         append_images=gif_frames[1:],
-        duration=int(1000 / max(8, 30 // step)),
+        duration=160,  # ~6.25 fps * 28 frames = ultra-slow calm ~4.5s loop!
         loop=0,
         optimize=True,
     )
@@ -930,7 +929,7 @@ class EmojiRenderer:
         dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury")
 
         if opts.animation != "none" and not needs_repaint:
-            n_prev = 24
+            n_prev = 28
             anim_frames = [
                 _apply_animation_frame_np(sheet, opts.animation, i, n_prev)
                 if (sticker_fmt == "video" and VIDEO_AVAILABLE)
