@@ -12,12 +12,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-sil-abyssinica \
     && rm -rf /var/lib/apt/lists/*
 
-# Hugging Face Spaces runs containers as non-root UID 1000
+# Run as non-root UID 1000
 RUN useradd -m -u 1000 user
 WORKDIR /app
 
-COPY --chown=user:user requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Default to lightweight Static PNG stack (safe for 256 MiB free tiers like AletCloud Solo).
+# On >= 512 MiB plans, swap requirements-lite.txt -> requirements.txt for Animated VP9 WebM.
+COPY --chown=user:user requirements-lite.txt .
+RUN pip install --no-cache-dir -r requirements-lite.txt
 
 COPY --chown=user:user . .
 RUN mkdir -p /app/data /app/fonts && chown -R user:user /app

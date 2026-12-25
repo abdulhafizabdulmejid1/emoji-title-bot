@@ -49,9 +49,9 @@ def back_menu_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
-def studio_kb(lang: str, opts: RenderOptions) -> InlineKeyboardMarkup:
-    fmt_tag = "🎞 WebM" if opts.fmt == "video" and opts.style != "adaptive" else "🖼 PNG"
-    mode_icon = {"banner": "📐", "letters": "🔤", "badge": "1️⃣"}.get(opts.mode, "📐")
+def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> InlineKeyboardMarkup:
+    is_anim = video_available and opts.fmt == "video" and opts.style != "adaptive"
+    fmt_tag = "🎞 WebM" if is_anim else "🖼 PNG"
     rows: list[list[InlineKeyboardButton]] = [
         [InlineKeyboardButton(text=tr(lang, "btn_build"), callback_data="act:build")],
         [
@@ -60,11 +60,11 @@ def studio_kb(lang: str, opts: RenderOptions) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text=tr(lang, "btn_font"), callback_data="pick:font"),
         ],
         [
-            InlineKeyboardButton(text=f"{mode_icon} {tr(lang, 'btn_mode').split(' ', 1)[-1]}", callback_data="pick:mode"),
-            InlineKeyboardButton(text=fmt_tag, callback_data="tog:fmt"),
+            InlineKeyboardButton(text=f"{ {'banner': '📐', 'letters': '🔤', 'badge': '1️⃣'}.get(opts.mode, '📐') } {tr(lang, 'btn_mode').split(' ', 1)[-1]}", callback_data="pick:mode"),
+            InlineKeyboardButton(text=fmt_tag, callback_data="tog:fmt" if video_available else "act:lite_info"),
         ],
     ]
-    if opts.fmt == "video" and opts.style != "adaptive":
+    if is_anim:
         rows[-1].append(InlineKeyboardButton(text=tr(lang, "btn_anim"), callback_data="pick:anim"))
 
     row_layout = [

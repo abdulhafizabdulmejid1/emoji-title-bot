@@ -1,0 +1,7 @@
+# Lightweight dependencies for 256 MiB RAM free tiers (AletCloud Solo / SillyDev).
+# For Animated VP9 WebM video emojis (requires >= 512 MiB RAM), use requirements.txt instead.
+aiogram==3.34.0
+aiohttp>=3.10.0
+aiosqlite>=0.20.0
+pillow>=10.4.0
+python-dotenv>=1.0.1

@@ -63,12 +63,12 @@ def _cycle_key(keys: list[str], current: str) -> str:
     return keys[(keys.index(current) + 1) % len(keys)]
 
 
-def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
+def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int, video_available: bool = True) -> str:
     style = STYLES.get(opts.style, STYLES["pill"])
     font = FONTS.get(opts.font, FONTS["impact"])
     anim = ANIMATIONS.get(opts.animation, ANIMATIONS["shimmer"])
     mode_label = tr(lang, f"mode_{opts.mode}")
-    is_anim = opts.fmt == "video" and opts.style != "adaptive"
+    is_anim = video_available and opts.fmt == "video" and opts.style != "adaptive"
     fmt_label = tr(lang, "fmt_video" if is_anim else "fmt_static")
     anim_line = (
         f"\n⚡ {anim.label_am if lang == 'am' else anim.label_en}"
@@ -144,8 +144,8 @@ async def _send_or_update_preview(
     edit_existing: bool = False,
 ) -> None:
     res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
-    caption = _format_preview_caption(lang, opts, res.tile_count)
-    kb = studio_kb(lang, opts)
+    caption = _format_preview_caption(lang, opts, res.tile_count, renderer.video_available)
+    kb = studio_kb(lang, opts, renderer.video_available)
     filename = "preview.gif" if res.preview_is_gif else "preview.png"
     media_file = BufferedInputFile(res.preview_bytes, filename=filename)
 
@@ -553,6 +553,16 @@ def build_router(
             await db.set_pending_action(uid, "title")
             await callback.message.answer(tr(prefs.lang, "ask_pack_title"), reply_markup=cancel_kb(prefs.lang))
 
+    @router.callback_query(F.data == "act:lite_info")
+    async def cb_lite_info(callback: CallbackQuery) -> None:
+        prefs = await db.ensure_user(callback.from_user.id)
+        msg = (
+            "Static PNG mode ብቻ ነው በዚህ 256MB server ላይ ነቅቶ ያለው (ያለ OOM 24/7 እንዲሰራ)።"
+            if prefs.lang == "am"
+            else "Static PNG mode is active on this 256MB server for reliable 24/7 uptime."
+        )
+        await callback.answer(msg, show_alert=True)
+
     @router.callback_query(F.data == "act:studio")
     async def cb_studio(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -567,8 +577,8 @@ def build_router(
         count = renderer.estimate_count(draft)
         await _safe_edit_markup(
             callback.message,
-            _format_preview_caption(prefs.lang, draft, count),
-            studio_kb(prefs.lang, draft),
+            _format_preview_caption(prefs.lang, draft, count, renderer.video_available),
+            studio_kb(prefs.lang, draft, renderer.video_available),
         )
 
     # ---------- Build & Upload Custom Emoji Pack ----------
@@ -604,7 +614,7 @@ def build_router(
                 except TelegramBadRequest:
                     pass
 
-            fmt_label = tr(lang, "fmt_video" if (draft.fmt == "video" and not res.needs_repainting) else "fmt_static")
+            fmt_label = tr(lang, "fmt_video" if (renderer.video_available and draft.fmt == "video" and not res.needs_repainting) else "fmt_static")
             title_source = draft.pack_title or draft.text
             pack_title = build_pack_title(title_source, settings.watermark_suffix)
 
@@ -641,7 +651,7 @@ def build_router(
                 on_progress=on_prog,
                 on_flood=on_flood,
             )
-            sticker_fmt = "video" if (draft.fmt == "video" and not res.needs_repainting) else "static"
+            sticker_fmt = "video" if (renderer.video_available and draft.fmt == "video" and not res.needs_repainting) else "static"
             await db.record_pack(uid, short_name, pack_title, sticker_fmt, count)
             saved = await db.get_pack_by_short_name(uid, short_name)
             link = f"https://t.me/addemoji/{short_name}"

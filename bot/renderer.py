@@ -5,9 +5,17 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-import av
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+try:
+    import av
+    import numpy as np
+
+    VIDEO_AVAILABLE = True
+except ImportError:
+    av = None  # type: ignore[assignment]
+    np = None  # type: ignore[assignment]
+    VIDEO_AVAILABLE = False
 
 from .fonts import FontManager
 from .presets import ColorPalette, RenderOptions, hex_to_rgb, resolve_palette
@@ -147,20 +155,31 @@ def _linear_gradient(
     c_end: tuple[int, int, int],
     horizontal: bool = True,
 ) -> Image.Image:
+    w = max(1, w)
+    h = max(1, h)
     if horizontal:
-        t = np.linspace(0.0, 1.0, max(1, w), dtype=np.float32)[None, :, None]
-        grad = np.broadcast_to(
-            np.array(c_start, dtype=np.float32) * (1.0 - t) + np.array(c_end, dtype=np.float32) * t,
-            (max(1, h), max(1, w), 3),
+        strip = Image.new("RGB", (w, 1))
+        px = strip.load()
+        denom = max(1, w - 1)
+        for x in range(w):
+            t = x / denom
+            px[x, 0] = (
+                int(round(c_start[0] + (c_end[0] - c_start[0]) * t)),
+                int(round(c_start[1] + (c_end[1] - c_start[1]) * t)),
+                int(round(c_start[2] + (c_end[2] - c_start[2]) * t)),
+            )
+        return strip.resize((w, h), Image.Resampling.NEAREST).convert("RGBA")
+    strip = Image.new("RGB", (1, h))
+    px = strip.load()
+    denom = max(1, h - 1)
+    for y in range(h):
+        t = y / denom
+        px[0, y] = (
+            int(round(c_start[0] + (c_end[0] - c_start[0]) * t)),
+            int(round(c_start[1] + (c_end[1] - c_start[1]) * t)),
+            int(round(c_start[2] + (c_end[2] - c_start[2]) * t)),
         )
-    else:
-        t = np.linspace(0.0, 1.0, max(1, h), dtype=np.float32)[:, None, None]
-        grad = np.broadcast_to(
-            np.array(c_start, dtype=np.float32) * (1.0 - t) + np.array(c_end, dtype=np.float32) * t,
-            (max(1, h), max(1, w), 3),
-        )
-    arr = np.clip(grad, 0, 255).astype(np.uint8)
-    return Image.fromarray(arr, mode="RGB").convert("RGBA")
+    return strip.resize((w, h), Image.Resampling.NEAREST).convert("RGBA")
 
 
 def _fit_font_size(
@@ -257,10 +276,12 @@ def _colorize_mask(mask: Image.Image, fill_rgba: Image.Image | tuple[int, int, i
 
 def _add_alpha_glow(mask: Image.Image, color_rgb: tuple[int, int, int], radius: float, intensity: float = 1.0) -> Image.Image:
     blurred = mask.filter(ImageFilter.GaussianBlur(radius=radius))
-    arr = np.array(blurred, dtype=np.float32) * intensity
-    alpha = np.clip(arr, 0, 255).astype(np.uint8)
+    if intensity != 1.0:
+        alpha = blurred.point(lambda p: max(0, min(255, int(round(p * intensity)))))
+    else:
+        alpha = blurred
     layer = Image.new("RGBA", mask.size, (*color_rgb, 255))
-    layer.putalpha(Image.fromarray(alpha, mode="L"))
+    layer.putalpha(alpha)
     return layer
 
 
@@ -332,7 +353,7 @@ def _render_styled_canvas(
             radius=max(10, radius // 2),
             fill=48,
         )
-        gloss_mask = Image.fromarray(np.minimum(np.array(gloss_mask), np.array(pill_mask)), mode="L")
+        gloss_mask = ImageChops.darker(gloss_mask, pill_mask)
         canvas.alpha_composite(_colorize_mask(gloss_mask, (255, 255, 255, 255)))
 
         # Crisp border rim
@@ -390,7 +411,7 @@ def _render_styled_canvas(
             radius=max(10, radius // 2),
             fill=75,
         )
-        shine = Image.fromarray(np.minimum(np.array(shine), np.array(g_mask)), mode="L")
+        shine = ImageChops.darker(shine, g_mask)
         canvas.alpha_composite(_colorize_mask(shine, (255, 255, 255, 255)))
 
         rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -757,6 +778,7 @@ class EmojiRenderer:
     def __init__(self, fonts: FontManager, max_tiles_banner: int = 12) -> None:
         self.fonts = fonts
         self.max_tiles_banner = max_tiles_banner
+        self.video_available = VIDEO_AVAILABLE
 
     def estimate_count(self, opts: RenderOptions) -> int:
         lines = _normalize_lines(opts.text, opts.lines, opts.uppercase)
@@ -813,7 +835,7 @@ class EmojiRenderer:
         needs_repaint = opts.style == "adaptive"
         tiles_img, sheet, cols, rows = self._build_base_strip(opts)
 
-        if opts.fmt == "video" and not needs_repaint:
+        if opts.fmt == "video" and not needs_repaint and VIDEO_AVAILABLE:
             anim_frames = [
                 _apply_animation_frame(sheet, opts.animation, idx, ANIM_FRAMES)
                 for idx in range(ANIM_FRAMES)
@@ -843,7 +865,7 @@ class EmojiRenderer:
     ) -> RenderResult:
         """Render final Telegram-compliant 100x100 PNG or VP9 WebM alpha tiles."""
         needs_repaint = opts.style == "adaptive"
-        use_video = opts.fmt == "video" and not needs_repaint
+        use_video = opts.fmt == "video" and not needs_repaint and VIDEO_AVAILABLE
         tiles_img, sheet, cols, rows = self._build_base_strip(opts)
         total = len(tiles_img)
         rendered: list[RenderedEmoji] = []
@@ -975,9 +997,8 @@ class EmojiRenderer:
             r = max(10, min(target_w, target_h) // 12)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, target_w - 1, target_h - 1), radius=r, fill=255)
             # Combine with original alpha
-            orig_a = np.array(cropped.getchannel("A"), dtype=np.uint8)
-            new_a = np.minimum(orig_a, np.array(mask, dtype=np.uint8))
-            cropped.putalpha(Image.fromarray(new_a, mode="L"))
+            new_a = ImageChops.darker(cropped.getchannel("A"), mask)
+            cropped.putalpha(new_a)
 
         tiles: list[RenderedEmoji] = []
         idx = 1
