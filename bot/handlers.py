@@ -14,24 +14,18 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    InlineQuery,
-    InlineQueryResultArticle,
-    InlineQueryResultsButton,
     InputMediaAnimation,
     InputMediaPhoto,
-    InputTextMessageContent,
     Message,
 )
 
 from .config import Settings
 from .db import Database
 from .effects import (
-    DICE_GAMES,
     EFFECT_CONFETTI,
     EFFECT_FIRE,
     EFFECT_HEART,
     EFFECT_OPTIONS,
-    EFFECT_THUMBS_UP,
     send_with_effect,
 )
 from .i18n import tr
@@ -43,8 +37,6 @@ from .keyboards import (
     cancel_kb,
     color_picker_kb,
     confirm_delete_kb,
-    dice_again_kb,
-    dice_menu_kb,
     fmt_picker_kb,
     font_picker_kb,
     icon_preview_kb,
@@ -460,66 +452,6 @@ def build_router(
             "Tap a pack below, or send a keyword (<code>crypto</code>, <code>trading</code>, <code>botdev</code>, <code>channel</code>, <code>joinbirr</code>):",
             reply_markup=icons_menu_kb(prefs.lang),
         )
-
-    @router.message(Command("dice", "spin", "dart", "slot", "luck"))
-    async def cmd_dice(message: Message) -> None:
-        if not await guard_message(message):
-            return
-        prefs = await db.ensure_user(message.from_user.id)
-        lang = prefs.lang
-        raw_cmd = (message.text or "").split()[0].lstrip("/").split("@")[0].lower()
-        parts = (message.text or "").split(maxsplit=1)
-        arg = parts[1].strip().lower() if len(parts) > 1 else ""
-
-        chosen = None
-        if raw_cmd == "dart":
-            chosen = "dart"
-        elif raw_cmd in ("slot", "spin"):
-            chosen = "slot"
-        elif arg in DICE_GAMES:
-            chosen = arg
-        else:
-            for k, (em, lbl_en, _) in DICE_GAMES.items():
-                if arg and (arg == em or arg == lbl_en.lower()):
-                    chosen = k
-                    break
-
-        if chosen:
-            em = DICE_GAMES[chosen][0]
-            await message.answer_dice(emoji=em, reply_markup=dice_again_kb(lang, chosen))
-            return
-
-        text = (
-            "🎲 <b>Animated Giveaway & Luck Games</b>\n"
-            "<blockquote>Tap any game below to launch a real Telegram animated dice, dart, or slot!</blockquote>"
-            if lang == "en"
-            else "🎲 <b>Animated Giveaway & ዕጣ ጨዋታዎች</b>\n"
-            "<blockquote>ከታች ካሉት አንዱን ይጫኑና እውነተኛ የTelegram animated dice / slot ይወርውሩ!</blockquote>"
-        )
-        await send_with_effect(message, text, effect_id=EFFECT_THUMBS_UP, reply_markup=dice_menu_kb(lang))
-
-    @router.callback_query(F.data.startswith("dc:"))
-    async def cb_dice(callback: CallbackQuery) -> None:
-        if not await guard_callback(callback):
-            return
-        prefs = await db.ensure_user(callback.from_user.id)
-        lang = prefs.lang
-        key = callback.data.split(":", 1)[1]
-        if key == "menu":
-            await callback.answer()
-            text = (
-                "🎲 <b>Animated Giveaway & Luck Games</b>\nPick a game:"
-                if lang == "en"
-                else "🎲 <b>Animated Giveaway & ዕጣ ጨዋታዎች</b>\nጨዋታ ይምረጡ፦"
-            )
-            await callback.message.answer(text, reply_markup=dice_menu_kb(lang))
-            return
-        if key not in DICE_GAMES:
-            await callback.answer("Game not found", show_alert=True)
-            return
-        em = DICE_GAMES[key][0]
-        await callback.answer(em)
-        await callback.message.answer_dice(emoji=em, reply_markup=dice_again_kb(lang, key))
 
     @router.message(Command("effect", "effects", "fx"))
     async def cmd_effect(message: Message) -> None:
@@ -1439,137 +1371,5 @@ def build_router(
             await _safe_edit_text(callback.message, tr(prefs.lang, "packs_empty"), reply_markup=back_menu_kb(prefs.lang))
         else:
             await _safe_edit_text(callback.message, tr(prefs.lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(prefs.lang, packs))
-
-    # ---------- Inline Mode (@text2sticker1_bot <query>) ----------
-    @router.inline_query()
-    async def on_inline_query(inline_query: InlineQuery) -> None:
-        if not inline_query.from_user or not _is_allowed(settings, inline_query.from_user.id):
-            await inline_query.answer([], cache_time=5, is_personal=True)
-            return
-        uid = inline_query.from_user.id
-        q = (inline_query.query or "").strip()
-        ql = q.lower()
-        results: list[InlineQueryResultArticle] = []
-
-        # 1. Styled cards when the user types text
-        if q:
-            safe_q = html.escape(q[:300])
-            results.append(
-                InlineQueryResultArticle(
-                    id="card_quote",
-                    title=f"💬 Quote Card: {q[:40]}",
-                    description="Sleek Telegram quote card (<blockquote>)",
-                    input_message_content=InputTextMessageContent(
-                        message_text=f"<blockquote>{safe_q}</blockquote>",
-                        parse_mode="HTML",
-                    ),
-                )
-            )
-            results.append(
-                InlineQueryResultArticle(
-                    id="card_exp",
-                    title=f"📂 Expandable Card: {q[:38]}",
-                    description="Tap-to-expand collapsible card (<blockquote expandable>)",
-                    input_message_content=InputTextMessageContent(
-                        message_text=f"<blockquote expandable>{safe_q}</blockquote>",
-                        parse_mode="HTML",
-                    ),
-                )
-            )
-            results.append(
-                InlineQueryResultArticle(
-                    id="card_bold",
-                    title=f"💎 Bold Title: {q[:40]}",
-                    description="Clean bold headline with link to create animated pack",
-                    input_message_content=InputTextMessageContent(
-                        message_text=f"<b>💎 {safe_q}</b>",
-                        parse_mode="HTML",
-                    ),
-                    reply_markup=InlineKeyboardMarkup(
-                        inline_keyboard=[
-                            [
-                                InlineKeyboardButton(
-                                    text="✨ Make Custom Emoji Pack",
-                                    url=f"https://t.me/{bot_username}?start=create",
-                                )
-                            ]
-                        ]
-                    ),
-                )
-            )
-
-        # 2. User's saved custom emoji packs (filtered if query present)
-        try:
-            packs = await db.list_packs(uid)
-        except Exception:
-            packs = []
-        for p in packs:
-            if q and ql not in p.title.lower() and ql not in p.short_name.lower():
-                continue
-            url = f"https://t.me/addemoji/{p.short_name}"
-            results.append(
-                InlineQueryResultArticle(
-                    id=f"pk_{p.id}",
-                    title=f"📦 {p.title[:48]} ({p.emoji_count})",
-                    description=f"Custom Emoji Pack • {p.sticker_format} • Tap to share link",
-                    input_message_content=InputTextMessageContent(
-                        message_text=(
-                            f"💎 <b>{html.escape(p.title)}</b>\n"
-                            f"<blockquote>🧩 {p.emoji_count} custom emojis ({p.sticker_format})\n"
-                            f"🔗 {url}</blockquote>"
-                        ),
-                        parse_mode="HTML",
-                        disable_web_page_preview=False,
-                    ),
-                    reply_markup=InlineKeyboardMarkup(
-                        inline_keyboard=[[InlineKeyboardButton(text="➕ Add Emoji Pack", url=url)]]
-                    ),
-                )
-            )
-            if len(results) >= 18:
-                break
-
-        # 3. Featured real icon packs (JOIN BIRR, Crypto, Trading, BotDev, Channel)
-        for key, spec in ICON_PACKS.items():
-            hay = f"{key} {spec.title} {spec.description} {' '.join(spec.aliases)}".lower()
-            if q and ql not in hay:
-                continue
-            results.append(
-                InlineQueryResultArticle(
-                    id=f"ic_{key}",
-                    title=f"{spec.emoji} {spec.title}",
-                    description=spec.description[:80],
-                    input_message_content=InputTextMessageContent(
-                        message_text=(
-                            f"{spec.emoji} <b>{html.escape(spec.title)}</b>\n"
-                            f"<blockquote>{html.escape(spec.description)}</blockquote>\n"
-                            f"👉 Open @{bot_username} and type <code>{key}</code>"
-                        ),
-                        parse_mode="HTML",
-                    ),
-                    reply_markup=InlineKeyboardMarkup(
-                        inline_keyboard=[
-                            [
-                                InlineKeyboardButton(
-                                    text=f"🗂 Open {spec.emoji} {spec.title[:20]}",
-                                    url=f"https://t.me/{bot_username}?start=icons",
-                                )
-                            ]
-                        ]
-                    ),
-                )
-            )
-            if len(results) >= 24:
-                break
-
-        await inline_query.answer(
-            results[:25],
-            cache_time=5,
-            is_personal=True,
-            button=InlineQueryResultsButton(
-                text=f"💎 Create Emoji Pack" + (f": {q[:18]}" if q else ""),
-                start_parameter="create",
-            ),
-        )
 
     return router

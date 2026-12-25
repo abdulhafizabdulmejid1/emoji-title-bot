@@ -1,4 +1,4 @@
-"""Telegram free Message Effects (`message_effect_id`) & Animated Dice helpers."""
+"""Telegram free Message Effects (`message_effect_id`) helper."""
 from __future__ import annotations
 
 import logging
@@ -23,15 +23,6 @@ EFFECT_OPTIONS: dict[str, tuple[str, str]] = {
     "like": ("👍", EFFECT_THUMBS_UP),
     "dislike": ("👎", EFFECT_THUMBS_DOWN),
     "poop": ("💩", EFFECT_POOP),
-}
-
-DICE_GAMES: dict[str, tuple[str, str, str]] = {
-    "dice": ("🎲", "Dice", "ዳይስ"),
-    "dart": ("🎯", "Darts", "ዳርት"),
-    "slot": ("🎰", "Slot", "ስሎት"),
-    "football": ("⚽", "Football", "እግር ኳስ"),
-    "bowling": ("🎳", "Bowling", "ቦውሊንግ"),
-    "basketball": ("🏀", "Basketball", "ቅርጫት ኳስ"),
 }
 
 

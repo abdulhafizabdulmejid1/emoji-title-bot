@@ -96,7 +96,6 @@ async def run_bot() -> None:
                 BotCommand(command="import", description="Import t.me/addemoji pack"),
                 BotCommand(command="merge", description="Merge 2+ emoji packs"),
                 BotCommand(command="my_emoji", description="My packs & Emoji IDs"),
-                BotCommand(command="dice", description="Animated giveaway dice, darts & slot"),
                 BotCommand(command="settings", description="Language & defaults"),
                 BotCommand(command="help", description="Usage guide"),
             ]

@@ -381,37 +381,3 @@ def icon_preview_kb(lang: str, icon_key: str) -> InlineKeyboardMarkup:
             ],
         ]
     )
-
-
-def dice_menu_kb(lang: str) -> InlineKeyboardMarkup:
-    from .effects import DICE_GAMES
-
-    items = list(DICE_GAMES.items())
-    rows: list[list[InlineKeyboardButton]] = []
-    for i in range(0, len(items), 3):
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=f"{em} {lbl_am if lang == 'am' else lbl_en}",
-                    callback_data=f"dc:{key}",
-                )
-                for key, (em, lbl_en, lbl_am) in items[i : i + 3]
-            ]
-        )
-    rows.append([InlineKeyboardButton(text=tr(lang, "btn_menu"), callback_data="nav:menu")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def dice_again_kb(lang: str, key: str) -> InlineKeyboardMarkup:
-    from .effects import DICE_GAMES
-
-    em, lbl_en, lbl_am = DICE_GAMES.get(key, DICE_GAMES["dice"])
-    lbl = lbl_am if lang == "am" else lbl_en
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text=f"🔄 {em} {lbl}", callback_data=f"dc:{key}"),
-                InlineKeyboardButton(text="🎲 All Games" if lang == "en" else "🎲 ሁሉም ጨዋታዎች", callback_data="dc:menu"),
-            ]
-        ]
-    )
