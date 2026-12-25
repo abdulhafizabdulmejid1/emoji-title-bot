@@ -68,15 +68,50 @@ def _apply_case(text: str, uppercase: bool, lowercase: bool) -> str:
     return text
 
 
+def _wrap_long_line(text: str, max_chars_per_line: int = 24, max_lines: int = 4) -> list[str]:
+    """Word-wrap long text cleanly into balanced lines (falls back to char split for mega-words)."""
+    words = text.split()
+    if not words:
+        return [text]
+    if len(text) <= max_chars_per_line:
+        return [text]
+
+    # Try minimal number of balanced lines (2..max_lines)
+    for target_lines in range(2, max_lines + 1):
+        target_len = max(max_chars_per_line // 2, math.ceil(len(text) / target_lines) + 2)
+        lines: list[str] = []
+        cur = ""
+        for w in words:
+            if not cur:
+                if len(w) > target_len and len(lines) < target_lines - 1:
+                    lines.append(w)
+                    continue
+                cur = w
+            elif len(cur) + 1 + len(w) <= target_len:
+                cur = f"{cur} {w}"
+            else:
+                lines.append(cur)
+                cur = w
+        if cur:
+            lines.append(cur)
+        if len(lines) <= max_lines and all(len(ln) <= max(max_chars_per_line, target_len + 6) for ln in lines):
+            return lines
+
+    # Fallback: split strictly by characters if a single word is gigantic (e.g. 100 chars no spaces)
+    joined = " ".join(words)
+    chunk_size = max(12, math.ceil(len(joined) / max_lines))
+    return [joined[i : i + chunk_size].strip() for i in range(0, len(joined), chunk_size) if joined[i : i + chunk_size].strip()][:max_lines]
+
+
 def _normalize_lines(text: str, lines_mode: int, uppercase: bool, lowercase: bool = False) -> list[str]:
     raw = _apply_case(text.strip().replace("\r\n", "\n").replace("\r", "\n"), uppercase, lowercase)
 
     if "|" in raw:
         parts = [p.strip() for p in raw.split("|") if p.strip()]
-        return parts[:2] if parts else [""]
+        return parts[:4] if parts else [""]
     if "\n" in raw:
         parts = [p.strip() for p in raw.split("\n") if p.strip()]
-        return parts[:2] if parts else [""]
+        return parts[:4] if parts else [""]
 
     if lines_mode >= 2 and " " in raw:
         words = raw.split()
@@ -91,6 +126,10 @@ def _normalize_lines(text: str, lines_mode: int, uppercase: bool, lowercase: boo
                     best_diff = diff
                     best_idx = i
             return [" ".join(words[:best_idx]), " ".join(words[best_idx:])]
+
+    # Auto-wrap genuinely long single-line phrases so text stays big, crisp & readable
+    if len(raw) > 26:
+        return _wrap_long_line(raw, max_chars_per_line=26, max_lines=4)
     return [raw]
 
 
@@ -216,7 +255,7 @@ def _fit_font_size(
     max_h: float,
     line_gap_ratio: float = 0.16,
 ) -> int:
-    lo, hi = 18, 260
+    lo, hi = 8, 260
     best = lo
     while lo <= hi:
         mid = (lo + hi) // 2
@@ -338,9 +377,15 @@ def _render_styled_canvas(
     outline_rgb = hex_to_rgb(palette.outline)
     glow_rgb = hex_to_rgb(palette.glow)
 
+    sc = h / 300.0
     has_bg = style in ("pill", "rounded", "square", "ticket", "ribbon", "luxury", "glass")
-    margin_x = 14 if has_bg else 18
-    margin_y = 66 if style in ("pill", "rounded", "square", "ticket") else (56 if style == "ribbon" else (22 if has_bg else 20))
+    margin_x = max(4, int(round((14 if has_bg else 18) * sc)))
+    margin_y = max(6, int(round((66 if style in ("pill", "rounded", "square", "ticket") else (56 if style == "ribbon" else (22 if has_bg else 20))) * sc)))
+    # Multi-line long text needs more vertical breathing room inside the capsule/box
+    if len(lines) >= 2 and style in ("pill", "rounded", "square", "ticket"):
+        margin_y = max(6, int(round(24 * sc)))
+    elif len(lines) >= 2 and style == "ribbon":
+        margin_y = max(6, int(round(28 * sc)))
 
     if style == "pill":
         # Exact horizontal gradient pill (sampled directly from user's reference: #2C88CF -> #57ABE7)
@@ -454,10 +499,10 @@ def _render_styled_canvas(
         canvas.alpha_composite(rim)
 
     flat_badge = style in ("pill", "rounded", "square", "ticket", "ribbon")
-    pad_inner_x = 64 if style in ("pill", "ticket") else (48 if has_bg else 28)
-    pad_inner_y = (margin_y + 24) if flat_badge else (58 if has_bg else 34)
+    pad_inner_x = max(14, int(round((64 if style in ("pill", "ticket") else (48 if has_bg else 28)) * sc)))
+    pad_inner_y = max(10, int(round(((margin_y + 18 * sc) if flat_badge else (58 * sc if has_bg else 34 * sc)))))
     avail_w = max(80, w - 2 * pad_inner_x)
-    avail_h = max(60, h - 2 * pad_inner_y)
+    avail_h = max(48, h - 2 * pad_inner_y)
     font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h)
 
     fg_grad = _linear_gradient(w, h, fg1, fg2, horizontal=False)
@@ -744,10 +789,19 @@ def _encode_webm_vp9_alpha(frames_rgba: list, fps: int = ANIM_FPS) -> bytes:
 
 
 def _make_static_preview(banner_rgba: Image.Image, tile_px: int = TILE_SIZE, dark_bg: bool = False) -> bytes:
+    # Guard Telegram PHOTO_INVALID_DIMENSIONS: cap max width & keep aspect ratio safe (<= 7:1)
+    if banner_rgba.width > 1200:
+        ratio = 1200.0 / banner_rgba.width
+        banner_rgba = banner_rgba.resize(
+            (1200, max(40, int(round(banner_rgba.height * ratio)))),
+            Image.Resampling.LANCZOS,
+        )
     bw, bh = banner_rgba.size
     pad_x, pad_y = 48, 36
     pw = max(480, bw + pad_x * 2)
     ph = max(240, bh + pad_y * 2)
+    if pw > ph * 7:
+        ph = int(math.ceil(pw / 7))
     bg = (11, 18, 32, 255) if dark_bg else (255, 255, 255, 255)
     card = Image.new("RGBA", (pw, ph), bg)
     ox = (pw - bw) // 2
@@ -762,6 +816,8 @@ def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bo
     pad_x, pad_y = 40, 32
     pw = max(420, bw + pad_x * 2)
     ph = max(200, bh + pad_y * 2)
+    if pw > ph * 7:
+        ph = int(math.ceil(pw / 7))
     bg_color = (11, 18, 32, 255) if dark_bg else (255, 255, 255, 255)
     ox = (pw - bw) // 2
     oy = (ph - bh) // 2
@@ -793,8 +849,27 @@ def _compose_letters_preview(tiles_img: list[Image.Image]) -> Image.Image:
     return sheet
 
 
+def _chunk_text_for_tgs(lines: list[str], max_chunk: int = 6) -> list[str]:
+    """Split long sentences cleanly into readable TGS word/chunk tokens (never blows up into 100+ tiles)."""
+    raw = " ".join(lines).strip()
+    words = raw.split()
+    if not words:
+        return ["?"]
+    tokens: list[str] = []
+    for w in words:
+        if len(w) <= max_chunk:
+            tokens.append(w)
+        else:
+            for i in range(0, len(w), max_chunk):
+                tokens.append(w[i : i + max_chunk])
+    # For short single/multi-word phrases (<= 16 non-space chars), prefer crisp per-word if multi-word
+    if len(words) == 1 and len(words[0]) <= 12:
+        return _extract_letter_chars(words[0], False) or ["?"]
+    return tokens[:120]
+
+
 class EmojiRenderer:
-    def __init__(self, fonts: FontManager, max_tiles_banner: int = 12) -> None:
+    def __init__(self, fonts: FontManager, max_tiles_banner: int = 16) -> None:
         self.fonts = fonts
         self.max_tiles_banner = max_tiles_banner
         self.video_available = VIDEO_AVAILABLE
@@ -815,9 +890,8 @@ class EmojiRenderer:
             return 1
         if opts.mode == "letters":
             return max(1, len(_extract_letter_chars(" ".join(lines), opts.unique_letters)))
-        if opts.fmt == "tgs":
-            words = " ".join(lines).split()
-            return len(words) if len(words) >= 2 and all(len(w) <= 6 for w in words) else max(1, len(_extract_letter_chars(" ".join(lines), False)))
+        if opts.animation != "none" and opts.fmt == "tgs":
+            return max(1, len(_chunk_text_for_tgs(lines)))
         return estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
 
     def _build_base_strip(self, opts: RenderOptions) -> tuple[list[Image.Image], list[str], Image.Image, int, int]:
@@ -841,7 +915,9 @@ class EmojiRenderer:
             return tiles_img, chars, sheet, cols, rows
 
         n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
-        hi = _render_styled_canvas(self.fonts, lines, n_tiles * TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font)
+        # Keep peak RAM safe on 256 MiB free containers when rendering very wide banners
+        eff_scale = 2 if n_tiles >= 10 else SCALE
+        hi = _render_styled_canvas(self.fonts, lines, n_tiles * TILE_SIZE * eff_scale, TILE_SIZE * eff_scale, opts.style, palette, opts.font)
         full = hi.resize((n_tiles * TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
         tiles_img = [full.crop((i * TILE_SIZE, 0, (i + 1) * TILE_SIZE, TILE_SIZE)) for i in range(n_tiles)]
         labels = [f"tile_{i + 1}" for i in range(n_tiles)]
@@ -933,8 +1009,7 @@ class EmojiRenderer:
             elif opts.mode == "badge":
                 tokens = [" ".join(lines).strip() or "?"]
             else:
-                words = " ".join(lines).split()
-                tokens = words if len(words) >= 2 and all(len(w) <= 6 for w in words) else (_extract_letter_chars(" ".join(lines), False) or ["?"])
+                tokens = _chunk_text_for_tgs(lines)
 
             rendered = []
             total = len(tokens)
