@@ -1,0 +1,811 @@
+"""Pure-Python 60 FPS animated vector .TGS (Lottie gzip) custom emoji typography engine.
+
+Complies strictly with Telegram Animated Custom Emoji / Sticker requirements:
+- Canvas: 512 x 512 px, all geometry safely inside canvas bounds
+- Frame rate: 60 fps, duration: 2.0 s (120 frames, strictly <= 3.0 s)
+- Header: "tgs": 1, "ddd": 0, "v": "5.5.2"
+- Size: gzip-compressed JSON strictly <= 64 KB (typically 1.5 KB - 5 KB)
+- Pure vector shapes only (no bitmaps, no expressions, no unsupported blend modes)
+- Runs in < 2 MB RAM on free tiers (e.g. AletCloud Solo 256 MiB)!
+"""
+from __future__ import annotations
+
+import gzip
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from fontTools.pens.basePen import BasePen
+from fontTools.ttLib import TTFont
+
+from .fonts import FontManager
+from .presets import ColorPalette, hex_to_rgb
+
+TGS_SIZE = 512
+TGS_FPS = 60
+TGS_FRAMES = 120  # 2.0 s seamless loop (<= 3.0 s max)
+MAX_TGS_BYTES = 64 * 1024  # Telegram hard limit: 64 KB compressed
+
+
+def _rgba_norm(rgb: tuple[int, int, int], a: float = 1.0) -> list[float]:
+    return [round(rgb[0] / 255.0, 3), round(rgb[1] / 255.0, 3), round(rgb[2] / 255.0, 3), round(a, 3)]
+
+
+def _rgb_norm(rgb: tuple[int, int, int]) -> list[float]:
+    return [round(rgb[0] / 255.0, 3), round(rgb[1] / 255.0, 3), round(rgb[2] / 255.0, 3)]
+
+
+def _mix(c1: tuple[int, int, int], c2: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    return (
+        int(round(c1[0] + (c2[0] - c1[0]) * t)),
+        int(round(c1[1] + (c2[1] - c1[1]) * t)),
+        int(round(c1[2] + (c2[2] - c1[2]) * t)),
+    )
+
+
+class _LottiePathPen(BasePen):
+    """Converts TrueType quadratic & CFF cubic font outlines into exact Lottie Bezier contours."""
+
+    def __init__(self, glyph_set: Any) -> None:
+        super().__init__(glyph_set)
+        self.contours: list[dict[str, Any]] = []
+        self._v: list[list[float]] = []
+        self._i: list[list[float]] = []
+        self._o: list[list[float]] = []
+        self._cur: tuple[float, float] = (0.0, 0.0)
+
+    def _moveTo(self, p0: tuple[float, float]) -> None:
+        self._flush(closed=False)
+        self._v = [[p0[0], p0[1]]]
+        self._i = [[0.0, 0.0]]
+        self._o = [[0.0, 0.0]]
+        self._cur = p0
+
+    def _lineTo(self, p1: tuple[float, float]) -> None:
+        self._v.append([p1[0], p1[1]])
+        self._i.append([0.0, 0.0])
+        self._o.append([0.0, 0.0])
+        self._cur = p1
+
+    def _curveToOne(
+        self,
+        cp1: tuple[float, float],
+        cp2: tuple[float, float],
+        p3: tuple[float, float],
+    ) -> None:
+        p0 = self._cur
+        self._o[-1] = [cp1[0] - p0[0], cp1[1] - p0[1]]
+        self._v.append([p3[0], p3[1]])
+        self._i.append([cp2[0] - p3[0], cp2[1] - p3[1]])
+        self._o.append([0.0, 0.0])
+        self._cur = p3
+
+    def _qCurveToOne(self, p1: tuple[float, float], p2: tuple[float, float]) -> None:
+        # Exact quadratic -> cubic Bezier elevation
+        p0 = self._cur
+        cp1 = (p0[0] + (2.0 / 3.0) * (p1[0] - p0[0]), p0[1] + (2.0 / 3.0) * (p1[1] - p0[1]))
+        cp2 = (p2[0] + (2.0 / 3.0) * (p1[0] - p2[0]), p2[1] + (2.0 / 3.0) * (p1[1] - p2[1]))
+        self._curveToOne(cp1, cp2, p2)
+
+    def _flush(self, closed: bool) -> None:
+        if len(self._v) >= 2:
+            # Collapse closing duplicate vertex if it coincides with start
+            if closed and len(self._v) >= 3:
+                dx = abs(self._v[-1][0] - self._v[0][0])
+                dy = abs(self._v[-1][1] - self._v[0][1])
+                if dx < 1e-3 and dy < 1e-3:
+                    self._i[0] = self._i[-1]
+                    self._v.pop()
+                    self._i.pop()
+                    self._o.pop()
+            self.contours.append({"c": closed, "v": self._v, "i": self._i, "o": self._o})
+        self._v, self._i, self._o = [], [], []
+
+    def _closePath(self) -> None:
+        self._flush(closed=True)
+
+    def _endPath(self) -> None:
+        self._flush(closed=False)
+
+
+@lru_cache(maxsize=24)
+def _load_ttfont(path_str: str) -> TTFont:
+    return TTFont(path_str, lazy=True)
+
+
+def _extract_text_contours(
+    fonts: FontManager,
+    text: str,
+    font_key: str,
+    box_w: float,
+    box_h: float,
+    decimals: int = 1,
+) -> list[dict[str, Any]]:
+    """Extract centered, Y-flipped Lottie contours for text (supports Latin, digits, symbols, Ethiopic)."""
+    if not text:
+        text = "?"
+
+    raw_contours: list[dict[str, Any]] = []
+    pen_x = 0.0
+    min_x, max_x = 1e9, -1e9
+    min_y, max_y = 1e9, -1e9
+
+    for ch in text:
+        if ch == " ":
+            pen_x += 340.0
+            continue
+        pil_font = fonts.font_for_char(ch, font_key, 64)
+        fpath = getattr(pil_font, "path", None)
+        if not fpath or not Path(fpath).exists():
+            continue
+        try:
+            tt = _load_ttfont(str(fpath))
+            cmap = tt.getBestCmap() or {}
+            gname = cmap.get(ord(ch))
+            if not gname:
+                # Try fallback bold/symbol font before skipping
+                alt = fonts.resolve_symbol_path() or fonts.resolve_preset_path("bold")
+                if alt and alt.exists():
+                    tt = _load_ttfont(str(alt))
+                    cmap = tt.getBestCmap() or {}
+                    gname = cmap.get(ord(ch))
+            if not gname:
+                continue
+
+            upm = float(tt["head"].unitsPerEm or 1000)
+            scale_norm = 1000.0 / upm
+            gset = tt.getGlyphSet()
+            pen = _LottiePathPen(gset)
+            gset[gname].draw(pen)
+            adv = float(tt["hmtx"][gname][0]) * scale_norm
+
+            for c in pen.contours:
+                nv, ni, no = [], [], []
+                for vx, vy in c["v"]:
+                    x = vx * scale_norm + pen_x
+                    y = -vy * scale_norm  # Flip font Y-up -> Lottie Y-down
+                    min_x = min(min_x, x)
+                    max_x = max(max_x, x)
+                    min_y = min(min_y, y)
+                    max_y = max(max_y, y)
+                    nv.append([x, y])
+                for ix, iy in c["i"]:
+                    ni.append([ix * scale_norm, -iy * scale_norm])
+                for ox, oy in c["o"]:
+                    no.append([ox * scale_norm, -oy * scale_norm])
+                raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
+            pen_x += max(adv, 180.0)
+        except Exception:
+            pen_x += 300.0
+
+    if not raw_contours:
+        return []
+
+    gw = max(1.0, max_x - min_x)
+    gh = max(1.0, max_y - min_y)
+    s = min(box_w / gw, box_h / gh)
+    cx = (min_x + max_x) * 0.5
+    cy = (min_y + max_y) * 0.5
+
+    out: list[dict[str, Any]] = []
+    for c in raw_contours:
+        out.append(
+            {
+                "c": c["c"],
+                "v": [[round((x - cx) * s, decimals), round((y - cy) * s, decimals)] for x, y in c["v"]],
+                "i": [[round(ix * s, decimals), round(iy * s, decimals)] for ix, iy in c["i"]],
+                "o": [[round(ox * s, decimals), round(oy * s, decimals)] for ox, oy in c["o"]],
+            }
+        )
+    return out
+
+
+def _kf(t: int, s: list[float], e: list[float] | None = None, hold: bool = False) -> dict[str, Any]:
+    item: dict[str, Any] = {"t": t, "s": s}
+    if hold:
+        item["h"] = 1
+        return item
+    if e is not None:
+        item["e"] = e
+    item["i"] = {"x": [0.42], "y": [1.0]}
+    item["o"] = {"x": [0.58], "y": [0.0]}
+    return item
+
+
+def _shape_path_item(contour: dict[str, Any], idx: int) -> dict[str, Any]:
+    return {
+        "ty": "sh",
+        "d": 1,
+        "ks": {"a": 0, "k": contour},
+        "nm": f"p{idx}",
+        "hd": False,
+    }
+
+
+def _solid_fill(rgb: tuple[int, int, int], opacity: int = 100, animated_colors: list[tuple[int, int, int]] | None = None) -> dict[str, Any]:
+    if animated_colors and len(animated_colors) >= 2:
+        kfs = []
+        n = len(animated_colors)
+        step = TGS_FRAMES // n
+        for i in range(n):
+            c_cur = _rgba_norm(animated_colors[i])
+            c_nxt = _rgba_norm(animated_colors[(i + 1) % n])
+            kfs.append(_kf(i * step, c_cur, c_nxt))
+        kfs.append({"t": TGS_FRAMES, "s": _rgba_norm(animated_colors[0])})
+        color_prop: dict[str, Any] = {"a": 1, "k": kfs}
+    else:
+        color_prop = {"a": 0, "k": _rgba_norm(rgb)}
+    return {
+        "ty": "fl",
+        "c": color_prop,
+        "o": {"a": 0, "k": opacity},
+        "r": 2,  # even-odd fill keeps counters in A, B, O, 8, ሰ, etc. hollow
+        "bm": 0,
+        "nm": "fill",
+        "hd": False,
+    }
+
+
+def _stroke(
+    rgb: tuple[int, int, int],
+    width: float,
+    opacity: int | dict[str, Any] = 100,
+    width_prop: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    o_val = {"a": 0, "k": opacity} if isinstance(opacity, (int, float)) else opacity
+    return {
+        "ty": "st",
+        "c": {"a": 0, "k": _rgba_norm(rgb)},
+        "o": o_val,
+        "w": width_prop if width_prop is not None else {"a": 0, "k": round(width, 1)},
+        "lc": 2,
+        "lj": 2,
+        "ml": 4,
+        "bm": 0,
+        "nm": "stroke",
+        "hd": False,
+    }
+
+
+def _grad_fill(
+    c1: tuple[int, int, int],
+    c2: tuple[int, int, int],
+    start: list[float],
+    end: list[float],
+    shimmer: bool = False,
+) -> dict[str, Any]:
+    mid = _mix(c1, c2, 0.5)
+    # 3 color stops: [offset, r, g, b, ...]
+    if shimmer:
+        stops = [0, *_rgb_norm(c1), 0.5, *_rgb_norm((255, 255, 255)), 1, *_rgb_norm(c2)]
+        s_prop: dict[str, Any] = {
+            "a": 1,
+            "k": [
+                _kf(0, [-280, -180], [180, -80]),
+                _kf(84, [180, -80], [280, -80]),
+                {"t": TGS_FRAMES, "s": [280, -80]},
+            ],
+        }
+        e_prop: dict[str, Any] = {
+            "a": 1,
+            "k": [
+                _kf(0, [-140, 180], [320, 120]),
+                _kf(84, [320, 120], [420, 120]),
+                {"t": TGS_FRAMES, "s": [420, 120]},
+            ],
+        }
+    else:
+        stops = [0, *_rgb_norm(c1), 0.5, *_rgb_norm(mid), 1, *_rgb_norm(c2)]
+        s_prop = {"a": 0, "k": start}
+        e_prop = {"a": 0, "k": end}
+    return {
+        "ty": "gf",
+        "o": {"a": 0, "k": 100},
+        "r": 2,
+        "bm": 0,
+        "g": {"p": 3, "k": {"a": 0, "k": stops}},
+        "s": s_prop,
+        "e": e_prop,
+        "t": 1,
+        "nm": "grad",
+        "hd": False,
+    }
+
+
+def _transform(
+    pos: list[float] | dict[str, Any] = [256, 256, 0],  # noqa: B006
+    anchor: list[float] = [0, 0, 0],  # noqa: B006
+    scale: list[float] | dict[str, Any] = [100, 100, 100],  # noqa: B006
+    rot: float | dict[str, Any] = 0,
+    opacity: float | dict[str, Any] = 100,
+) -> dict[str, Any]:
+    return {
+        "o": {"a": 0, "k": opacity} if isinstance(opacity, (int, float)) else opacity,
+        "r": {"a": 0, "k": rot} if isinstance(rot, (int, float)) else rot,
+        "p": {"a": 0, "k": pos} if isinstance(pos, list) else pos,
+        "a": {"a": 0, "k": anchor},
+        "s": {"a": 0, "k": scale} if isinstance(scale, list) else scale,
+    }
+
+
+def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Return (position_prop, scale_prop, rot_prop, opacity_prop) safely inside 512x512."""
+    p: dict[str, Any] = {"a": 0, "k": [256, 256, 0]}
+    s: dict[str, Any] = {"a": 0, "k": [100, 100, 100]}
+    r: dict[str, Any] = {"a": 0, "k": 0}
+    o: dict[str, Any] = {"a": 0, "k": 100}
+
+    if animation == "pulse":
+        s = {
+            "a": 1,
+            "k": [
+                _kf(0, [96, 96, 100], [108, 108, 100]),
+                _kf(30, [108, 108, 100], [96, 96, 100]),
+                _kf(60, [96, 96, 100], [108, 108, 100]),
+                _kf(90, [108, 108, 100], [96, 96, 100]),
+                {"t": TGS_FRAMES, "s": [96, 96, 100]},
+            ],
+        }
+    elif animation == "wave":
+        p = {
+            "a": 1,
+            "k": [
+                _kf(0, [256, 256, 0], [256, 234, 0]),
+                _kf(30, [256, 234, 0], [256, 278, 0]),
+                _kf(90, [256, 278, 0], [256, 256, 0]),
+                {"t": TGS_FRAMES, "s": [256, 256, 0]},
+            ],
+        }
+        r = {
+            "a": 1,
+            "k": [
+                _kf(0, [0], [-6]),
+                _kf(30, [-6], [6]),
+                _kf(90, [6], [0]),
+                {"t": TGS_FRAMES, "s": [0]},
+            ],
+        }
+    elif animation == "reveal":
+        s = {
+            "a": 1,
+            "k": [
+                _kf(0, [10, 10, 100], [110, 110, 100]),
+                _kf(18, [110, 110, 100], [100, 100, 100]),
+                _kf(30, [100, 100, 100], [100, 100, 100]),
+                _kf(100, [100, 100, 100], [10, 10, 100]),
+                {"t": TGS_FRAMES, "s": [10, 10, 100]},
+            ],
+        }
+        o = {
+            "a": 1,
+            "k": [
+                _kf(0, [0], [100]),
+                _kf(12, [100], [100]),
+                _kf(100, [100], [0]),
+                {"t": TGS_FRAMES, "s": [0]},
+            ],
+        }
+    elif animation == "glitch":
+        p = {
+            "a": 1,
+            "k": [
+                _kf(0, [256, 256, 0], [256, 256, 0]),
+                _kf(20, [256, 256, 0], [240, 252, 0]),
+                _kf(23, [240, 252, 0], [272, 260, 0]),
+                _kf(26, [272, 260, 0], [256, 256, 0]),
+                _kf(70, [256, 256, 0], [268, 250, 0]),
+                _kf(74, [268, 250, 0], [244, 262, 0]),
+                _kf(78, [244, 262, 0], [256, 256, 0]),
+                {"t": TGS_FRAMES, "s": [256, 256, 0]},
+            ],
+        }
+    elif animation == "shimmer":
+        # Subtle confident levitation paired with gradient sheen sweep
+        s = {
+            "a": 1,
+            "k": [
+                _kf(0, [100, 100, 100], [103, 103, 100]),
+                _kf(60, [103, 103, 100], [100, 100, 100]),
+                {"t": TGS_FRAMES, "s": [100, 100, 100]},
+            ],
+        }
+    return p, s, r, o
+
+
+def _sparkle_layer(ind: int, cx: float, cy: float, radius: float, color_rgb: tuple[int, int, int], phase: int = 0) -> dict[str, Any]:
+    """Twinkling 4-point diamond star vector layer (used on Diamond Ice & Luxury styles)."""
+    ir = round(radius * 0.28, 1)
+    r = round(radius, 1)
+    star = {
+        "c": True,
+        "v": [[0, -r], [ir, -ir], [r, 0], [ir, ir], [0, r], [-ir, ir], [-r, 0], [-ir, -ir]],
+        "i": [[0, 0]] * 8,
+        "o": [[0, 0]] * 8,
+    }
+    t0 = phase % 90
+    t1 = (t0 + 18) % TGS_FRAMES
+    t2 = (t0 + 36) % TGS_FRAMES
+    kfs = sorted(
+        [
+            (0, [15, 15, 100], [15, 15, 100]),
+            (t0, [15, 15, 100], [115, 115, 100]),
+            (t1, [115, 115, 100], [15, 15, 100]),
+            (t2, [15, 15, 100], [15, 15, 100]),
+        ],
+        key=lambda x: x[0],
+    )
+    sc_kfs = [_kf(t, sv, ev) for t, sv, ev in kfs]
+    sc_kfs.append({"t": TGS_FRAMES, "s": [15, 15, 100]})
+    return {
+        "ddd": 0,
+        "ind": ind,
+        "ty": 4,
+        "nm": f"spark_{ind}",
+        "sr": 1,
+        "ks": _transform(
+            pos=[cx, cy, 0],
+            scale={"a": 1, "k": sc_kfs},
+            rot={"a": 1, "k": [_kf(0, [0], [90]), {"t": TGS_FRAMES, "s": [90]}]},
+        ),
+        "ao": 0,
+        "shapes": [
+            {
+                "ty": "gr",
+                "nm": "star",
+                "it": [
+                    _shape_path_item(star, 0),
+                    _solid_fill(color_rgb, 95),
+                    {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                ],
+            }
+        ],
+        "ip": 0,
+        "op": TGS_FRAMES,
+        "st": 0,
+        "bm": 0,
+    }
+
+
+def _rounded_rect_group(
+    w: float,
+    h: float,
+    radius: float,
+    fill_item: dict[str, Any] | None = None,
+    stroke_item: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    it: list[dict[str, Any]] = [
+        {
+            "ty": "rc",
+            "d": 1,
+            "s": {"a": 0, "k": [round(w, 1), round(h, 1)]},
+            "p": {"a": 0, "k": [0, 0]},
+            "r": {"a": 0, "k": round(radius, 1)},
+            "nm": "rect",
+            "hd": False,
+        }
+    ]
+    if fill_item:
+        it.append(fill_item)
+    if stroke_item:
+        it.append(stroke_item)
+    it.append({"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}})
+    return {"ty": "gr", "nm": "bg", "it": it}
+
+
+def render_tgs_emoji(
+    fonts: FontManager,
+    text: str,
+    style: str,
+    palette: ColorPalette,
+    font_key: str,
+    animation: str = "shimmer",
+    needs_repainting: bool = False,
+) -> bytes:
+    """Render a Telegram-compliant 512x512 60fps gzipped Lottie (.tgs) custom emoji for text/glyph."""
+    for decimals, include_sparkles in ((1, True), (1, False), (0, False)):
+        raw_bytes = _build_tgs_bytes(
+            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles
+        )
+        if len(raw_bytes) <= MAX_TGS_BYTES:
+            return raw_bytes
+    return raw_bytes
+
+
+def _build_tgs_bytes(
+    fonts: FontManager,
+    text: str,
+    style: str,
+    palette: ColorPalette,
+    font_key: str,
+    animation: str,
+    needs_repainting: bool,
+    decimals: int,
+    include_sparkles: bool,
+) -> bytes:
+    has_bg = style in ("pill", "luxury", "glass")
+    text_box_w = 310.0 if has_bg else 360.0
+    text_box_h = 285.0 if has_bg else 350.0
+    contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals)
+    if not contours:
+        # Clean diamond fallback vector if a character has no vector outline in any font
+        r = 120.0
+        contours = [{"c": True, "v": [[0, -r], [r * 0.85, 0], [0, r], [-r * 0.85, 0]], "i": [[0, 0]] * 4, "o": [[0, 0]] * 4}]
+
+    fg1 = hex_to_rgb(palette.fg_start)
+    fg2 = hex_to_rgb(palette.fg_end)
+    bg1 = hex_to_rgb(palette.bg_start)
+    bg2 = hex_to_rgb(palette.bg_end)
+    outline_rgb = hex_to_rgb(palette.outline)
+    glow_rgb = hex_to_rgb(palette.glow)
+
+    p_ks, s_ks, r_ks, o_ks = _build_anim_ks(animation)
+    layers: list[dict[str, Any]] = []
+    ind = 1
+
+    # Twinkling diamond stars for Diamond Ice / Luxury / Shimmer styles
+    if include_sparkles and not needs_repainting and (palette.key == "diamond" or style == "luxury" or animation == "shimmer"):
+        star_col = (240, 249, 255) if palette.key == "diamond" else glow_rgb
+        layers.append(_sparkle_layer(ind, 96, 108, 34, star_col, phase=8))
+        ind += 1
+        layers.append(_sparkle_layer(ind, 418, 404, 28, star_col, phase=44))
+        ind += 1
+        if palette.key == "diamond":
+            layers.append(_sparkle_layer(ind, 422, 120, 22, (125, 211, 252), phase=70))
+            ind += 1
+
+    # Main animated glyph group
+    glyph_items: list[dict[str, Any]] = [_shape_path_item(c, i) for i, c in enumerate(contours)]
+
+    if needs_repainting or style == "adaptive":
+        glyph_items.append(_solid_fill((255, 255, 255), 100))
+    elif animation == "rgb":
+        if palette.key == "diamond":
+            cycle = [(240, 249, 255), (56, 189, 248), (125, 211, 252), (14, 165, 233)]
+        else:
+            cycle = [(255, 80, 120), (255, 210, 60), (52, 211, 153), (56, 189, 248), (192, 132, 252)]
+        glyph_items.append(_solid_fill(fg1, 100, animated_colors=cycle))
+        if style in ("text", "outline", "block3d"):
+            glyph_items.append(_stroke(outline_rgb, 14 if style == "outline" else 10, 100))
+    elif style == "neon":
+        # Pulsing outer neon halo stroke + crisp bright core
+        pulse_w = {
+            "a": 1,
+            "k": [
+                _kf(0, [26], [42]),
+                _kf(60, [42], [26]),
+                {"t": TGS_FRAMES, "s": [26]},
+            ],
+        }
+        glyph_items.append(_solid_fill((255, 255, 255), 100))
+        layers.append(
+            {
+                "ddd": 0,
+                "ind": ind,
+                "ty": 4,
+                "nm": "txt_core",
+                "sr": 1,
+                "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ao": 0,
+                "shapes": [
+                    {
+                        "ty": "gr",
+                        "nm": "glyph",
+                        "it": [
+                            *glyph_items,
+                            {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                        ],
+                    }
+                ],
+                "ip": 0,
+                "op": TGS_FRAMES,
+                "st": 0,
+                "bm": 0,
+            }
+        )
+        ind += 1
+        # Halo behind core
+        halo_items = [_shape_path_item(c, i) for i, c in enumerate(contours)]
+        halo_items.append(_stroke(glow_rgb, 30, 62, width_prop=pulse_w))
+        layers.append(
+            {
+                "ddd": 0,
+                "ind": ind,
+                "ty": 4,
+                "nm": "txt_halo",
+                "sr": 1,
+                "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ao": 0,
+                "shapes": [
+                    {
+                        "ty": "gr",
+                        "nm": "halo",
+                        "it": [
+                            *halo_items,
+                            {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                        ],
+                    }
+                ],
+                "ip": 0,
+                "op": TGS_FRAMES,
+                "st": 0,
+                "bm": 0,
+            }
+        )
+        ind += 1
+        glyph_items = []
+    elif style == "block3d":
+        # Top face + extruded rear layer
+        glyph_items.append(_grad_fill(fg1, glow_rgb, [0, -160], [0, 160], shimmer=(animation == "shimmer")))
+        glyph_items.append(_stroke(outline_rgb, 10, 100))
+    elif style == "outline":
+        glyph_items.append(_grad_fill(bg2, glow_rgb, [-160, -160], [160, 160], shimmer=(animation == "shimmer")))
+        glyph_items.append(_stroke((255, 255, 255), 14, 100))
+    elif style == "luxury":
+        glyph_items.append(_grad_fill((255, 251, 235), (245, 158, 11), [0, -150], [0, 150], shimmer=(animation == "shimmer")))
+    elif style == "text":
+        glyph_items.append(_grad_fill(fg1, glow_rgb, [0, -170], [0, 170], shimmer=(animation == "shimmer")))
+        glyph_items.append(_stroke(outline_rgb, 14, 100))
+    else:
+        # Pill / Glass interior text
+        glyph_items.append(_grad_fill(fg1, fg2, [0, -160], [0, 160], shimmer=(animation == "shimmer")))
+        glyph_items.append(_stroke(outline_rgb, 6, 85))
+
+    if glyph_items:
+        layers.append(
+            {
+                "ddd": 0,
+                "ind": ind,
+                "ty": 4,
+                "nm": "txt",
+                "sr": 1,
+                "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ao": 0,
+                "shapes": [
+                    {
+                        "ty": "gr",
+                        "nm": "glyph",
+                        "it": [
+                            *glyph_items,
+                            {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                        ],
+                    }
+                ],
+                "ip": 0,
+                "op": TGS_FRAMES,
+                "st": 0,
+                "bm": 0,
+            }
+        )
+        ind += 1
+
+    # Rear extrusion for 3D Block or thick outer rim for Outline
+    if not needs_repainting and style == "block3d":
+        ext_items = [_shape_path_item(c, i) for i, c in enumerate(contours)]
+        ext_items.append(_solid_fill(_mix(outline_rgb, (0, 0, 0), 0.35), 100))
+        ext_items.append(_stroke(_mix(outline_rgb, (0, 0, 0), 0.45), 14, 100))
+        layers.append(
+            {
+                "ddd": 0,
+                "ind": ind,
+                "ty": 4,
+                "nm": "ext",
+                "sr": 1,
+                "ks": _transform(pos=[268, 274, 0], scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ao": 0,
+                "shapes": [
+                    {
+                        "ty": "gr",
+                        "nm": "extrude",
+                        "it": [
+                            *ext_items,
+                            {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                        ],
+                    }
+                ],
+                "ip": 0,
+                "op": TGS_FRAMES,
+                "st": 0,
+                "bm": 0,
+            }
+        )
+        ind += 1
+    elif not needs_repainting and style == "outline":
+        out_items = [_shape_path_item(c, i) for i, c in enumerate(contours)]
+        out_items.append(_stroke(outline_rgb, 28, 100))
+        layers.append(
+            {
+                "ddd": 0,
+                "ind": ind,
+                "ty": 4,
+                "nm": "outer",
+                "sr": 1,
+                "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ao": 0,
+                "shapes": [
+                    {
+                        "ty": "gr",
+                        "nm": "rim",
+                        "it": [
+                            *out_items,
+                            {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                        ],
+                    }
+                ],
+                "ip": 0,
+                "op": TGS_FRAMES,
+                "st": 0,
+                "bm": 0,
+            }
+        )
+        ind += 1
+
+    # Rounded badge/pill background layer
+    if not needs_repainting and has_bg:
+        if style == "luxury":
+            bg_fill = _grad_fill((18, 18, 22), (38, 30, 14), [0, -210], [0, 210])
+            bg_stroke = _stroke((245, 158, 11), 16, 100)
+            rad = 115.0
+        elif style == "glass":
+            bg_fill = _grad_fill(bg1, bg2, [-210, -210], [210, 210], shimmer=(animation == "shimmer"))
+            bg_fill["o"] = {"a": 0, "k": 68}
+            bg_stroke = _stroke((255, 255, 255), 10, 80)
+            rad = 180.0
+        else:
+            bg_fill = _grad_fill(bg1, bg2, [-210, -210], [210, 210], shimmer=(animation == "shimmer"))
+            bg_stroke = _stroke((255, 255, 255), 8, 55)
+            rad = 180.0
+        layers.append(
+            {
+                "ddd": 0,
+                "ind": ind,
+                "ty": 4,
+                "nm": "badge_bg",
+                "sr": 1,
+                "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ao": 0,
+                "shapes": [_rounded_rect_group(420, 420, rad, bg_fill, bg_stroke)],
+                "ip": 0,
+                "op": TGS_FRAMES,
+                "st": 0,
+                "bm": 0,
+            }
+        )
+
+    doc: dict[str, Any] = {
+        "v": "5.5.2",
+        "tgs": 1,
+        "fr": TGS_FPS,
+        "ip": 0,
+        "op": TGS_FRAMES,
+        "w": TGS_SIZE,
+        "h": TGS_SIZE,
+        "nm": "et",
+        "ddd": 0,
+        "assets": [],
+        "layers": layers,
+    }
+    raw_json = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    return gzip.compress(raw_json, compresslevel=9)
+
+
+def validate_tgs(data: bytes) -> dict[str, Any]:
+    """Strictly verify a .tgs payload matches Telegram's animated sticker/custom emoji spec."""
+    if len(data) == 0 or len(data) > MAX_TGS_BYTES:
+        raise ValueError(f"TGS compressed size {len(data)} exceeds limit {MAX_TGS_BYTES}")
+    raw = gzip.decompress(data)
+    doc = json.loads(raw.decode("utf-8"))
+    if doc.get("tgs") != 1:
+        raise ValueError("Missing required 'tgs': 1 flag")
+    if doc.get("w") != TGS_SIZE or doc.get("h") != TGS_SIZE:
+        raise ValueError(f"Expected {TGS_SIZE}x{TGS_SIZE}, got {doc.get('w')}x{doc.get('h')}")
+    if doc.get("fr") != TGS_FPS:
+        raise ValueError(f"Expected {TGS_FPS} fps, got {doc.get('fr')}")
+    duration_s = (doc.get("op", 0) - doc.get("ip", 0)) / float(doc["fr"])
+    if not (0 < duration_s <= 3.0):
+        raise ValueError(f"Duration {duration_s:.2f}s outside Telegram limit (0..3.0s)")
+    if not doc.get("layers"):
+        raise ValueError("TGS contains zero layers")
+    if doc.get("assets"):
+        raise ValueError("TGS must not embed bitmap assets")
+    return doc

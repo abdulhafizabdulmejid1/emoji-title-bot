@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 try:
     import av
@@ -16,6 +16,14 @@ except ImportError:
     av = None  # type: ignore[assignment]
     np = None  # type: ignore[assignment]
     VIDEO_AVAILABLE = False
+
+try:
+    from .tgs_engine import render_tgs_emoji
+
+    TGS_AVAILABLE = True
+except ImportError:
+    render_tgs_emoji = None  # type: ignore[assignment]
+    TGS_AVAILABLE = False
 
 from .fonts import FontManager
 from .presets import ColorPalette, RenderOptions, hex_to_rgb, resolve_palette
@@ -31,8 +39,13 @@ ANIM_FRAMES = 60  # 2.0 seconds exact seamless loop
 class RenderedEmoji:
     filename: str
     data: bytes
-    is_video: bool
+    sticker_format: str  # "static" | "animated" | "video"
     alt: str
+    label: str = ""
+
+    @property
+    def is_video(self) -> bool:
+        return self.sticker_format == "video"
 
 
 @dataclass
@@ -41,15 +54,22 @@ class RenderResult:
     preview_bytes: bytes
     preview_is_gif: bool
     needs_repainting: bool
+    sticker_format: str  # "static" | "animated" | "video"
     tile_count: int
     width_tiles: int
     height_tiles: int
 
 
-def _normalize_lines(text: str, lines_mode: int, uppercase: bool) -> list[str]:
-    raw = text.strip().replace("\r\n", "\n").replace("\r", "\n")
-    if uppercase:
-        raw = raw.upper()
+def _apply_case(text: str, uppercase: bool, lowercase: bool) -> str:
+    if uppercase and not lowercase:
+        return text.upper()
+    if lowercase and not uppercase:
+        return text.lower()
+    return text
+
+
+def _normalize_lines(text: str, lines_mode: int, uppercase: bool, lowercase: bool = False) -> list[str]:
+    raw = _apply_case(text.strip().replace("\r\n", "\n").replace("\r", "\n"), uppercase, lowercase)
 
     if "|" in raw:
         parts = [p.strip() for p in raw.split("|") if p.strip()]
@@ -61,7 +81,6 @@ def _normalize_lines(text: str, lines_mode: int, uppercase: bool) -> list[str]:
     if lines_mode >= 2 and " " in raw:
         words = raw.split()
         if len(words) >= 2:
-            # Split words into two balanced lines
             best_idx = 1
             best_diff = 10**9
             for i in range(1, len(words)):
@@ -75,37 +94,21 @@ def _normalize_lines(text: str, lines_mode: int, uppercase: bool) -> list[str]:
     return [raw]
 
 
-def estimate_banner_tiles(
-    fonts: FontManager,
-    lines: list[str],
-    font_key: str,
-    style: str,
-    requested_tiles: int = 0,
-    max_tiles: int = 12,
-) -> int:
-    if requested_tiles > 0:
-        return max(1, min(requested_tiles, max_tiles))
-
-    probe_size = 180
-    pad_x = 64 if style in ("pill", "luxury", "glass") else 34
-    max_w = 0.0
-    for line in lines:
-        w = _measure_line_width(fonts, line, font_key, probe_size)
-        if w > max_w:
-            max_w = w
-
-    # Account for two lines using smaller per-line font height (~0.42 of canvas height)
-    target_canvas_h = 300.0
-    if len(lines) == 1:
-        effective_ratio = (max_w + pad_x * 2) / target_canvas_h
-        # Slight horizontal generosity so wide titles read big and clear
-        tiles = int(math.ceil(effective_ratio * 0.90))
-    else:
-        scaled_w = max_w * 0.54 + pad_x * 2
-        tiles = int(math.ceil((scaled_w / target_canvas_h) * 0.92))
-
-    # Clamp nicely
-    return max(2 if len("".join(lines)) >= 4 else 1, min(tiles, max_tiles))
+def _extract_letter_chars(text: str, unique_only: bool = False) -> list[str]:
+    """Return characters for per-letter custom emoji packs (supports Upper, lower, numbers, symbols, Ethiopic)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for ch in text:
+        if ch in ("\r", "\n", "\t", "|"):
+            continue
+        if ch.isspace():
+            continue
+        if unique_only:
+            if ch in seen:
+                continue
+            seen.add(ch)
+        out.append(ch)
+    return out[:200]
 
 
 def _measure_line_width(fonts: FontManager, line: str, font_key: str, size: int) -> float:
@@ -121,10 +124,33 @@ def _measure_line_width(fonts: FontManager, line: str, font_key: str, size: int)
     return width
 
 
+def estimate_banner_tiles(
+    fonts: FontManager,
+    lines: list[str],
+    font_key: str,
+    style: str,
+    requested_tiles: int = 0,
+    max_tiles: int = 12,
+) -> int:
+    if requested_tiles > 0:
+        return max(1, min(requested_tiles, max_tiles))
+
+    probe_size = 180
+    pad_x = 64 if style in ("pill", "luxury", "glass") else 34
+    max_w = max((_measure_line_width(fonts, line, font_key, probe_size) for line in lines), default=0.0)
+    target_canvas_h = 300.0
+    if len(lines) == 1:
+        effective_ratio = (max_w + pad_x * 2) / target_canvas_h
+        tiles = int(math.ceil(effective_ratio * 0.90))
+    else:
+        scaled_w = max_w * 0.54 + pad_x * 2
+        tiles = int(math.ceil((scaled_w / target_canvas_h) * 0.92))
+    return max(2 if len("".join(lines)) >= 4 else 1, min(tiles, max_tiles))
+
+
 def _measure_line_bounds(
     fonts: FontManager, line: str, font_key: str, size: int
 ) -> tuple[float, int, int]:
-    """Return (advance_width, top_offset_from_baseline, bottom_offset_from_baseline)."""
     if not line:
         return 0.0, -size, 0
     width = 0.0
@@ -226,7 +252,6 @@ def _draw_runs_mask(
     w, h = canvas_size
     mask = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(mask)
-
     metrics = [_measure_line_bounds(fonts, line, font_key, font_size) for line in lines]
     gap = font_size * line_gap_ratio
     total_h = sum(bot - top for _, top, bot in metrics) + gap * max(0, len(lines) - 1)
@@ -266,20 +291,14 @@ def _draw_runs_mask(
 
 def _colorize_mask(mask: Image.Image, fill_rgba: Image.Image | tuple[int, int, int, int]) -> Image.Image:
     w, h = mask.size
-    if isinstance(fill_rgba, tuple):
-        layer = Image.new("RGBA", (w, h), fill_rgba)
-    else:
-        layer = fill_rgba.copy()
+    layer = Image.new("RGBA", (w, h), fill_rgba) if isinstance(fill_rgba, tuple) else fill_rgba.copy()
     layer.putalpha(mask)
     return layer
 
 
 def _add_alpha_glow(mask: Image.Image, color_rgb: tuple[int, int, int], radius: float, intensity: float = 1.0) -> Image.Image:
     blurred = mask.filter(ImageFilter.GaussianBlur(radius=radius))
-    if intensity != 1.0:
-        alpha = blurred.point(lambda p: max(0, min(255, int(round(p * intensity)))))
-    else:
-        alpha = blurred
+    alpha = blurred.point(lambda p: max(0, min(255, int(round(p * intensity))))) if intensity != 1.0 else blurred
     layer = Image.new("RGBA", mask.size, (*color_rgb, 255))
     layer.putalpha(alpha)
     return layer
@@ -309,7 +328,6 @@ def _render_styled_canvas(
     palette: ColorPalette,
     font_key: str,
 ) -> Image.Image:
-    """Render full supersampled RGBA canvas for a banner, badge, or single letter."""
     w, h = width_px, height_px
     canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
@@ -324,12 +342,10 @@ def _render_styled_canvas(
     margin_x = 12 if has_bg else 18
     margin_y = 22 if has_bg else 20
 
-    # 1) Background ribbon spanning all tiles seamlessly
     if style == "pill":
         pill_box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = (h - 2 * margin_y) // 2
 
-        # Soft drop shadow underneath ribbon
         shadow_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(shadow_mask).rounded_rectangle(
             (margin_x, margin_y + 10, w - margin_x, h - margin_y + 10),
@@ -340,43 +356,42 @@ def _render_styled_canvas(
         shadow.putalpha(shadow_mask.filter(ImageFilter.GaussianBlur(10)))
         canvas.alpha_composite(shadow)
 
-        # Gradient fill pill
         pill_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(pill_mask).rounded_rectangle(pill_box, radius=radius, fill=255)
         bg_grad = _linear_gradient(w, h, bg1, bg2, horizontal=True)
         canvas.alpha_composite(_colorize_mask(pill_mask, bg_grad))
 
-        # Subtle glossy top band
         gloss_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(gloss_mask).rounded_rectangle(
             (margin_x + 8, margin_y + 6, w - margin_x - 8, margin_y + int((h - 2 * margin_y) * 0.45)),
             radius=max(10, radius // 2),
-            fill=48,
+            fill=56,
         )
         gloss_mask = ImageChops.darker(gloss_mask, pill_mask)
         canvas.alpha_composite(_colorize_mask(gloss_mask, (255, 255, 255, 255)))
 
-        # Crisp border rim
         rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ImageDraw.Draw(rim).rounded_rectangle(pill_box, radius=radius, outline=(255, 255, 255, 95), width=6)
+        rim_col = (224, 242, 254, 175) if palette.key == "diamond" else (255, 255, 255, 95)
+        ImageDraw.Draw(rim).rounded_rectangle(pill_box, radius=radius, outline=rim_col, width=6)
         canvas.alpha_composite(rim)
 
     elif style == "luxury":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(72, (h - 2 * margin_y) // 3)
+        glow_c = (125, 211, 252) if palette.key == "diamond" else (251, 191, 36)
+        frame_c1 = (240, 249, 255) if palette.key == "diamond" else (254, 243, 199)
+        frame_c2 = (14, 165, 233) if palette.key == "diamond" else (217, 119, 6)
 
-        # Deep warm outer glow
         glow_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(glow_mask).rounded_rectangle(box, radius=radius, fill=140)
-        canvas.alpha_composite(_add_alpha_glow(glow_mask, (251, 191, 36), radius=12, intensity=0.55))
+        canvas.alpha_composite(_add_alpha_glow(glow_mask, glow_c, radius=12, intensity=0.55))
 
-        # Dark luxury interior
         inner_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(inner_mask).rounded_rectangle(box, radius=radius, fill=248)
-        dark_grad = _linear_gradient(w, h, (18, 18, 22), (38, 30, 14), horizontal=False)
+        dark_end = (12, 32, 54) if palette.key == "diamond" else (38, 30, 14)
+        dark_grad = _linear_gradient(w, h, (12, 16, 26), dark_end, horizontal=False)
         canvas.alpha_composite(_colorize_mask(inner_mask, dark_grad))
 
-        # Gold outer & inner frames
         frame_mask = Image.new("L", (w, h), 0)
         fd = ImageDraw.Draw(frame_mask)
         fd.rounded_rectangle(box, radius=radius, outline=255, width=10)
@@ -386,14 +401,12 @@ def _render_styled_canvas(
             outline=200,
             width=3,
         )
-        gold_grad = _linear_gradient(w, h, (254, 243, 199), (217, 119, 6), horizontal=True)
-        canvas.alpha_composite(_colorize_mask(frame_mask, gold_grad))
+        canvas.alpha_composite(_colorize_mask(frame_mask, _linear_gradient(w, h, frame_c1, frame_c2, horizontal=True)))
 
-        # Corner sparkles
         sp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         spd = ImageDraw.Draw(sp)
-        _draw_sparkle(spd, margin_x + 36, margin_y + 36, 13, (254, 243, 199, 235))
-        _draw_sparkle(spd, w - margin_x - 36, h - margin_y - 36, 11, (251, 191, 36, 220))
+        _draw_sparkle(spd, margin_x + 36, margin_y + 36, 14, (*frame_c1, 240))
+        _draw_sparkle(spd, w - margin_x - 36, h - margin_y - 36, 12, (*glow_c, 225))
         canvas.alpha_composite(sp)
 
     elif style == "glass":
@@ -401,35 +414,31 @@ def _render_styled_canvas(
         radius = (h - 2 * margin_y) // 2
 
         g_mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(g_mask).rounded_rectangle(box, radius=radius, fill=145)
-        glass_grad = _linear_gradient(w, h, bg1, bg2, horizontal=True)
-        canvas.alpha_composite(_colorize_mask(g_mask, glass_grad))
+        ImageDraw.Draw(g_mask).rounded_rectangle(box, radius=radius, fill=148)
+        canvas.alpha_composite(_colorize_mask(g_mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
 
         shine = Image.new("L", (w, h), 0)
         ImageDraw.Draw(shine).rounded_rectangle(
             (margin_x + 12, margin_y + 10, w - margin_x - 12, h // 2),
             radius=max(10, radius // 2),
-            fill=75,
+            fill=78,
         )
         shine = ImageChops.darker(shine, g_mask)
         canvas.alpha_composite(_colorize_mask(shine, (255, 255, 255, 255)))
 
         rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 190), width=6)
+        ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 195), width=6)
         canvas.alpha_composite(rim)
 
-    # 2) Compute optimal font size filling the canvas cleanly
     pad_inner_x = 58 if has_bg else 28
     pad_inner_y = 58 if has_bg else 34
     avail_w = max(80, w - 2 * pad_inner_x)
     avail_h = max(80, h - 2 * pad_inner_y)
     font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h)
 
-    # 3) Text rendering per style
     fg_grad = _linear_gradient(w, h, fg1, fg2, horizontal=False)
 
     if style == "adaptive":
-        # Pure solid white mask so Telegram needs_repainting tints it to user theme/text color
         text_mask = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
         canvas.alpha_composite(_colorize_mask(text_mask, (255, 255, 255, 255)))
         return canvas
@@ -441,58 +450,55 @@ def _render_styled_canvas(
         canvas.alpha_composite(_add_alpha_glow(tube_mask, glow_rgb, radius=10, intensity=1.1))
         canvas.alpha_composite(_colorize_mask(tube_mask, (*glow_rgb, 235)))
         canvas.alpha_composite(_colorize_mask(core_mask, (255, 255, 255, 255)))
-        return canvas
-
-    if style == "block3d":
+    elif style == "block3d":
         stroke_mask_outer = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=10)
-        # Extrusion steps
         depth = 18
         for step in range(depth, 0, -2):
             m = _draw_runs_mask(
                 (w, h), fonts, lines, font_key, font_size, stroke_width=6,
-                x_shift=int(step * 0.55), y_shift=step
+                x_shift=int(step * 0.55), y_shift=step,
             )
             shade = tuple(max(0, int(c * (0.42 + 0.35 * (1 - step / depth)))) for c in outline_rgb)
             canvas.alpha_composite(_colorize_mask(m, (*shade, 255)))
         canvas.alpha_composite(_colorize_mask(stroke_mask_outer, (*outline_rgb, 255)))
         top_mask = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
-        top_grad = _linear_gradient(w, h, fg1, glow_rgb, horizontal=False)
-        canvas.alpha_composite(_colorize_mask(top_mask, top_grad))
-        return canvas
-
-    if style == "outline":
+        canvas.alpha_composite(_colorize_mask(top_mask, _linear_gradient(w, h, fg1, glow_rgb, horizontal=False)))
+    elif style == "outline":
         outer = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=22)
         mid = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=10)
         core = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
-        # Subtle shadow
         sh = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=22, y_shift=10)
         canvas.alpha_composite(_add_alpha_glow(sh, (0, 0, 0), radius=8, intensity=0.55))
         canvas.alpha_composite(_colorize_mask(outer, (*outline_rgb, 255)))
         canvas.alpha_composite(_colorize_mask(mid, (255, 255, 255, 255)))
-        fill_grad = _linear_gradient(w, h, bg2, glow_rgb, horizontal=True)
-        canvas.alpha_composite(_colorize_mask(core, fill_grad))
-        return canvas
-
-    # Default clean high-contrast text (used inside pill, luxury, glass, and 'text')
-    stroke_w = 14 if style == "text" else 5
-    shadow_shift = 9 if style == "text" else 6
-    shadow_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w, y_shift=shadow_shift)
-    canvas.alpha_composite(_add_alpha_glow(shadow_m, (0, 0, 0), radius=8, intensity=0.65))
-
-    if stroke_w > 0:
-        out_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w)
-        out_color = outline_rgb if style != "luxury" else (35, 24, 5)
-        canvas.alpha_composite(_colorize_mask(out_m, (*out_color, 255)))
-
-    core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
-    if style == "luxury":
-        gold_text = _linear_gradient(w, h, (255, 251, 235), (245, 158, 11), horizontal=False)
-        canvas.alpha_composite(_colorize_mask(core_m, gold_text))
-    elif style == "text":
-        text_grad = _linear_gradient(w, h, fg1, glow_rgb, horizontal=False)
-        canvas.alpha_composite(_colorize_mask(core_m, text_grad))
+        canvas.alpha_composite(_colorize_mask(core, _linear_gradient(w, h, bg2, glow_rgb, horizontal=True)))
     else:
-        canvas.alpha_composite(_colorize_mask(core_m, fg_grad))
+        stroke_w = 14 if style == "text" else 5
+        shadow_shift = 9 if style == "text" else 6
+        shadow_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w, y_shift=shadow_shift)
+        canvas.alpha_composite(_add_alpha_glow(shadow_m, (0, 0, 0), radius=8, intensity=0.65))
+        if stroke_w > 0:
+            out_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w)
+            out_color = outline_rgb if (style != "luxury" or palette.key == "diamond") else (35, 24, 5)
+            canvas.alpha_composite(_colorize_mask(out_m, (*out_color, 255)))
+        core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
+        if style == "luxury":
+            if palette.key == "diamond":
+                canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, (240, 249, 255), (56, 189, 248), horizontal=False)))
+            else:
+                canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, (255, 251, 235), (245, 158, 11), horizontal=False)))
+        elif style == "text":
+            canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, fg1, glow_rgb, horizontal=False)))
+        else:
+            canvas.alpha_composite(_colorize_mask(core_m, fg_grad))
+
+    if palette.key == "diamond" and style not in ("adaptive", "luxury"):
+        sp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        spd = ImageDraw.Draw(sp)
+        _draw_sparkle(spd, 46, 52, 18, (240, 249, 255, 240))
+        _draw_sparkle(spd, w - 50, h - 56, 15, (186, 230, 253, 230))
+        _draw_sparkle(spd, w - 76, 48, 11, (224, 242, 254, 210))
+        canvas.alpha_composite(sp)
 
     return canvas
 
@@ -503,67 +509,97 @@ def _image_to_png_bytes(img: Image.Image) -> bytes:
     return buf.getvalue()
 
 
-def _hue_shift_rgba(arr: np.ndarray, shift_deg: float) -> np.ndarray:
-    """Fast vectorized HSV hue shift keeping near-white/near-black and alpha intact."""
+def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_idx: int, total_frames: int) -> Image.Image:
+    t = frame_idx / float(total_frames)
+    w, h = base_rgba.size
+    if anim == "pulse":
+        s = 1.0 + 0.06 * math.sin(2.0 * math.pi * t)
+        nw, nh = max(1, int(w * s)), max(1, int(h * s))
+        scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
+        return out
+    if anim == "wave":
+        dy = int(round(math.sin(2.0 * math.pi * t) * 7.0))
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.paste(base_rgba, (0, dy))
+        return out
+    if anim == "reveal":
+        if t < 0.35:
+            p = max(0.05, t / 0.35)
+            nw, nh = max(1, int(w * p)), max(1, int(h * p))
+            scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
+            out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
+            return out
+        if t > 0.85:
+            fade = max(0.0, 1.0 - (t - 0.85) / 0.15)
+            out = base_rgba.copy()
+            out.putalpha(out.getchannel("A").point(lambda v: int(v * fade)))
+            return out
+        return base_rgba.copy()
+    if anim == "glitch":
+        active = (0.18 <= t <= 0.25) or (0.62 <= t <= 0.68)
+        if not active:
+            return base_rgba.copy()
+        dx = 6 if frame_idx % 2 == 0 else -5
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.paste(base_rgba, (dx, 0))
+        return out
+    if anim == "shimmer":
+        out = base_rgba.copy()
+        if t <= 0.72:
+            cx = int((-0.25 + (t / 0.72) * 1.5) * w)
+            band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            bd = ImageDraw.Draw(band)
+            bw = max(20, int(h * 0.24))
+            bd.polygon(
+                [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 2, h), (cx - bw * 2, h)],
+                fill=(255, 255, 255, 115),
+            )
+            band = band.filter(ImageFilter.GaussianBlur(8))
+            band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
+            out.alpha_composite(band)
+        return out
+    return base_rgba.copy()
+
+
+def _hue_shift_rgba(arr, shift_deg: float):
     rgb = arr[:, :, :3].astype(np.float32) / 255.0
     alpha = arr[:, :, 3:4]
     maxc = rgb.max(axis=2)
     minc = rgb.min(axis=2)
     delta = maxc - minc
     sat = np.where(maxc > 1e-4, delta / np.maximum(maxc, 1e-4), 0.0)
-
-    # Shift strongly colored pixels more; give subtle tint even to bright text
     h = np.zeros_like(maxc)
     mask = delta > 1e-4
     r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
-    rm = mask & (maxc == r)
-    gm = mask & (maxc == g)
-    bm = mask & (maxc == b)
-    h[rm] = ((g[rm] - b[rm]) / delta[rm]) % 6.0
-    h[gm] = ((b[gm] - r[gm]) / delta[gm]) + 2.0
-    h[bm] = ((r[bm] - g[bm]) / delta[bm]) + 4.0
-
+    h[mask & (maxc == r)] = ((g[mask & (maxc == r)] - b[mask & (maxc == r)]) / delta[mask & (maxc == r)]) % 6.0
+    h[mask & (maxc == g)] = ((b[mask & (maxc == g)] - r[mask & (maxc == g)]) / delta[mask & (maxc == g)]) + 2.0
+    h[mask & (maxc == b)] = ((r[mask & (maxc == b)] - g[mask & (maxc == b)]) / delta[mask & (maxc == b)]) + 4.0
     h = (h + (shift_deg / 60.0)) % 6.0
-    # Boost saturation slightly on mid/bright pixels when low saturation so rainbow reads nicely
     new_sat = np.where((maxc > 0.25) & (sat < 0.25), 0.55, sat)
     v = maxc
-
     c = v * new_sat
     x = c * (1.0 - np.abs((h % 2.0) - 1.0))
     m = v - c
-
     out = np.zeros_like(rgb)
     i = np.floor(h).astype(np.int32) % 6
-    conds = [
-        (i == 0, (c, x, 0)),
-        (i == 1, (x, c, 0)),
-        (i == 2, (0, c, x)),
-        (i == 3, (0, x, c)),
-        (i == 4, (x, 0, c)),
-        (i == 5, (c, 0, x)),
-    ]
-    for cond, (cr, cg, cb) in conds:
+    for idx, (cr, cg, cb) in enumerate([(c, x, 0), (x, c, 0), (0, c, x), (0, x, c), (x, 0, c), (c, 0, x)]):
+        cond = i == idx
         out[:, :, 0] = np.where(cond, cr + m, out[:, :, 0])
         out[:, :, 1] = np.where(cond, cg + m, out[:, :, 1])
         out[:, :, 2] = np.where(cond, cb + m, out[:, :, 2])
-
-    # Keep pure dark shadows/outlines untouched
-    dark_mask = maxc < 0.14
-    out = np.where(dark_mask[:, :, None], rgb, out)
-    out_u8 = np.clip(out * 255.0, 0, 255).astype(np.uint8)
-    return np.concatenate([out_u8, alpha], axis=2)
+    out = np.where((maxc < 0.14)[:, :, None], rgb, out)
+    return np.concatenate([np.clip(out * 255.0, 0, 255).astype(np.uint8), alpha], axis=2)
 
 
-def _apply_animation_frame(base_rgba: Image.Image, anim: str, frame_idx: int, total_frames: int) -> Image.Image:
-    """Apply frame t of a seamless loop animation across the ENTIRE full-width banner."""
+def _apply_animation_frame_np(base_rgba: Image.Image, anim: str, frame_idx: int, total_frames: int) -> Image.Image:
     t = frame_idx / float(total_frames)
     w, h = base_rgba.size
     arr = np.array(base_rgba, dtype=np.uint8)
     alpha = arr[:, :, 3]
-
     if anim == "shimmer":
-        # Diagonal glossy light band sweeping smoothly from left (-0.35w) to right (1.35w)
-        # Active sweep on 0..0.72, calm shine hold on 0.72..1.0
         sweep_t = min(1.0, t / 0.72) if t <= 0.72 else -1.0
         if sweep_t < 0:
             return base_rgba.copy()
@@ -571,33 +607,25 @@ def _apply_animation_frame(base_rgba: Image.Image, anim: str, frame_idx: int, to
         center = (-0.25 * w) + sweep_t * (1.5 * w)
         band_w = max(24.0, h * 0.42)
         dist = (xx - center) + (yy - h * 0.5) * 0.55
-        strength = np.exp(-0.5 * (dist / (band_w * 0.42)) ** 2) * 0.72
-        strength *= (alpha.astype(np.float32) / 255.0)
+        strength = np.exp(-0.5 * (dist / (band_w * 0.42)) ** 2) * 0.72 * (alpha.astype(np.float32) / 255.0)
         out = arr.astype(np.float32)
-        out[:, :, 0] = out[:, :, 0] + (255.0 - out[:, :, 0]) * strength
-        out[:, :, 1] = out[:, :, 1] + (255.0 - out[:, :, 1]) * strength
-        out[:, :, 2] = out[:, :, 2] + (255.0 - out[:, :, 2]) * strength
+        for ch in range(3):
+            out[:, :, ch] += (255.0 - out[:, :, ch]) * strength
         return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), mode="RGBA")
-
     if anim == "pulse":
         s = 1.0 + 0.055 * math.sin(2.0 * math.pi * t)
         glow_boost = 0.22 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
-        nw = max(1, int(round(w * s)))
-        nh = max(1, int(round(h * s)))
+        nw, nh = max(1, int(round(w * s))), max(1, int(round(h * s)))
         scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
         canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ox = (w - nw) // 2
-        oy = (h - nh) // 2
-        canvas.paste(scaled, (ox, oy))
+        canvas.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
         if glow_boost > 0.02:
             sa = np.array(canvas, dtype=np.float32)
             a_norm = sa[:, :, 3:4] / 255.0
-            sa[:, :, :3] = sa[:, :, :3] + (255.0 - sa[:, :, :3]) * (glow_boost * a_norm)
+            sa[:, :, :3] += (255.0 - sa[:, :, :3]) * (glow_boost * a_norm)
             return Image.fromarray(np.clip(sa, 0, 255).astype(np.uint8), mode="RGBA")
         return canvas
-
     if anim == "wave":
-        # Vertical sinusoidal wave travelling seamlessly across all tiles
         x = np.arange(w, dtype=np.float32)
         wavelength = max(160.0, w / 1.4)
         shifts = np.round(np.sin(2.0 * math.pi * (x / wavelength - t)) * 6.5).astype(np.int32)
@@ -611,57 +639,45 @@ def _apply_animation_frame(base_rgba: Image.Image, anim: str, frame_idx: int, to
             else:
                 out[: h + dy, col, :] = arr[-dy:, col, :]
         return Image.fromarray(out, mode="RGBA")
-
     if anim == "rgb":
-        shifted = _hue_shift_rgba(arr, t * 360.0)
-        return Image.fromarray(shifted, mode="RGBA")
-
+        return Image.fromarray(_hue_shift_rgba(arr, t * 360.0), mode="RGBA")
     if anim == "reveal":
-        # Wipe in 0..0.40, hold 0.40..0.82, fade out 0.82..1.0
         out = arr.astype(np.float32)
         if t < 0.40:
-            p = t / 0.40
-            edge = p * (w + 30) - 15
+            edge = (t / 0.40) * (w + 30) - 15
             xx = np.arange(w, dtype=np.float32)[None, :]
             mask = np.clip((edge - xx) / 18.0, 0.0, 1.0)
             out[:, :, 3] *= mask
-            # Bright leading sparkle edge
             spark = np.exp(-0.5 * ((xx - edge) / 10.0) ** 2) * (out[:, :, 3] > 0)
             out[:, :, :3] += (255.0 - out[:, :, :3]) * spark[:, :, None] * 0.8
         elif t > 0.82:
-            fade = max(0.0, 1.0 - (t - 0.82) / 0.18)
-            out[:, :, 3] *= fade
+            out[:, :, 3] *= max(0.0, 1.0 - (t - 0.82) / 0.18)
         return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), mode="RGBA")
-
     if anim == "glitch":
-        # Crisp readable base with brief energetic RGB-split bursts
         active = (0.15 <= t <= 0.23) or (0.58 <= t <= 0.65)
         if not active:
             return base_rgba.copy()
         shift = 5 if (frame_idx % 2 == 0) else -4
         out = np.zeros_like(arr)
-        # Red shifted left, Cyan/Blue shifted right
-        r_src = np.roll(arr[:, :, 0], shift, axis=1)
-        b_src = np.roll(arr[:, :, 2], -shift, axis=1)
-        a_r = np.roll(arr[:, :, 3], shift, axis=1)
-        a_b = np.roll(arr[:, :, 3], -shift, axis=1)
-        out[:, :, 0] = r_src
+        out[:, :, 0] = np.roll(arr[:, :, 0], shift, axis=1)
         out[:, :, 1] = arr[:, :, 1]
-        out[:, :, 2] = b_src
-        out[:, :, 3] = np.maximum(arr[:, :, 3], np.maximum(a_r, a_b) // 2)
-        # Slice tear on middle band
-        band_y = (h // 3) + (frame_idx * 7) % (h // 3)
-        band_h = 8
-        out[band_y : min(h, band_y + band_h)] = np.roll(
-            out[band_y : min(h, band_y + band_h)], shift * 2, axis=1
+        out[:, :, 2] = np.roll(arr[:, :, 2], -shift, axis=1)
+        out[:, :, 3] = np.maximum(
+            arr[:, :, 3],
+            np.maximum(np.roll(arr[:, :, 3], shift, axis=1), np.roll(arr[:, :, 3], -shift, axis=1)) // 2,
         )
+        band_y = (h // 3) + (frame_idx * 7) % (h // 3)
+        out[band_y : min(h, band_y + 8)] = np.roll(out[band_y : min(h, band_y + 8)], shift * 2, axis=1)
         return Image.fromarray(out, mode="RGBA")
-
     return base_rgba.copy()
 
 
-def _encode_webm_vp9_alpha(frames_rgba: list[np.ndarray], fps: int = ANIM_FPS) -> bytes:
-    """Encode 100x100 RGBA frames into VP9 WebM with true 8-bit alpha under 256 KB."""
+def _encode_webm_vp9_alpha(frames_rgba: list, fps: int = ANIM_FPS) -> bytes:
+    if not VIDEO_AVAILABLE:
+        raise RuntimeError(
+            "WEBM video encoding requires PyAV + NumPy (not installed on this host). Use Animated TGS or Static PNG."
+        )
+    data = b""
     for crf in ("30", "36", "42", "48", "54"):
         buf = io.BytesIO()
         container = av.open(buf, mode="w", format="webm")
@@ -692,44 +708,40 @@ def _encode_webm_vp9_alpha(frames_rgba: list[np.ndarray], fps: int = ANIM_FPS) -
 
 
 def _make_static_preview(banner_rgba: Image.Image, tile_px: int = TILE_SIZE) -> bytes:
-    """Composite banner onto a sleek dark Telegram-style rounded card so transparency reads clearly."""
     bw, bh = banner_rgba.size
     pad = 24
     pw = max(360, bw + pad * 2)
     ph = bh + pad * 2
-    card = Image.new("RGBA", (pw, ph), (17, 24, 39, 255))
-    # Subtle dark diagonal checkerboard for clear transparency preview
+    card = Image.new("RGBA", (pw, ph), (11, 18, 32, 255))
     draw = ImageDraw.Draw(card)
     cell = 16
     for y in range(0, ph, cell):
         for x in range(0, pw, cell):
             if ((x // cell) + (y // cell)) % 2 == 0:
-                draw.rectangle((x, y, x + cell, y + cell), fill=(24, 33, 51, 255))
+                draw.rectangle((x, y, x + cell, y + cell), fill=(19, 30, 49, 255))
     ox = (pw - bw) // 2
     oy = (ph - bh) // 2
     card.alpha_composite(banner_rgba, (ox, oy))
-    # Faint tile separator lines aligned strictly to real 100x100 tile cuts
     if bw > tile_px:
         for tx in range(tile_px, bw, tile_px):
             lx = ox + tx
             for yy in range(oy + 4, oy + bh - 4, 8):
-                draw.line((lx, yy, lx, min(oy + bh - 4, yy + 3)), fill=(255, 255, 255, 55), width=1)
+                draw.line((lx, yy, lx, min(oy + bh - 4, yy + 3)), fill=(186, 230, 253, 65), width=1)
     if bh > tile_px:
         for ty in range(tile_px, bh, tile_px):
             ly = oy + ty
             for xx in range(ox + 4, ox + bw - 4, 8):
-                draw.line((xx, ly, min(ox + bw - 4, xx + 3), ly), fill=(255, 255, 255, 55), width=1)
+                draw.line((xx, ly, min(ox + bw - 4, xx + 3), ly), fill=(186, 230, 253, 65), width=1)
     return _image_to_png_bytes(card.convert("RGB"))
 
 
-def _make_gif_preview(frames_rgba: list[Image.Image]) -> bytes:
-    """Create a lightweight animated GIF preview on dark Telegram-style background."""
-    sample = frames_rgba[::2]  # 15 fps smooth preview, half size
+def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2) -> bytes:
+    sample = frames_rgba[::step]
     bw, bh = sample[0].size
     pad = 16
     pw = max(240, bw + pad * 2)
     ph = bh + pad * 2
-    bg_color = (17, 24, 39, 255)
+    bg_color = (11, 18, 32, 255)
     ox = (pw - bw) // 2
     oy = (ph - bh) // 2
     gif_frames: list[Image.Image] = []
@@ -743,7 +755,7 @@ def _make_gif_preview(frames_rgba: list[Image.Image]) -> bytes:
         format="GIF",
         save_all=True,
         append_images=gif_frames[1:],
-        duration=int(1000 / 15),
+        duration=int(1000 / max(8, 30 // step)),
         loop=0,
         optimize=True,
     )
@@ -753,25 +765,11 @@ def _make_gif_preview(frames_rgba: list[Image.Image]) -> bytes:
 def _compose_letters_preview(tiles_img: list[Image.Image]) -> Image.Image:
     cols = min(8, max(1, len(tiles_img)))
     rows = int(math.ceil(len(tiles_img) / cols))
-    w = cols * TILE_SIZE
-    h = rows * TILE_SIZE
-    sheet = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (cols * TILE_SIZE, rows * TILE_SIZE), (0, 0, 0, 0))
     for i, im in enumerate(tiles_img):
         r, c = divmod(i, cols)
         sheet.alpha_composite(im, (c * TILE_SIZE, r * TILE_SIZE))
     return sheet
-
-
-def _unique_non_space_chars(text: str) -> list[str]:
-    seen: set[str] = set()
-    out: list[str] = []
-    for ch in text:
-        if ch.isspace() or ch == "|":
-            continue
-        if ch not in seen:
-            seen.add(ch)
-            out.append(ch)
-    return out
 
 
 class EmojiRenderer:
@@ -779,81 +777,91 @@ class EmojiRenderer:
         self.fonts = fonts
         self.max_tiles_banner = max_tiles_banner
         self.video_available = VIDEO_AVAILABLE
+        self.tgs_available = TGS_AVAILABLE
+
+    def resolve_format(self, opts: RenderOptions) -> str:
+        if opts.fmt == "video":
+            return "video"
+        if opts.fmt == "tgs":
+            return "animated"
+        return "static"
 
     def estimate_count(self, opts: RenderOptions) -> int:
-        lines = _normalize_lines(opts.text, opts.lines, opts.uppercase)
+        lines = _normalize_lines(opts.text, opts.lines, opts.uppercase, opts.lowercase)
         if opts.mode == "badge":
             return 1
         if opts.mode == "letters":
-            chars = _unique_non_space_chars(" ".join(lines))
-            return max(1, min(len(chars), 50))
-        return estimate_banner_tiles(
-            self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner
-        )
+            return max(1, len(_extract_letter_chars(" ".join(lines), opts.unique_letters)))
+        if opts.fmt == "tgs":
+            words = " ".join(lines).split()
+            return len(words) if len(words) >= 2 and all(len(w) <= 6 for w in words) else max(1, len(_extract_letter_chars(" ".join(lines), False)))
+        return estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
 
-    def _build_base_strip(self, opts: RenderOptions) -> tuple[list[Image.Image], Image.Image, int, int]:
-        """Return (list of 100x100 RGBA tile bases, preview composite RGBA, cols, rows)."""
-        lines = _normalize_lines(opts.text, opts.lines, opts.uppercase)
+    def _build_base_strip(self, opts: RenderOptions) -> tuple[list[Image.Image], list[str], Image.Image, int, int]:
+        lines = _normalize_lines(opts.text, opts.lines, opts.uppercase, opts.lowercase)
         palette = resolve_palette(opts.color)
 
         if opts.mode == "badge":
-            hi = _render_styled_canvas(
-                self.fonts, lines, TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font
-            )
+            hi = _render_styled_canvas(self.fonts, lines, TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font)
             tile = hi.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
-            return [tile], tile, 1, 1
+            return [tile], [" ".join(lines)], tile, 1, 1
 
         if opts.mode == "letters":
-            chars = _unique_non_space_chars(" ".join(lines))[:50] or ["?"]
+            chars = _extract_letter_chars(" ".join(lines), opts.unique_letters) or ["?"]
             tiles_img: list[Image.Image] = []
             for ch in chars:
-                hi = _render_styled_canvas(
-                    self.fonts, [ch], TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font
-                )
+                hi = _render_styled_canvas(self.fonts, [ch], TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font)
                 tiles_img.append(hi.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS))
             sheet = _compose_letters_preview(tiles_img)
             cols = min(8, len(tiles_img))
             rows = int(math.ceil(len(tiles_img) / cols))
-            return tiles_img, sheet, cols, rows
+            return tiles_img, chars, sheet, cols, rows
 
-        # Default: seamless wide Title Banner split across N 100x100 tiles
-        n_tiles = estimate_banner_tiles(
-            self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner
-        )
-        hi_w = n_tiles * TILE_SIZE * SCALE
-        hi_h = TILE_SIZE * SCALE
-        hi = _render_styled_canvas(self.fonts, lines, hi_w, hi_h, opts.style, palette, opts.font)
+        n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
+        hi = _render_styled_canvas(self.fonts, lines, n_tiles * TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font)
         full = hi.resize((n_tiles * TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
-        tiles_img = [
-            full.crop((i * TILE_SIZE, 0, (i + 1) * TILE_SIZE, TILE_SIZE))
-            for i in range(n_tiles)
-        ]
-        return tiles_img, full, n_tiles, 1
+        tiles_img = [full.crop((i * TILE_SIZE, 0, (i + 1) * TILE_SIZE, TILE_SIZE)) for i in range(n_tiles)]
+        labels = [f"tile_{i + 1}" for i in range(n_tiles)]
+        return tiles_img, labels, full, n_tiles, 1
 
     def render_preview(self, opts: RenderOptions) -> RenderResult:
-        """Render lightweight preview only (PNG for static, GIF for animated)."""
         needs_repaint = opts.style == "adaptive"
-        tiles_img, sheet, cols, rows = self._build_base_strip(opts)
+        sticker_fmt = self.resolve_format(opts)
+        tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
 
-        if opts.fmt == "video" and not needs_repaint and VIDEO_AVAILABLE:
+        if sticker_fmt in ("animated", "video") and not needs_repaint:
+            n_prev = 24
             anim_frames = [
-                _apply_animation_frame(sheet, opts.animation, idx, ANIM_FRAMES)
-                for idx in range(ANIM_FRAMES)
+                _apply_animation_frame_np(sheet, opts.animation, i, n_prev)
+                if (sticker_fmt == "video" and VIDEO_AVAILABLE)
+                else _apply_preview_anim_frame_pillow(sheet, opts.animation, i, n_prev)
+                for i in range(n_prev)
             ]
-            preview_bytes = _make_gif_preview(anim_frames)
-            is_gif = True
-        else:
-            # Upscale 2x slightly for crisp chat preview card
-            preview_scaled = sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS)
-            preview_bytes = _make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2)
-            is_gif = False
+            if sheet.width > 560:
+                ratio = 560.0 / sheet.width
+                anim_frames = [
+                    f.resize((560, max(60, int(sheet.height * ratio))), Image.Resampling.BILINEAR)
+                    for f in anim_frames
+                ]
+            return RenderResult(
+                tiles=[],
+                preview_bytes=_make_gif_preview(anim_frames, step=1),
+                preview_is_gif=True,
+                needs_repainting=needs_repaint,
+                sticker_format=sticker_fmt,
+                tile_count=self.estimate_count(opts),
+                width_tiles=cols,
+                height_tiles=rows,
+            )
 
+        preview_scaled = sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS)
         return RenderResult(
             tiles=[],
-            preview_bytes=preview_bytes,
-            preview_is_gif=is_gif,
+            preview_bytes=_make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2),
+            preview_is_gif=False,
             needs_repainting=needs_repaint,
-            tile_count=len(tiles_img),
+            sticker_format=sticker_fmt,
+            tile_count=self.estimate_count(opts),
             width_tiles=cols,
             height_tiles=rows,
         )
@@ -863,104 +871,73 @@ class EmojiRenderer:
         opts: RenderOptions,
         on_progress: Callable[[int, int], None] | None = None,
     ) -> RenderResult:
-        """Render final Telegram-compliant 100x100 PNG or VP9 WebM alpha tiles."""
         needs_repaint = opts.style == "adaptive"
-        use_video = opts.fmt == "video" and not needs_repaint and VIDEO_AVAILABLE
-        tiles_img, sheet, cols, rows = self._build_base_strip(opts)
+        sticker_fmt = self.resolve_format(opts)
+        palette = resolve_palette(opts.color)
+        lines = _normalize_lines(opts.text, opts.lines, opts.uppercase, opts.lowercase)
+        tiles_img, labels, sheet, cols, rows = self._build_base_strip(opts)
+
+        if sticker_fmt == "video":
+            if needs_repaint:
+                raise RuntimeError("Adaptive color (needs_repainting) is supported on Static PNG and Animated TGS, not WEBM video.")
+            if not VIDEO_AVAILABLE:
+                raise RuntimeError("WEBM video encoding requires PyAV/NumPy (not installed on this 256MB server). Switch format to Animated TGS or Static PNG.")
+            total = len(tiles_img)
+            rendered: list[RenderedEmoji] = []
+            if opts.mode == "letters":
+                for idx, (tile_im, lbl) in enumerate(zip(tiles_img, labels)):
+                    frames_np = [np.array(_apply_animation_frame_np(tile_im, opts.animation, fi, ANIM_FRAMES), dtype=np.uint8) for fi in range(ANIM_FRAMES)]
+                    rendered.append(RenderedEmoji(f"letter_{idx + 1:03d}.webm", _encode_webm_vp9_alpha(frames_np), "video", opts.emoji_alt, lbl))
+                    if on_progress:
+                        on_progress(idx + 1, total)
+                prev = _make_static_preview(sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS), tile_px=TILE_SIZE * 2)
+                return RenderResult(rendered, prev, False, False, "video", total, cols, rows)
+
+            full_frames = [_apply_animation_frame_np(sheet, opts.animation, fi, ANIM_FRAMES) for fi in range(ANIM_FRAMES)]
+            for idx in range(total):
+                tile_np = [np.array(fr.crop((idx * TILE_SIZE, 0, (idx + 1) * TILE_SIZE, TILE_SIZE)), dtype=np.uint8) for fr in full_frames]
+                rendered.append(RenderedEmoji(f"tile_{idx + 1:02d}.webm", _encode_webm_vp9_alpha(tile_np), "video", opts.emoji_alt, labels[idx]))
+                if on_progress:
+                    on_progress(idx + 1, total)
+            return RenderResult(rendered, _make_gif_preview(full_frames), True, False, "video", total, cols, rows)
+
+        if sticker_fmt == "animated":
+            if not TGS_AVAILABLE or render_tgs_emoji is None:
+                raise RuntimeError("TGS vector engine requires fontTools. Install requirements-lite.txt.")
+            if opts.mode == "letters":
+                tokens = _extract_letter_chars(" ".join(lines), opts.unique_letters) or ["?"]
+            elif opts.mode == "badge":
+                tokens = [" ".join(lines).strip() or "?"]
+            else:
+                words = " ".join(lines).split()
+                tokens = words if len(words) >= 2 and all(len(w) <= 6 for w in words) else (_extract_letter_chars(" ".join(lines), False) or ["?"])
+
+            rendered = []
+            total = len(tokens)
+            for idx, tok in enumerate(tokens):
+                tgs_bytes = render_tgs_emoji(
+                    fonts=self.fonts,
+                    text=tok,
+                    style=opts.style,
+                    palette=palette,
+                    font_key=opts.font,
+                    animation=opts.animation,
+                    needs_repainting=needs_repaint,
+                )
+                rendered.append(RenderedEmoji(f"anim_{idx + 1:03d}.tgs", tgs_bytes, "animated", opts.emoji_alt, tok))
+                if on_progress:
+                    on_progress(idx + 1, total)
+            prev_res = self.render_preview(opts)
+            return RenderResult(rendered, prev_res.preview_bytes, prev_res.preview_is_gif, needs_repaint, "animated", total, prev_res.width_tiles, prev_res.height_tiles)
+
         total = len(tiles_img)
-        rendered: list[RenderedEmoji] = []
-
-        if not use_video:
-            for idx, im in enumerate(tiles_img):
-                rendered.append(
-                    RenderedEmoji(
-                        filename=f"tile_{idx + 1:02d}.png",
-                        data=_image_to_png_bytes(im),
-                        is_video=False,
-                        alt=opts.emoji_alt,
-                    )
-                )
-                if on_progress:
-                    on_progress(idx + 1, total)
-            preview_scaled = sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS)
-            preview_bytes = _make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2)
-            return RenderResult(
-                tiles=rendered,
-                preview_bytes=preview_bytes,
-                preview_is_gif=False,
-                needs_repainting=needs_repaint,
-                tile_count=total,
-                width_tiles=cols,
-                height_tiles=rows,
-            )
-
-        # Animated VP9 WebM with alpha — animate full banner together so shimmer/wave/rgb sync seamlessly across tiles!
-        if opts.mode == "letters":
-            for idx, tile_im in enumerate(tiles_img):
-                frames_np = [
-                    np.array(_apply_animation_frame(tile_im, opts.animation, fi, ANIM_FRAMES), dtype=np.uint8)
-                    for fi in range(ANIM_FRAMES)
-                ]
-                webm_bytes = _encode_webm_vp9_alpha(frames_np, fps=ANIM_FPS)
-                rendered.append(
-                    RenderedEmoji(
-                        filename=f"tile_{idx + 1:02d}.webm",
-                        data=webm_bytes,
-                        is_video=True,
-                        alt=opts.emoji_alt,
-                    )
-                )
-                if on_progress:
-                    on_progress(idx + 1, total)
-            preview_bytes = _make_static_preview(
-                sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS),
-                tile_px=TILE_SIZE * 2,
-            )
-            return RenderResult(
-                tiles=rendered,
-                preview_bytes=preview_bytes,
-                preview_is_gif=False,
-                needs_repainting=False,
-                tile_count=total,
-                width_tiles=cols,
-                height_tiles=rows,
-            )
-
-        # Banner or badge animated seamlessly as one whole canvas, then sliced per frame!
-        full_frames: list[Image.Image] = [
-            _apply_animation_frame(sheet, opts.animation, fi, ANIM_FRAMES)
-            for fi in range(ANIM_FRAMES)
-        ]
-        for idx in range(total):
-            tile_frames_np = [
-                np.array(
-                    fr.crop((idx * TILE_SIZE, 0, (idx + 1) * TILE_SIZE, TILE_SIZE)),
-                    dtype=np.uint8,
-                )
-                for fr in full_frames
-            ]
-            webm_bytes = _encode_webm_vp9_alpha(tile_frames_np, fps=ANIM_FPS)
-            rendered.append(
-                RenderedEmoji(
-                    filename=f"tile_{idx + 1:02d}.webm",
-                    data=webm_bytes,
-                    is_video=True,
-                    alt=opts.emoji_alt,
-                )
-            )
+        rendered = []
+        for idx, (im, lbl) in enumerate(zip(tiles_img, labels)):
+            rendered.append(RenderedEmoji(f"emoji_{idx + 1:03d}.png", _image_to_png_bytes(im), "static", opts.emoji_alt, lbl))
             if on_progress:
                 on_progress(idx + 1, total)
-
-        preview_bytes = _make_gif_preview(full_frames)
-        return RenderResult(
-            tiles=rendered,
-            preview_bytes=preview_bytes,
-            preview_is_gif=True,
-            needs_repainting=False,
-            tile_count=total,
-            width_tiles=cols,
-            height_tiles=rows,
-        )
+        prev = _make_static_preview(sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS), tile_px=TILE_SIZE * 2)
+        return RenderResult(rendered, prev, False, needs_repaint, "static", total, cols, rows)
 
     def split_image_to_tiles(
         self,
@@ -970,62 +947,29 @@ class EmojiRenderer:
         emoji_alt: str = "🖼",
         rounded: bool = True,
     ) -> RenderResult:
-        """Slice any photo/logo into a cols x rows grid of 100x100 transparent PNG custom emojis."""
         cols = max(1, min(cols, 10))
         rows = max(1, min(rows, 10))
         src = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
-
-        target_w = cols * TILE_SIZE
-        target_h = rows * TILE_SIZE
-
-        # Cover-crop smoothly to fill grid
+        target_w, target_h = cols * TILE_SIZE, rows * TILE_SIZE
         src_ratio = src.width / max(1, src.height)
         tgt_ratio = target_w / target_h
         if src_ratio > tgt_ratio:
-            new_h = target_h
-            new_w = int(round(new_h * src_ratio))
+            new_h, new_w = target_h, int(round(target_h * src_ratio))
         else:
-            new_w = target_w
-            new_h = int(round(new_w / src_ratio))
+            new_w, new_h = target_w, int(round(target_w / src_ratio))
         resized = src.resize((new_w, new_h), Image.Resampling.LANCZOS)
-        left = (new_w - target_w) // 2
-        top = (new_h - target_h) // 2
-        cropped = resized.crop((left, top, left + target_w, top + target_h))
-
+        cropped = resized.crop(((new_w - target_w) // 2, (new_h - target_h) // 2, (new_w - target_w) // 2 + target_w, (new_h - target_h) // 2 + target_h))
         if rounded:
             mask = Image.new("L", (target_w, target_h), 0)
             r = max(10, min(target_w, target_h) // 12)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, target_w - 1, target_h - 1), radius=r, fill=255)
-            # Combine with original alpha
-            new_a = ImageChops.darker(cropped.getchannel("A"), mask)
-            cropped.putalpha(new_a)
-
+            cropped.putalpha(ImageChops.darker(cropped.getchannel("A"), mask))
         tiles: list[RenderedEmoji] = []
         idx = 1
         for r_i in range(rows):
             for c_i in range(cols):
-                box = (c_i * TILE_SIZE, r_i * TILE_SIZE, (c_i + 1) * TILE_SIZE, (r_i + 1) * TILE_SIZE)
-                tile = cropped.crop(box)
-                tiles.append(
-                    RenderedEmoji(
-                        filename=f"grid_{idx:02d}.png",
-                        data=_image_to_png_bytes(tile),
-                        is_video=False,
-                        alt=emoji_alt,
-                    )
-                )
+                tile = cropped.crop((c_i * TILE_SIZE, r_i * TILE_SIZE, (c_i + 1) * TILE_SIZE, (r_i + 1) * TILE_SIZE))
+                tiles.append(RenderedEmoji(f"grid_{idx:02d}.png", _image_to_png_bytes(tile), "static", emoji_alt, f"{c_i+1},{r_i+1}"))
                 idx += 1
-
-        preview_bytes = _make_static_preview(
-            cropped.resize((cropped.width * 2, cropped.height * 2), Image.Resampling.LANCZOS),
-            tile_px=TILE_SIZE * 2,
-        )
-        return RenderResult(
-            tiles=tiles,
-            preview_bytes=preview_bytes,
-            preview_is_gif=False,
-            needs_repainting=False,
-            tile_count=len(tiles),
-            width_tiles=cols,
-            height_tiles=rows,
-        )
+        prev = _make_static_preview(cropped.resize((cropped.width * 2, cropped.height * 2), Image.Resampling.LANCZOS), tile_px=TILE_SIZE * 2)
+        return RenderResult(tiles, prev, False, False, "static", len(tiles), cols, rows)

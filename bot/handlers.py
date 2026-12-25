@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import html
 import io
+import json
 import logging
 
 from aiogram import Bot, F, Router
@@ -26,9 +27,12 @@ from .keyboards import (
     cancel_kb,
     color_picker_kb,
     confirm_delete_kb,
+    fmt_picker_kb,
     font_picker_kb,
     main_menu_kb,
+    merge_picker_kb,
     mode_picker_kb,
+    pack_detail_kb,
     pack_done_kb,
     packs_list_kb,
     photo_grid_kb,
@@ -49,12 +53,24 @@ from .presets import (
 from .renderer import EmojiRenderer, RenderResult
 from .telegram_packs import (
     append_tiles_to_pack,
+    build_custom_emoji_entities,
     build_pack_title,
     delete_telegram_pack,
+    fetch_custom_emoji_pack,
+    merge_emoji_packs,
+    parse_multiple_pack_short_names,
+    parse_pack_short_name,
     upload_new_emoji_pack,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _progress_bar(done: int, total: int, width: int = 8) -> str:
+    if total <= 0:
+        return "░" * width
+    filled = max(0, min(width, int(round((done / total) * width))))
+    return "▓" * filled + "░" * (width - filled)
 
 
 def _cycle_key(keys: list[str], current: str) -> str:
@@ -63,34 +79,33 @@ def _cycle_key(keys: list[str], current: str) -> str:
     return keys[(keys.index(current) + 1) % len(keys)]
 
 
-def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int, video_available: bool = True) -> str:
+def _fmt_display(lang: str, fmt_key: str) -> str:
+    return tr(lang, {"tgs": "fmt_tgs", "video": "fmt_video", "static": "fmt_static"}.get(fmt_key, "fmt_tgs"))
+
+
+def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
     style = STYLES.get(opts.style, STYLES["pill"])
     font = FONTS.get(opts.font, FONTS["impact"])
     anim = ANIMATIONS.get(opts.animation, ANIMATIONS["shimmer"])
     mode_label = tr(lang, f"mode_{opts.mode}")
-    is_anim = video_available and opts.fmt == "video" and opts.style != "adaptive"
-    fmt_label = tr(lang, "fmt_video" if is_anim else "fmt_static")
-    anim_line = (
-        f"\n⚡ {anim.label_am if lang == 'am' else anim.label_en}"
-        if is_anim
-        else ""
-    )
-    append_line = (
-        f"\n➕ <code>{html.escape(opts.append_pack_name)}</code>"
-        if opts.append_pack_name
-        else ""
-    )
+    is_anim = opts.fmt in ("tgs", "video") and opts.style != "adaptive"
+    anim_line = f"\n⚡ {anim.emoji} {anim.label_am if lang == 'am' else anim.label_en}" if is_anim else ""
+    repaint_line = "\n🎭 <code>needs_repainting=true</code> (Adaptive Color)" if opts.style == "adaptive" else ""
+    append_line = f"\n➕ <code>{html.escape(opts.append_pack_name)}</code>" if opts.append_pack_name else ""
+    case_tag = " [UPPER]" if opts.uppercase else (" [lower]" if opts.lowercase else " [Ab]")
     return tr(
         lang,
         "preview_caption",
         text=html.escape(opts.text[:60]),
         mode=mode_label,
         tiles=tile_count,
+        case_tag=case_tag,
         style=f"{style.emoji} {style.label_am if lang == 'am' else style.label_en}",
         color=palette_label(opts.color, lang),
         font=f"{font.emoji} {font.label_am if lang == 'am' else font.label_en}",
-        fmt=fmt_label,
+        fmt=_fmt_display(lang, opts.fmt),
         anim_line=anim_line,
+        repaint_line=repaint_line,
         append_line=append_line,
     )
 
@@ -98,14 +113,16 @@ def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int, vid
 def _format_settings_text(lang: str, prefs) -> str:
     st = STYLES.get(prefs.default_style, STYLES["pill"])
     ft = FONTS.get(prefs.default_font, FONTS["impact"])
+    an = ANIMATIONS.get(prefs.default_anim, ANIMATIONS["shimmer"])
     return tr(
         lang,
         "settings_text",
         lang_name=tr(lang, f"lang_name_{lang}"),
-        fmt=tr(lang, "fmt_video" if prefs.default_fmt == "video" else "fmt_static"),
+        fmt=_fmt_display(lang, prefs.default_fmt),
         style=f"{st.emoji} {st.label_am if lang == 'am' else st.label_en}",
         color=palette_label(prefs.default_color, lang),
         font=f"{ft.emoji} {ft.label_am if lang == 'am' else ft.label_en}",
+        anim=f"{an.emoji} {an.label_am if lang == 'am' else an.label_en}",
     )
 
 
@@ -118,18 +135,18 @@ def _is_allowed(settings: Settings, user_id: int) -> bool:
 async def _safe_edit_text(message: Message, text: str, reply_markup=None) -> None:
     try:
         if message.text is not None:
-            await message.edit_text(text, reply_markup=reply_markup)
+            await message.edit_text(text, reply_markup=reply_markup, disable_web_page_preview=True)
         else:
             await message.edit_caption(caption=text, reply_markup=reply_markup)
     except TelegramBadRequest as exc:
         if "not modified" not in str(exc).lower():
-            await message.answer(text, reply_markup=reply_markup)
+            await message.answer(text, reply_markup=reply_markup, disable_web_page_preview=True)
 
 
 async def _safe_edit_markup(message: Message, text: str, reply_markup=None) -> None:
     try:
         if message.text is not None:
-            await message.edit_text(text, reply_markup=reply_markup)
+            await message.edit_text(text, reply_markup=reply_markup, disable_web_page_preview=True)
         else:
             await message.edit_caption(caption=text, reply_markup=reply_markup)
     except TelegramBadRequest:
@@ -144,7 +161,7 @@ async def _send_or_update_preview(
     edit_existing: bool = False,
 ) -> None:
     res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
-    caption = _format_preview_caption(lang, opts, res.tile_count, renderer.video_available)
+    caption = _format_preview_caption(lang, opts, res.tile_count)
     kb = studio_kb(lang, opts, renderer.video_available)
     filename = "preview.gif" if res.preview_is_gif else "preview.png"
     media_file = BufferedInputFile(res.preview_bytes, filename=filename)
@@ -171,6 +188,118 @@ async def _send_or_update_preview(
         await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
 
 
+async def _run_import_pack(message: Message, bot: Bot, db: Database, uid: int, lang: str, raw_link: str) -> None:
+    status_msg = await message.answer(tr(lang, "confirming"))
+    try:
+        fetched = await fetch_custom_emoji_pack(bot, raw_link)
+        await db.record_pack(
+            user_id=uid,
+            short_name=fetched.short_name,
+            title=fetched.title,
+            sticker_format=fetched.sticker_format,
+            emoji_count=len(fetched.items),
+            source="imported",
+            needs_repainting=fetched.needs_repainting,
+            emoji_items=[it.to_dict() for it in fetched.items],
+        )
+        saved = await db.get_pack_by_short_name(uid, fetched.short_name)
+        repaint_tag = "\n🎭 <code>needs_repainting=true</code>" if fetched.needs_repainting else ""
+        await status_msg.edit_text(
+            tr(
+                lang,
+                "imported_ok",
+                title=html.escape(fetched.title),
+                count=len(fetched.items),
+                fmt=fetched.sticker_format,
+                repaint_tag=repaint_tag,
+                link=f"https://t.me/addemoji/{fetched.short_name}",
+            ),
+            reply_markup=pack_done_kb(lang, fetched.short_name, fetched.title, saved.id if saved else None),
+            disable_web_page_preview=True,
+        )
+    except Exception as exc:
+        logger.warning("Import failed for %r: %s", raw_link, exc)
+        await status_msg.edit_text(
+            tr(lang, "error_generic", err=html.escape(str(exc)[:220])),
+            reply_markup=back_menu_kb(lang),
+        )
+
+
+async def _run_merge_packs(
+    message: Message,
+    bot: Bot,
+    db: Database,
+    settings: Settings,
+    bot_username: str,
+    uid: int,
+    lang: str,
+    source_names: list[str],
+    title: str = "",
+) -> None:
+    status_msg = await message.answer(tr(lang, "confirming"))
+    try:
+        async def on_prog(done: int, total: int, phase: str) -> None:
+            key = "downloading" if phase == "downloading" else "uploading"
+            try:
+                await status_msg.edit_text(tr(lang, key, bar=_progress_bar(done, total), done=done, total=total))
+            except TelegramBadRequest:
+                pass
+
+        async def on_flood(sec: int) -> None:
+            try:
+                await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
+            except TelegramBadRequest:
+                pass
+
+        merge_title = build_pack_title(title or f"Merged {len(source_names)} Packs", settings.watermark_suffix)
+        report = await merge_emoji_packs(
+            bot=bot,
+            user_id=uid,
+            bot_username=bot_username,
+            title=merge_title,
+            source_short_names=source_names,
+            dedupe=True,
+            on_progress=on_prog,
+            on_flood=on_flood,
+        )
+        await db.record_pack(
+            user_id=uid,
+            short_name=report.short_name,
+            title=report.title,
+            sticker_format=report.sticker_format,
+            emoji_count=report.total_count,
+            source="merged",
+            needs_repainting=all(it.needs_repainting for it in report.new_items) if report.new_items else False,
+            emoji_items=[it.to_dict() for it in report.new_items],
+        )
+        saved = await db.get_pack_by_short_name(uid, report.short_name)
+        notes = ""
+        if report.skipped_duplicates:
+            notes += f"♻️ Duplicates skipped: <b>{report.skipped_duplicates}</b>\n"
+        if report.truncated_over_200:
+            notes += f"⚠️ Truncated over 200 cap: <b>{report.truncated_over_200}</b>\n"
+        await status_msg.edit_text(
+            tr(
+                lang,
+                "merged_ok",
+                title=html.escape(report.title),
+                count=report.total_count,
+                fmt=report.sticker_format,
+                sources=", ".join(f"<code>{html.escape(s)}</code>" for s in report.source_packs),
+                notes=notes,
+                link=f"https://t.me/addemoji/{report.short_name}",
+            ),
+            reply_markup=pack_done_kb(lang, report.short_name, report.title, saved.id if saved else None),
+            disable_web_page_preview=True,
+        )
+    except Exception as exc:
+        logger.exception("Merge failed for user %d", uid)
+        await status_msg.edit_text(
+            tr(lang, "error_generic", err=html.escape(str(exc)[:220])),
+            reply_markup=back_menu_kb(lang),
+        )
+
+
 def build_router(
     db: Database,
     renderer: EmojiRenderer,
@@ -195,6 +324,18 @@ def build_router(
             return False
         return True
 
+    async def _get_merge_selection(uid: int) -> set[int]:
+        pending = await db.get_pending_action(uid)
+        if pending and pending.startswith("merge_sel:"):
+            try:
+                return set(int(x) for x in json.loads(pending.split(":", 1)[1]))
+            except Exception:
+                return set()
+        return set()
+
+    async def _set_merge_selection(uid: int, ids: set[int]) -> None:
+        await db.set_pending_action(uid, f"merge_sel:{json.dumps(sorted(ids))}")
+
     @router.message(CommandStart())
     async def cmd_start(message: Message) -> None:
         if not await guard_message(message):
@@ -218,10 +359,36 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, "text")
-        await message.answer(
-            tr(prefs.lang, "ask_text", max_len=settings.max_text_len),
-            reply_markup=cancel_kb(prefs.lang),
-        )
+        await message.answer(tr(prefs.lang, "ask_text", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
+
+    @router.message(Command("import"))
+    async def cmd_import(message: Message, bot: Bot) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) > 1 and parse_pack_short_name(parts[1]):
+            await _run_import_pack(message, bot, db, uid, prefs.lang, parts[1])
+            return
+        await db.set_pending_action(uid, "import")
+        await message.answer(tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
+
+    @router.message(Command("merge"))
+    async def cmd_merge(message: Message, bot: Bot) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) > 1:
+            names = parse_multiple_pack_short_names(parts[1])
+            if len(names) >= 2:
+                await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
+                return
+        packs = await db.list_packs(uid)
+        await _set_merge_selection(uid, set())
+        await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=merge_picker_kb(prefs.lang, packs, set()))
 
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
@@ -233,10 +400,7 @@ def build_router(
         if not packs:
             await message.answer(tr(prefs.lang, "packs_empty"), reply_markup=back_menu_kb(prefs.lang))
             return
-        await message.answer(
-            tr(prefs.lang, "packs_header", count=len(packs)),
-            reply_markup=packs_list_kb(prefs.lang, packs),
-        )
+        await message.answer(tr(prefs.lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(prefs.lang, packs))
 
     @router.message(Command("styles"))
     async def cmd_styles(message: Message) -> None:
@@ -264,7 +428,7 @@ def build_router(
         await message.answer(
             _format_settings_text(prefs.lang, prefs),
             reply_markup=settings_kb(
-                prefs.lang, prefs.default_fmt, prefs.default_style, prefs.default_color, prefs.default_font
+                prefs.lang, prefs.default_fmt, prefs.default_style, prefs.default_color, prefs.default_font, prefs.default_anim
             ),
         )
 
@@ -285,12 +449,11 @@ def build_router(
             return
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
-        photo = message.photo[-1]
-        await db.set_pending_action(uid, f"photo:{photo.file_id}")
+        await db.set_pending_action(uid, f"photo:{message.photo[-1].file_id}")
         await message.answer(tr(prefs.lang, "photo_menu"), reply_markup=photo_grid_kb(prefs.lang))
 
     @router.message(F.text & ~F.text.startswith("/"))
-    async def on_text(message: Message) -> None:
+    async def on_text(message: Message, bot: Bot) -> None:
         if not await guard_message(message):
             return
         uid = message.from_user.id
@@ -299,6 +462,20 @@ def build_router(
         raw = (message.text or "").strip()
         if not raw:
             await message.answer(tr(prefs.lang, "text_empty"))
+            return
+
+        if pending == "import":
+            await db.set_pending_action(uid, None)
+            await _run_import_pack(message, bot, db, uid, prefs.lang, raw)
+            return
+
+        if pending == "merge_links":
+            names = parse_multiple_pack_short_names(raw)
+            if len(names) < 2:
+                await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=cancel_kb(prefs.lang))
+                return
+            await db.set_pending_action(uid, None)
+            await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
             return
 
         if pending == "hex":
@@ -327,19 +504,25 @@ def build_router(
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
-        # Normal text input -> new live preview draft
+        # Auto-detect pasted t.me/addemoji/ link(s) anytime!
+        if "t.me/addemoji/" in raw.lower() or "t.me/addstickers/" in raw.lower() or "tg://addemoji" in raw.lower():
+            names = parse_multiple_pack_short_names(raw)
+            await db.set_pending_action(uid, None)
+            if len(names) >= 2:
+                await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
+            elif len(names) == 1:
+                await _run_import_pack(message, bot, db, uid, prefs.lang, names[0])
+            return
+
         if len(raw) > settings.max_text_len:
-            await message.answer(
-                tr(prefs.lang, "text_too_long", max_len=settings.max_text_len),
-                reply_markup=cancel_kb(prefs.lang),
-            )
+            await message.answer(tr(prefs.lang, "text_too_long", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
             return
 
         await db.set_pending_action(uid, None)
         lines_mode = 2 if ("\n" in raw or "|" in raw) else 1
         opts = RenderOptions(
             text=raw,
-            mode="badge" if len(raw) <= 2 and lines_mode == 1 else "banner",
+            mode="badge" if len(raw) <= 2 and lines_mode == 1 else "letters",
             style=prefs.default_style,
             color=prefs.default_color,
             font=prefs.default_font,
@@ -350,7 +533,7 @@ def build_router(
         await db.save_draft(uid, opts)
         await _send_or_update_preview(message, renderer, prefs.lang, opts, edit_existing=False)
 
-    # ---------- Navigation callbacks ----------
+    # ---------- Navigation ----------
     @router.callback_query(F.data.startswith("nav:"))
     async def cb_nav(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -361,25 +544,25 @@ def build_router(
         action = callback.data.split(":", 1)[1]
         await callback.answer()
 
-        if action == "menu" or action == "cancel":
+        if action in ("menu", "cancel"):
             await db.set_pending_action(uid, None)
             await _safe_edit_text(callback.message, tr(lang, "welcome"), reply_markup=main_menu_kb(lang))
         elif action == "create":
             await db.set_pending_action(uid, "text")
-            await callback.message.answer(
-                tr(lang, "ask_text", max_len=settings.max_text_len),
-                reply_markup=cancel_kb(lang),
-            )
+            await callback.message.answer(tr(lang, "ask_text", max_len=settings.max_text_len), reply_markup=cancel_kb(lang))
+        elif action == "import":
+            await db.set_pending_action(uid, "import")
+            await callback.message.answer(tr(lang, "ask_import"), reply_markup=cancel_kb(lang))
+        elif action == "merge":
+            packs = await db.list_packs(uid)
+            await _set_merge_selection(uid, set())
+            await _safe_edit_text(callback.message, tr(lang, "ask_merge_links"), reply_markup=merge_picker_kb(lang, packs, set()))
         elif action == "packs":
             packs = await db.list_packs(uid)
             if not packs:
                 await _safe_edit_text(callback.message, tr(lang, "packs_empty"), reply_markup=back_menu_kb(lang))
             else:
-                await _safe_edit_text(
-                    callback.message,
-                    tr(lang, "packs_header", count=len(packs)),
-                    reply_markup=packs_list_kb(lang, packs),
-                )
+                await _safe_edit_text(callback.message, tr(lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(lang, packs))
         elif action == "styles":
             await _safe_edit_text(
                 callback.message,
@@ -398,13 +581,56 @@ def build_router(
                 callback.message,
                 _format_settings_text(lang, prefs),
                 reply_markup=settings_kb(
-                    lang, prefs.default_fmt, prefs.default_style, prefs.default_color, prefs.default_font
+                    lang, prefs.default_fmt, prefs.default_style, prefs.default_color, prefs.default_font, prefs.default_anim
                 ),
             )
         elif action == "help":
             await _safe_edit_text(callback.message, tr(lang, "help_text"), reply_markup=back_menu_kb(lang))
 
-    # ---------- Settings callbacks ----------
+    # ---------- Merge callbacks ----------
+    @router.callback_query(F.data.startswith("mg:"))
+    async def cb_merge(callback: CallbackQuery, bot: Bot) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        lang = prefs.lang
+        action = callback.data.split(":", 1)[1]
+
+        if action == "links":
+            await callback.answer()
+            await db.set_pending_action(uid, "merge_links")
+            await callback.message.answer(tr(lang, "ask_merge_links"), reply_markup=cancel_kb(lang))
+            return
+
+        if action.startswith("tog:"):
+            pid = int(action.split(":", 1)[1])
+            sel = await _get_merge_selection(uid)
+            if pid in sel:
+                sel.remove(pid)
+            else:
+                sel.add(pid)
+            await _set_merge_selection(uid, sel)
+            packs = await db.list_packs(uid)
+            await callback.answer()
+            await _safe_edit_text(callback.message, tr(lang, "ask_merge_links"), reply_markup=merge_picker_kb(lang, packs, sel))
+            return
+
+        if action == "run":
+            sel = await _get_merge_selection(uid)
+            names: list[str] = []
+            for pid in sorted(sel):
+                p = await db.get_pack_by_id(uid, pid)
+                if p:
+                    names.append(p.short_name)
+            if len(names) < 2:
+                await callback.answer("Select at least 2 packs", show_alert=True)
+                return
+            await callback.answer("⏳")
+            await db.set_pending_action(uid, None)
+            await _run_merge_packs(callback.message, bot, db, settings, bot_username, uid, lang, names)
+
+    # ---------- Settings ----------
     @router.callback_query(F.data.startswith("cfg:"))
     async def cb_settings(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -412,18 +638,19 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         what = callback.data.split(":", 1)[1]
-
         if what == "lang":
-            new_lang = "en" if prefs.lang == "am" else "am"
-            await db.update_pref(uid, "lang", new_lang)
+            await db.update_pref(uid, "lang", "en" if prefs.lang == "am" else "am")
         elif what == "fmt":
-            await db.update_pref(uid, "default_fmt", "video" if prefs.default_fmt == "static" else "static")
+            fmts = ["tgs", "static", "video"] if renderer.video_available else ["tgs", "static"]
+            await db.update_pref(uid, "default_fmt", _cycle_key(fmts, prefs.default_fmt))
         elif what == "style":
             await db.update_pref(uid, "default_style", _cycle_key(list(STYLES.keys()), prefs.default_style))
         elif what == "color":
             await db.update_pref(uid, "default_color", _cycle_key(list(PALETTES.keys()), prefs.default_color))
         elif what == "font":
             await db.update_pref(uid, "default_font", _cycle_key(list(FONTS.keys()), prefs.default_font))
+        elif what == "anim":
+            await db.update_pref(uid, "default_anim", _cycle_key(list(ANIMATIONS.keys()), prefs.default_anim))
 
         prefs = await db.ensure_user(uid)
         await callback.answer()
@@ -431,11 +658,11 @@ def build_router(
             callback.message,
             _format_settings_text(prefs.lang, prefs),
             reply_markup=settings_kb(
-                prefs.lang, prefs.default_fmt, prefs.default_style, prefs.default_color, prefs.default_font
+                prefs.lang, prefs.default_fmt, prefs.default_style, prefs.default_color, prefs.default_font, prefs.default_anim
             ),
         )
 
-    # ---------- Picker menus ----------
+    # ---------- Studio Pickers ----------
     @router.callback_query(F.data.startswith("pick:"))
     async def cb_pick(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -456,23 +683,17 @@ def build_router(
             await _safe_edit_markup(callback.message, tr(lang, "pick_color"), color_picker_kb(lang, draft.color))
         elif kind == "font":
             await _safe_edit_markup(callback.message, tr(lang, "pick_font"), font_picker_kb(lang, draft.font))
+        elif kind == "fmt":
+            await _safe_edit_markup(callback.message, tr(lang, "pick_fmt"), fmt_picker_kb(lang, draft.fmt, renderer.video_available))
         elif kind == "anim":
             await _safe_edit_markup(callback.message, tr(lang, "pick_anim"), anim_picker_kb(lang, draft.animation))
         elif kind == "mode":
             await _safe_edit_markup(callback.message, tr(lang, "pick_mode"), mode_picker_kb(lang, draft.mode))
         elif kind == "tiles":
-            await _safe_edit_markup(
-                callback.message,
-                tr(lang, "pick_tiles"),
-                tiles_picker_kb(lang, draft.tiles, settings.max_tiles_banner),
-            )
+            await _safe_edit_markup(callback.message, tr(lang, "pick_tiles"), tiles_picker_kb(lang, draft.tiles, settings.max_tiles_banner))
         elif kind == "append":
             packs = await db.list_packs(uid)
-            await _safe_edit_markup(
-                callback.message,
-                tr(lang, "pick_append"),
-                append_picker_kb(lang, packs, draft.append_pack_name),
-            )
+            await _safe_edit_markup(callback.message, tr(lang, "pick_append"), append_picker_kb(lang, packs, draft.append_pack_name))
 
     @router.callback_query(F.data.startswith("set:"))
     async def cb_set(callback: CallbackQuery) -> None:
@@ -486,6 +707,13 @@ def build_router(
             return
 
         _, field, value = callback.data.split(":", 2)
+        if field == "fmt" and value == "video" and not renderer.video_available:
+            await callback.answer(
+                "WEBM video encoding needs PyAV/NumPy (>=512MB RAM). Use TGS Animated Vector or Static PNG!",
+                show_alert=True,
+            )
+            return
+
         d = dict(draft.__dict__)
         if field == "style" and value in STYLES:
             d["style"] = value
@@ -493,6 +721,8 @@ def build_router(
             d["color"] = value
         elif field == "font" and value in FONTS:
             d["font"] = value
+        elif field == "fmt" and value in ("tgs", "static", "video"):
+            d["fmt"] = value
         elif field == "anim" and value in ANIMATIONS:
             d["animation"] = value
         elif field == "mode" and value in ("banner", "letters", "badge"):
@@ -526,12 +756,18 @@ def build_router(
 
         what = callback.data.split(":", 1)[1]
         d = dict(draft.__dict__)
-        if what == "fmt":
-            d["fmt"] = "video" if draft.fmt == "static" else "static"
-        elif what == "lines":
+        if what == "lines":
             d["lines"] = 2 if draft.lines == 1 else 1
         elif what == "case":
-            d["uppercase"] = not draft.uppercase
+            # Cycle: Preserve (Ab) -> UPPER (AA) -> lower (aa) -> Preserve
+            if not draft.uppercase and not draft.lowercase:
+                d["uppercase"], d["lowercase"] = True, False
+            elif draft.uppercase:
+                d["uppercase"], d["lowercase"] = False, True
+            else:
+                d["uppercase"], d["lowercase"] = False, False
+        elif what == "unique":
+            d["unique_letters"] = not draft.unique_letters
 
         updated = RenderOptions(**d)
         await db.save_draft(uid, updated)
@@ -553,16 +789,6 @@ def build_router(
             await db.set_pending_action(uid, "title")
             await callback.message.answer(tr(prefs.lang, "ask_pack_title"), reply_markup=cancel_kb(prefs.lang))
 
-    @router.callback_query(F.data == "act:lite_info")
-    async def cb_lite_info(callback: CallbackQuery) -> None:
-        prefs = await db.ensure_user(callback.from_user.id)
-        msg = (
-            "Static PNG mode ብቻ ነው በዚህ 256MB server ላይ ነቅቶ ያለው (ያለ OOM 24/7 እንዲሰራ)።"
-            if prefs.lang == "am"
-            else "Static PNG mode is active on this 256MB server for reliable 24/7 uptime."
-        )
-        await callback.answer(msg, show_alert=True)
-
     @router.callback_query(F.data == "act:studio")
     async def cb_studio(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -574,14 +800,13 @@ def build_router(
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
         await callback.answer()
-        count = renderer.estimate_count(draft)
         await _safe_edit_markup(
             callback.message,
-            _format_preview_caption(prefs.lang, draft, count, renderer.video_available),
+            _format_preview_caption(prefs.lang, draft, renderer.estimate_count(draft)),
             studio_kb(prefs.lang, draft, renderer.video_available),
         )
 
-    # ---------- Build & Upload Custom Emoji Pack ----------
+    # ---------- Build & Confirm Custom Emoji Pack ----------
     @router.callback_query(F.data == "act:build")
     async def cb_build(callback: CallbackQuery, bot: Bot) -> None:
         if not await guard_callback(callback):
@@ -596,15 +821,15 @@ def build_router(
 
         await callback.answer("⏳")
         est = renderer.estimate_count(draft)
-        status_msg = await callback.message.answer(tr(lang, "rendering", done=0, total=est))
+        status_msg = await callback.message.answer(tr(lang, "rendering", bar=_progress_bar(0, est), done=0, total=est))
 
         try:
             res = await asyncio.to_thread(renderer.render_pack_assets, draft)
-            await status_msg.edit_text(tr(lang, "uploading", done=0, total=res.tile_count))
+            await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(0, res.tile_count), done=0, total=res.tile_count))
 
             async def on_prog(done: int, total: int) -> None:
                 try:
-                    await status_msg.edit_text(tr(lang, "uploading", done=done, total=total))
+                    await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
                 except TelegramBadRequest:
                     pass
 
@@ -614,18 +839,16 @@ def build_router(
                 except TelegramBadRequest:
                     pass
 
-            fmt_label = tr(lang, "fmt_video" if (renderer.video_available and draft.fmt == "video" and not res.needs_repainting) else "fmt_static")
-            title_source = draft.pack_title or draft.text
-            pack_title = build_pack_title(title_source, settings.watermark_suffix)
+            fmt_label = _fmt_display(lang, draft.fmt)
+            pack_title = build_pack_title(draft.pack_title or draft.text, settings.watermark_suffix)
 
             if draft.append_pack_name:
-                added, total_count, need_new = await append_tiles_to_pack(
+                added, total_count, need_new, all_items = await append_tiles_to_pack(
                     bot, uid, draft.append_pack_name, res.tiles, on_progress=on_prog, on_flood=on_flood
                 )
                 if not need_new:
-                    await db.update_pack_count(draft.append_pack_name, total_count)
+                    await db.update_pack_count(draft.append_pack_name, total_count, [it.to_dict() for it in all_items])
                     existing = await db.get_pack_by_short_name(uid, draft.append_pack_name)
-                    link = f"https://t.me/addemoji/{draft.append_pack_name}"
                     await status_msg.edit_text(
                         tr(
                             lang,
@@ -633,15 +856,20 @@ def build_router(
                             added=added,
                             title=html.escape(existing.title if existing else draft.append_pack_name),
                             count=total_count,
-                            link=link,
+                            link=f"https://t.me/addemoji/{draft.append_pack_name}",
                         ),
-                        reply_markup=pack_done_kb(lang, draft.append_pack_name, existing.id if existing else None),
+                        reply_markup=pack_done_kb(
+                            lang,
+                            draft.append_pack_name,
+                            existing.title if existing else draft.append_pack_name,
+                            existing.id if existing else None,
+                        ),
                         disable_web_page_preview=True,
                     )
                     return
                 await status_msg.edit_text(tr(lang, "pack_full_new"))
 
-            short_name, count = await upload_new_emoji_pack(
+            short_name, count, items = await upload_new_emoji_pack(
                 bot=bot,
                 user_id=uid,
                 bot_username=bot_username,
@@ -651,10 +879,18 @@ def build_router(
                 on_progress=on_prog,
                 on_flood=on_flood,
             )
-            sticker_fmt = "video" if (renderer.video_available and draft.fmt == "video" and not res.needs_repainting) else "static"
-            await db.record_pack(uid, short_name, pack_title, sticker_fmt, count)
+            await db.record_pack(
+                user_id=uid,
+                short_name=short_name,
+                title=pack_title,
+                sticker_format=res.sticker_format,
+                emoji_count=count,
+                source="created",
+                needs_repainting=res.needs_repainting,
+                emoji_items=[it.to_dict() for it in items],
+            )
             saved = await db.get_pack_by_short_name(uid, short_name)
-            link = f"https://t.me/addemoji/{short_name}"
+            repaint_tag = "\n🎭 <code>needs_repainting=true</code>" if res.needs_repainting else ""
             await status_msg.edit_text(
                 tr(
                     lang,
@@ -662,17 +898,15 @@ def build_router(
                     title=html.escape(pack_title),
                     count=count,
                     fmt=fmt_label,
-                    link=link,
+                    repaint_tag=repaint_tag,
+                    link=f"https://t.me/addemoji/{short_name}",
                 ),
-                reply_markup=pack_done_kb(lang, short_name, saved.id if saved else None),
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None),
                 disable_web_page_preview=True,
             )
         except Exception as exc:
             logger.exception("Pack build failed for user %d", uid)
-            await status_msg.edit_text(
-                tr(lang, "error_generic", err=html.escape(str(exc)[:180])),
-                reply_markup=back_menu_kb(lang),
-            )
+            await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])), reply_markup=back_menu_kb(lang))
 
     # ---------- Image Grid Splitter ----------
     @router.callback_query(F.data.startswith("img:"))
@@ -702,18 +936,12 @@ def build_router(
 
             async def on_prog(done: int, total: int) -> None:
                 try:
-                    await status_msg.edit_text(tr(lang, "uploading", done=done, total=total))
-                except TelegramBadRequest:
-                    pass
-
-            async def on_flood(sec: int) -> None:
-                try:
-                    await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
+                    await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
                 except TelegramBadRequest:
                     pass
 
             pack_title = build_pack_title(f"Photo Grid {cols}x{rows}", settings.watermark_suffix)
-            short_name, count = await upload_new_emoji_pack(
+            short_name, count, items = await upload_new_emoji_pack(
                 bot=bot,
                 user_id=uid,
                 bot_username=bot_username,
@@ -721,47 +949,116 @@ def build_router(
                 tiles=res.tiles,
                 needs_repainting=False,
                 on_progress=on_prog,
-                on_flood=on_flood,
             )
-            await db.record_pack(uid, short_name, pack_title, "static", count)
+            await db.record_pack(uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items])
             saved = await db.get_pack_by_short_name(uid, short_name)
             await status_msg.edit_text(
-                tr(
-                    lang,
-                    "created_ok",
-                    title=html.escape(pack_title),
-                    count=count,
-                    fmt=tr(lang, "fmt_static"),
-                    link=f"https://t.me/addemoji/{short_name}",
-                ),
-                reply_markup=pack_done_kb(lang, short_name, saved.id if saved else None),
+                tr(lang, "created_ok", title=html.escape(pack_title), count=count, fmt=tr(lang, "fmt_static"), repaint_tag="", link=f"https://t.me/addemoji/{short_name}"),
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None),
                 disable_web_page_preview=True,
             )
         except Exception as exc:
             logger.exception("Image split failed for user %d", uid)
-            await status_msg.edit_text(
-                tr(lang, "error_generic", err=html.escape(str(exc)[:180])),
-                reply_markup=back_menu_kb(lang),
-            )
+            await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])), reply_markup=back_menu_kb(lang))
 
-    # ---------- Pack management ----------
+    # ---------- Pack Inspect / IDs / Entities / Delete ----------
+    @router.callback_query(F.data.startswith("pk:view:"))
+    async def cb_pack_view(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        pack = await db.get_pack_by_id(uid, int(callback.data.split(":")[2]))
+        if not pack:
+            await callback.answer("Not found", show_alert=True)
+            return
+        await callback.answer()
+        repaint_tag = "\n🎭 <code>needs_repainting=true</code>" if pack.needs_repainting else ""
+        await _safe_edit_text(
+            callback.message,
+            tr(
+                prefs.lang,
+                "pack_detail",
+                title=html.escape(pack.title),
+                short_name=pack.short_name,
+                count=pack.emoji_count,
+                fmt=pack.sticker_format,
+                source=pack.source,
+                repaint_tag=repaint_tag,
+            ),
+            reply_markup=pack_detail_kb(prefs.lang, pack),
+        )
+
+    @router.callback_query(F.data.startswith("pk:ids:"))
+    async def cb_pack_ids(callback: CallbackQuery, bot: Bot) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        pack = await db.get_pack_by_id(uid, int(callback.data.split(":")[2]))
+        if not pack:
+            await callback.answer("Not found", show_alert=True)
+            return
+        await callback.answer("🆔")
+        items = pack.emoji_items
+        if not items:
+            try:
+                fetched = await fetch_custom_emoji_pack(bot, pack.short_name)
+                items = [it.to_dict() for it in fetched.items]
+                await db.update_pack_count(pack.short_name, len(items), items)
+            except Exception as exc:
+                await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+                return
+        lines = [f"🆔 <b>{html.escape(pack.title)}</b> — <code>custom_emoji_id</code> ({len(items)}):"]
+        for idx, it in enumerate(items[:40], start=1):
+            cid = it.get("custom_emoji_id") or ""
+            alt = html.escape(str(it.get("emoji") or "💎"))
+            fmt = it.get("format") or pack.sticker_format
+            lines.append(f"{idx:02d}. {alt} <code>{cid}</code> ({fmt})")
+        if len(items) > 40:
+            lines.append(f"… +{len(items) - 40} more")
+        await callback.message.answer("\n".join(lines), reply_markup=pack_detail_kb(prefs.lang, pack))
+
+    @router.callback_query(F.data.startswith("pk:ent:"))
+    async def cb_pack_entities(callback: CallbackQuery, bot: Bot) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        pack = await db.get_pack_by_id(uid, int(callback.data.split(":")[2]))
+        if not pack:
+            await callback.answer("Not found", show_alert=True)
+            return
+        await callback.answer("✨")
+        items = pack.emoji_items
+        if not items:
+            try:
+                fetched = await fetch_custom_emoji_pack(bot, pack.short_name)
+                items = [it.to_dict() for it in fetched.items]
+                await db.update_pack_count(pack.short_name, len(items), items)
+            except Exception as exc:
+                await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+                return
+        try:
+            text, entities = build_custom_emoji_entities(items, header=f"{pack.title}\n", separator="", max_items=30)
+            # Send WITHOUT parse_mode so our exact UTF-16 MessageEntity list is sent verbatim!
+            await callback.message.answer(text, entities=entities, parse_mode=None)
+            await callback.message.answer(tr(prefs.lang, "entity_note").strip())
+        except Exception as exc:
+            await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+
     @router.callback_query(F.data.startswith("pk:delask:"))
     async def cb_del_ask(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        pack_id = int(callback.data.split(":")[2])
-        pack = await db.get_pack_by_id(uid, pack_id)
+        pack = await db.get_pack_by_id(uid, int(callback.data.split(":")[2]))
         if not pack:
             await callback.answer("Not found", show_alert=True)
             return
         await callback.answer()
-        await _safe_edit_text(
-            callback.message,
-            tr(prefs.lang, "pack_delete_confirm", title=html.escape(pack.title)),
-            reply_markup=confirm_delete_kb(prefs.lang, pack.id),
-        )
+        await _safe_edit_text(callback.message, tr(prefs.lang, "pack_delete_confirm", title=html.escape(pack.title)), reply_markup=confirm_delete_kb(prefs.lang, pack.id))
 
     @router.callback_query(F.data.startswith("pk:delok:"))
     async def cb_del_ok(callback: CallbackQuery, bot: Bot) -> None:
@@ -769,19 +1066,14 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        pack_id = int(callback.data.split(":")[2])
-        pack = await db.delete_pack(uid, pack_id)
-        if pack:
+        pack = await db.delete_pack(uid, int(callback.data.split(":")[2]))
+        if pack and pack.source != "imported":
             await delete_telegram_pack(bot, pack.short_name)
         await callback.answer(tr(prefs.lang, "pack_deleted"), show_alert=True)
         packs = await db.list_packs(uid)
         if not packs:
             await _safe_edit_text(callback.message, tr(prefs.lang, "packs_empty"), reply_markup=back_menu_kb(prefs.lang))
         else:
-            await _safe_edit_text(
-                callback.message,
-                tr(prefs.lang, "packs_header", count=len(packs)),
-                reply_markup=packs_list_kb(prefs.lang, packs),
-            )
+            await _safe_edit_text(callback.message, tr(prefs.lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(prefs.lang, packs))
 
     return router

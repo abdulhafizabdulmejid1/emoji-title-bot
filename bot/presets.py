@@ -48,21 +48,27 @@ class FontPreset:
 @dataclass(frozen=True)
 class RenderOptions:
     text: str
-    mode: str = "banner"          # "banner" | "letters" | "badge"
+    mode: str = "letters"         # "banner" | "letters" | "badge"
     style: str = "pill"           # key in STYLES
-    color: str = "emerald"        # key in PALETTES or "custom:#RRGGBB" or "custom:#RRGGBB-#RRGGBB"
+    color: str = "diamond"        # key in PALETTES or "custom:#RRGGBB" or "custom:#RRGGBB-#RRGGBB"
     font: str = "impact"          # key in FONTS
-    fmt: str = "static"           # "static" | "video"
+    fmt: str = "tgs"              # "tgs" (animated vector) | "static" (PNG) | "video" (WEBM)
     animation: str = "shimmer"    # key in ANIMATIONS
     lines: int = 1                # 1 or 2
     tiles: int = 0                # 0 = auto, or 1..12
-    uppercase: bool = False
-    emoji_alt: str = "✨"
+    uppercase: bool = False       # False = preserve user's exact case (Upper + lower + digits + symbols)
+    lowercase: bool = False       # True = force lowercase
+    unique_letters: bool = False  # False = one emoji per character in order (or True = deduplicate)
+    emoji_alt: str = "💎"
     pack_title: str = ""
     append_pack_name: str = ""    # existing pack short name to append into
 
 
 PALETTES: dict[str, ColorPalette] = {
+    "diamond": ColorPalette(
+        "diamond", "Diamond Ice", "ዳይመንድ", "💎",
+        "#F0F9FF", "#7DD3FC", "#0284C7", "#38BDF8", "#0C4A6E", "#BAE6FD"
+    ),
     "emerald": ColorPalette(
         "emerald", "Emerald", "ኤመራልድ", "💚",
         "#FFFFFF", "#D1FAE5", "#047857", "#10B981", "#022C22", "#34D399"
@@ -200,7 +206,7 @@ def resolve_palette(color_key: str) -> ColorPalette:
         parsed = parse_custom_color(color_key)
         if parsed:
             return parsed
-    return PALETTES["emerald"]
+    return PALETTES["diamond"]
 
 
 def palette_label(color_key: str, lang: str) -> str:
