@@ -156,19 +156,23 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "btn_toggle_lang": "🌐 ቋንቋ ቀይር (AM/EN)",
         "help_text": (
-            "ℹ️ <b>EmojiTitle Studio Pro መመሪያ</b>\n\n"
-            "<b>ትእዛዞች፦</b>\n"
+            "ℹ️ <b>EmojiTitle Studio Pro መመሪያ</b>\n"
+            "<blockquote expandable><b>ትእዛዞች፦</b>\n"
             "/start — ዋና ማውጫ\n"
             "/create — አዲስ animated custom emoji ፍጠር\n"
+            "/icons — JOIN BIRR፣ Crypto፣ Trading፣ BotDev፣ Channel 3D\n"
             "/import — <code>t.me/addemoji/...</code> ፓክ አስገባ\n"
             "/merge — 2+ ፓኮችን አዋህድ (artwork ሳይቀየር)\n"
             "/my_emoji — ፓኮች፣ Emoji IDs & Share\n"
+            "/dice — Animated giveaway 🎲 🎯 🎰 ⚽ 🎳\n"
             "/styles — ቅጦች፣ ቀለሞች (💎 Diamond) & አኒሜሽኖች\n"
             "/settings — ቋንቋ እና ነባሪ ምርጫዎች\n\n"
+            "• <b>Inline Mode፦</b> በማንኛውም ቻት <code>@text2sticker1_bot ጽሁፍ</code> ብለው ይላኩ\n"
+            "• <b>Message Effects፦</b> 🎉 🔥 ❤️ 👍 ነፃ ሙሉ ስክሪን እነማዎች\n"
             "• <b>Uppercase / lowercase / 123 / !@# / አማርኛ</b> ይደገፋሉ\n"
             "• <b>TGS (60fps Vector)</b>፣ <b>Static PNG</b> እና <b>WEBM</b>\n"
             "• Adaptive Color (<code>needs_repainting</code>) ይደገፋል\n"
-            "• ፎቶ በመላክ ወደ ግሪድ ኢሞጂ ይከፋፈላል"
+            "• ፎቶ በመላክ ወደ ግሪድ ኢሞጂ ይከፋፈላል</blockquote>"
         ),
         "styles_overview": (
             "💎 <b>ቅጦች፣ ቀለሞች & አኒሜሽኖች</b>\n\n"
@@ -346,19 +350,23 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "btn_toggle_lang": "🌐 Language (AM/EN)",
         "help_text": (
-            "ℹ️ <b>EmojiTitle Studio Pro Guide</b>\n\n"
-            "<b>Commands:</b>\n"
+            "ℹ️ <b>EmojiTitle Studio Pro Guide</b>\n"
+            "<blockquote expandable><b>Commands:</b>\n"
             "/start — Main menu\n"
             "/create — Create animated custom emoji\n"
+            "/icons — JOIN BIRR, Crypto, Trading, BotDev, Channel 3D\n"
             "/import — Import a <code>t.me/addemoji/</code> pack\n"
             "/merge — Merge 2+ packs losslessly\n"
             "/my_emoji — Manage packs, Emoji IDs & Share\n"
+            "/dice — Animated giveaway 🎲 🎯 🎰 ⚽ 🎳\n"
             "/styles — Styles, colors (💎 Diamond) & animations\n"
             "/settings — Language & defaults\n\n"
+            "• <b>Inline Mode:</b> Type <code>@text2sticker1_bot text</code> in any chat\n"
+            "• <b>Message Effects:</b> Free 🎉 🔥 ❤️ 👍 full-screen bursts\n"
             "• Supports <b>UPPER, lower, 123, symbols & Amharic</b>\n"
             "• <b>TGS (60fps Vector)</b>, <b>Static PNG</b> & <b>WEBM</b>\n"
             "• Adaptive Color (<code>needs_repainting</code>)\n"
-            "• Send any photo to split it into a custom emoji grid"
+            "• Send any photo to split it into a custom emoji grid</blockquote>"
         ),
         "styles_overview": (
             "💎 <b>Styles, Colors & Animations</b>\n\n"

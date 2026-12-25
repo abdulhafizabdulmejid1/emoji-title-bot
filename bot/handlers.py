@@ -12,13 +12,27 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BufferedInputFile,
     CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InlineQuery,
+    InlineQueryResultArticle,
+    InlineQueryResultsButton,
     InputMediaAnimation,
     InputMediaPhoto,
+    InputTextMessageContent,
     Message,
 )
 
 from .config import Settings
 from .db import Database
+from .effects import (
+    DICE_GAMES,
+    EFFECT_CONFETTI,
+    EFFECT_FIRE,
+    EFFECT_HEART,
+    EFFECT_THUMBS_UP,
+    send_with_effect,
+)
 from .i18n import tr
 from .icon_library import ICON_PACKS, build_icon_pack_assets, find_icon_pack_key
 from .keyboards import (
@@ -28,6 +42,8 @@ from .keyboards import (
     cancel_kb,
     color_picker_kb,
     confirm_delete_kb,
+    dice_again_kb,
+    dice_menu_kb,
     fmt_picker_kb,
     font_picker_kb,
     icon_preview_kb,
@@ -186,7 +202,12 @@ async def _run_import_pack(message: Message, bot: Bot, db: Database, uid: int, l
         )
         saved = await db.get_pack_by_short_name(uid, fetched.short_name)
         repaint_tag = "\n🎭 <code>needs_repainting=true</code>" if fetched.needs_repainting else ""
-        await status_msg.edit_text(
+        try:
+            await status_msg.delete()
+        except TelegramBadRequest:
+            pass
+        await send_with_effect(
+            message,
             tr(
                 lang,
                 "imported_ok",
@@ -196,6 +217,7 @@ async def _run_import_pack(message: Message, bot: Bot, db: Database, uid: int, l
                 repaint_tag=repaint_tag,
                 link=f"https://t.me/addemoji/{fetched.short_name}",
             ),
+            effect_id=EFFECT_FIRE,
             reply_markup=pack_done_kb(lang, fetched.short_name, fetched.title, saved.id if saved else None),
             disable_web_page_preview=True,
         )
@@ -260,7 +282,12 @@ async def _run_merge_packs(
             notes += f"♻️ Duplicates skipped: <b>{report.skipped_duplicates}</b>\n"
         if report.truncated_over_200:
             notes += f"⚠️ Truncated over 200 cap: <b>{report.truncated_over_200}</b>\n"
-        await status_msg.edit_text(
+        try:
+            await status_msg.delete()
+        except TelegramBadRequest:
+            pass
+        await send_with_effect(
+            message,
             tr(
                 lang,
                 "merged_ok",
@@ -271,6 +298,7 @@ async def _run_merge_packs(
                 notes=notes,
                 link=f"https://t.me/addemoji/{report.short_name}",
             ),
+            effect_id=EFFECT_CONFETTI,
             reply_markup=pack_done_kb(lang, report.short_name, report.title, saved.id if saved else None),
             disable_web_page_preview=True,
         )
@@ -325,6 +353,26 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, None)
+        start_parts = (message.text or "").split(maxsplit=1)
+        payload = start_parts[1].strip().lower() if len(start_parts) > 1 else ""
+        if payload == "create":
+            await db.set_pending_action(uid, "text")
+            await send_with_effect(
+                message,
+                tr(prefs.lang, "ask_text", max_len=settings.max_text_len),
+                effect_id=EFFECT_HEART,
+                reply_markup=cancel_kb(prefs.lang),
+            )
+            return
+        if payload == "icons":
+            await send_with_effect(
+                message,
+                "🗂 <b>Real Icon Packs (Exchangers, Bot Devs, Channel Owners & JOIN BIRR)</b>\n"
+                "Tap a pack below, or send a keyword (<code>crypto</code>, <code>trading</code>, <code>botdev</code>, <code>channel</code>, <code>joinbirr</code>):",
+                effect_id=EFFECT_FIRE,
+                reply_markup=icons_menu_kb(prefs.lang),
+            )
+            return
         if prefs.lang == "am":
             welcome = (
                 f"👋 ሰላም! እኔ <b>@{bot_username}</b> ነኝ። "
@@ -337,7 +385,7 @@ def build_router(
                 "I can convert any text into beautiful animated emoji text. "
                 "Just send me your text and I will create a custom emoji pack for you!"
             )
-        await message.answer(welcome)
+        await send_with_effect(message, welcome, effect_id=EFFECT_HEART)
 
     @router.message(Command("help"))
     async def cmd_help(message: Message) -> None:
@@ -412,6 +460,66 @@ def build_router(
             reply_markup=icons_menu_kb(prefs.lang),
         )
 
+    @router.message(Command("dice", "spin", "dart", "slot", "luck"))
+    async def cmd_dice(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        prefs = await db.ensure_user(message.from_user.id)
+        lang = prefs.lang
+        raw_cmd = (message.text or "").split()[0].lstrip("/").split("@")[0].lower()
+        parts = (message.text or "").split(maxsplit=1)
+        arg = parts[1].strip().lower() if len(parts) > 1 else ""
+
+        chosen = None
+        if raw_cmd == "dart":
+            chosen = "dart"
+        elif raw_cmd in ("slot", "spin"):
+            chosen = "slot"
+        elif arg in DICE_GAMES:
+            chosen = arg
+        else:
+            for k, (em, lbl_en, _) in DICE_GAMES.items():
+                if arg and (arg == em or arg == lbl_en.lower()):
+                    chosen = k
+                    break
+
+        if chosen:
+            em = DICE_GAMES[chosen][0]
+            await message.answer_dice(emoji=em, reply_markup=dice_again_kb(lang, chosen))
+            return
+
+        text = (
+            "🎲 <b>Animated Giveaway & Luck Games</b>\n"
+            "<blockquote>Tap any game below to launch a real Telegram animated dice, dart, or slot!</blockquote>"
+            if lang == "en"
+            else "🎲 <b>Animated Giveaway & ዕጣ ጨዋታዎች</b>\n"
+            "<blockquote>ከታች ካሉት አንዱን ይጫኑና እውነተኛ የTelegram animated dice / slot ይወርውሩ!</blockquote>"
+        )
+        await send_with_effect(message, text, effect_id=EFFECT_THUMBS_UP, reply_markup=dice_menu_kb(lang))
+
+    @router.callback_query(F.data.startswith("dc:"))
+    async def cb_dice(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        prefs = await db.ensure_user(callback.from_user.id)
+        lang = prefs.lang
+        key = callback.data.split(":", 1)[1]
+        if key == "menu":
+            await callback.answer()
+            text = (
+                "🎲 <b>Animated Giveaway & Luck Games</b>\nPick a game:"
+                if lang == "en"
+                else "🎲 <b>Animated Giveaway & ዕጣ ጨዋታዎች</b>\nጨዋታ ይምረጡ፦"
+            )
+            await callback.message.answer(text, reply_markup=dice_menu_kb(lang))
+            return
+        if key not in DICE_GAMES:
+            await callback.answer("Game not found", show_alert=True)
+            return
+        em = DICE_GAMES[key][0]
+        await callback.answer(em)
+        await callback.message.answer_dice(emoji=em, reply_markup=dice_again_kb(lang, key))
+
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
         if not await guard_message(message):
@@ -422,7 +530,16 @@ def build_router(
         if not packs:
             await message.answer(tr(prefs.lang, "packs_empty"), reply_markup=back_menu_kb(prefs.lang))
             return
-        await message.answer(tr(prefs.lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(prefs.lang, packs))
+        header = tr(prefs.lang, "packs_header", count=len(packs))
+        if len(packs) >= 4:
+            items_txt = "\n".join(
+                f"• <a href='https://t.me/addemoji/{p.short_name}'>{html.escape(p.title)}</a> ({p.emoji_count})"
+                for p in packs[:40]
+            )
+            if len(packs) > 40:
+                items_txt += f"\n… +{len(packs) - 40} more"
+            header += f"\n<blockquote expandable>{items_txt}</blockquote>"
+        await message.answer(header, reply_markup=packs_list_kb(prefs.lang, packs), disable_web_page_preview=True)
 
     @router.message(Command("styles"))
     async def cmd_styles(message: Message) -> None:
@@ -663,22 +780,26 @@ def build_router(
                 saved = await db.get_pack_by_short_name(uid, short_name)
                 link_kind = "addstickers" if as_sticker else "addemoji"
                 link = f"https://t.me/{link_kind}/{short_name}"
-                await status_msg.edit_text(
-                    f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
-                    f"🧩 Items: <b>{count}</b> ({'512×512 Sticker' if as_sticker else '100×100 Custom Emoji'})\n"
-                    f"🔗 {link}",
-                    reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None)
+                try:
+                    await status_msg.delete()
+                except TelegramBadRequest:
+                    pass
+                kb = (
+                    pack_done_kb(lang, short_name, pack_title, saved.id if saved else None)
                     if not as_sticker
-                    else None,
+                    else InlineKeyboardMarkup(
+                        inline_keyboard=[[InlineKeyboardButton(text="➕ Add Sticker Pack", url=link)]]
+                    )
+                )
+                await send_with_effect(
+                    callback.message,
+                    f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
+                    f"<blockquote>🧩 Items: <b>{count}</b> ({'512×512 Sticker' if as_sticker else '100×100 Custom Emoji'})\n"
+                    f"🔗 {link}</blockquote>",
+                    effect_id=EFFECT_FIRE,
+                    reply_markup=kb,
                     disable_web_page_preview=True,
                 )
-                if as_sticker:
-                    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
-                    await status_msg.edit_reply_markup(
-                        reply_markup=InlineKeyboardMarkup(
-                            inline_keyboard=[[InlineKeyboardButton(text="➕ Add Sticker Pack", url=link)]]
-                        )
-                    )
             except Exception as exc:
                 logger.exception("Icon pack build failed for %s", key)
                 await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])))
@@ -1034,7 +1155,12 @@ def build_router(
                 if not need_new:
                     await db.update_pack_count(draft.append_pack_name, total_count, [it.to_dict() for it in all_items])
                     existing = await db.get_pack_by_short_name(uid, draft.append_pack_name)
-                    await status_msg.edit_text(
+                    try:
+                        await status_msg.delete()
+                    except TelegramBadRequest:
+                        pass
+                    await send_with_effect(
+                        callback.message,
                         tr(
                             lang,
                             "appended_ok",
@@ -1043,6 +1169,7 @@ def build_router(
                             count=total_count,
                             link=f"https://t.me/addemoji/{draft.append_pack_name}",
                         ),
+                        effect_id=EFFECT_CONFETTI,
                         reply_markup=pack_done_kb(
                             lang,
                             draft.append_pack_name,
@@ -1076,7 +1203,12 @@ def build_router(
             )
             saved = await db.get_pack_by_short_name(uid, short_name)
             repaint_tag = "\n🎭 <code>needs_repainting=true</code>" if res.needs_repainting else ""
-            await status_msg.edit_text(
+            try:
+                await status_msg.delete()
+            except TelegramBadRequest:
+                pass
+            await send_with_effect(
+                callback.message,
                 tr(
                     lang,
                     "created_ok",
@@ -1086,6 +1218,7 @@ def build_router(
                     repaint_tag=repaint_tag,
                     link=f"https://t.me/addemoji/{short_name}",
                 ),
+                effect_id=EFFECT_CONFETTI,
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None),
                 disable_web_page_preview=True,
             )
@@ -1137,8 +1270,14 @@ def build_router(
             )
             await db.record_pack(uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items])
             saved = await db.get_pack_by_short_name(uid, short_name)
-            await status_msg.edit_text(
+            try:
+                await status_msg.delete()
+            except TelegramBadRequest:
+                pass
+            await send_with_effect(
+                callback.message,
                 tr(lang, "created_ok", title=html.escape(pack_title), count=count, fmt=tr(lang, "fmt_static"), repaint_tag="", link=f"https://t.me/addemoji/{short_name}"),
+                effect_id=EFFECT_CONFETTI,
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None),
                 disable_web_page_preview=True,
             )
@@ -1194,15 +1333,18 @@ def build_router(
             except Exception as exc:
                 await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
                 return
-        lines = [f"🆔 <b>{html.escape(pack.title)}</b> — <code>custom_emoji_id</code> ({len(items)}):"]
+        id_lines: list[str] = []
         for idx, it in enumerate(items[:40], start=1):
             cid = it.get("custom_emoji_id") or ""
             alt = html.escape(str(it.get("emoji") or "💎"))
             fmt = it.get("format") or pack.sticker_format
-            lines.append(f"{idx:02d}. {alt} <code>{cid}</code> ({fmt})")
+            id_lines.append(f"{idx:02d}. {alt} <code>{cid}</code> ({fmt})")
         if len(items) > 40:
-            lines.append(f"… +{len(items) - 40} more")
-        await callback.message.answer("\n".join(lines), reply_markup=pack_detail_kb(prefs.lang, pack))
+            id_lines.append(f"… +{len(items) - 40} more")
+        header = f"🆔 <b>{html.escape(pack.title)}</b> — <code>custom_emoji_id</code> ({len(items)}):"
+        body = "\n".join(id_lines) if id_lines else "—"
+        msg_text = f"{header}\n<blockquote expandable>{body}</blockquote>"
+        await callback.message.answer(msg_text, reply_markup=pack_detail_kb(prefs.lang, pack))
 
     @router.callback_query(F.data.startswith("pk:ent:"))
     async def cb_pack_entities(callback: CallbackQuery, bot: Bot) -> None:
@@ -1260,5 +1402,137 @@ def build_router(
             await _safe_edit_text(callback.message, tr(prefs.lang, "packs_empty"), reply_markup=back_menu_kb(prefs.lang))
         else:
             await _safe_edit_text(callback.message, tr(prefs.lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(prefs.lang, packs))
+
+    # ---------- Inline Mode (@text2sticker1_bot <query>) ----------
+    @router.inline_query()
+    async def on_inline_query(inline_query: InlineQuery) -> None:
+        if not inline_query.from_user or not _is_allowed(settings, inline_query.from_user.id):
+            await inline_query.answer([], cache_time=5, is_personal=True)
+            return
+        uid = inline_query.from_user.id
+        q = (inline_query.query or "").strip()
+        ql = q.lower()
+        results: list[InlineQueryResultArticle] = []
+
+        # 1. Styled cards when the user types text
+        if q:
+            safe_q = html.escape(q[:300])
+            results.append(
+                InlineQueryResultArticle(
+                    id="card_quote",
+                    title=f"💬 Quote Card: {q[:40]}",
+                    description="Sleek Telegram quote card (<blockquote>)",
+                    input_message_content=InputTextMessageContent(
+                        message_text=f"<blockquote>{safe_q}</blockquote>",
+                        parse_mode="HTML",
+                    ),
+                )
+            )
+            results.append(
+                InlineQueryResultArticle(
+                    id="card_exp",
+                    title=f"📂 Expandable Card: {q[:38]}",
+                    description="Tap-to-expand collapsible card (<blockquote expandable>)",
+                    input_message_content=InputTextMessageContent(
+                        message_text=f"<blockquote expandable>{safe_q}</blockquote>",
+                        parse_mode="HTML",
+                    ),
+                )
+            )
+            results.append(
+                InlineQueryResultArticle(
+                    id="card_bold",
+                    title=f"💎 Bold Title: {q[:40]}",
+                    description="Clean bold headline with link to create animated pack",
+                    input_message_content=InputTextMessageContent(
+                        message_text=f"<b>💎 {safe_q}</b>",
+                        parse_mode="HTML",
+                    ),
+                    reply_markup=InlineKeyboardMarkup(
+                        inline_keyboard=[
+                            [
+                                InlineKeyboardButton(
+                                    text="✨ Make Custom Emoji Pack",
+                                    url=f"https://t.me/{bot_username}?start=create",
+                                )
+                            ]
+                        ]
+                    ),
+                )
+            )
+
+        # 2. User's saved custom emoji packs (filtered if query present)
+        try:
+            packs = await db.list_packs(uid)
+        except Exception:
+            packs = []
+        for p in packs:
+            if q and ql not in p.title.lower() and ql not in p.short_name.lower():
+                continue
+            url = f"https://t.me/addemoji/{p.short_name}"
+            results.append(
+                InlineQueryResultArticle(
+                    id=f"pk_{p.id}",
+                    title=f"📦 {p.title[:48]} ({p.emoji_count})",
+                    description=f"Custom Emoji Pack • {p.sticker_format} • Tap to share link",
+                    input_message_content=InputTextMessageContent(
+                        message_text=(
+                            f"💎 <b>{html.escape(p.title)}</b>\n"
+                            f"<blockquote>🧩 {p.emoji_count} custom emojis ({p.sticker_format})\n"
+                            f"🔗 {url}</blockquote>"
+                        ),
+                        parse_mode="HTML",
+                        disable_web_page_preview=False,
+                    ),
+                    reply_markup=InlineKeyboardMarkup(
+                        inline_keyboard=[[InlineKeyboardButton(text="➕ Add Emoji Pack", url=url)]]
+                    ),
+                )
+            )
+            if len(results) >= 18:
+                break
+
+        # 3. Featured real icon packs (JOIN BIRR, Crypto, Trading, BotDev, Channel)
+        for key, spec in ICON_PACKS.items():
+            hay = f"{key} {spec.title} {spec.description} {' '.join(spec.aliases)}".lower()
+            if q and ql not in hay:
+                continue
+            results.append(
+                InlineQueryResultArticle(
+                    id=f"ic_{key}",
+                    title=f"{spec.emoji} {spec.title}",
+                    description=spec.description[:80],
+                    input_message_content=InputTextMessageContent(
+                        message_text=(
+                            f"{spec.emoji} <b>{html.escape(spec.title)}</b>\n"
+                            f"<blockquote>{html.escape(spec.description)}</blockquote>\n"
+                            f"👉 Open @{bot_username} and type <code>{key}</code>"
+                        ),
+                        parse_mode="HTML",
+                    ),
+                    reply_markup=InlineKeyboardMarkup(
+                        inline_keyboard=[
+                            [
+                                InlineKeyboardButton(
+                                    text=f"🗂 Open {spec.emoji} {spec.title[:20]}",
+                                    url=f"https://t.me/{bot_username}?start=icons",
+                                )
+                            ]
+                        ]
+                    ),
+                )
+            )
+            if len(results) >= 24:
+                break
+
+        await inline_query.answer(
+            results[:25],
+            cache_time=5,
+            is_personal=True,
+            button=InlineQueryResultsButton(
+                text=f"💎 Create Emoji Pack" + (f": {q[:18]}" if q else ""),
+                start_parameter="create",
+            ),
+        )
 
     return router
