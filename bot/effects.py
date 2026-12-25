@@ -9,12 +9,21 @@ from aiogram.types import Message
 logger = logging.getLogger(__name__)
 
 # Official free Telegram Bot API message_effect_id values (no Premium required in private chats)
-EFFECT_HEART = "5044134455711629726"        # ❤️
+EFFECT_HEART = "5159385139981059251"        # ❤️
 EFFECT_CONFETTI = "5046509860389126442"     # 🎉
 EFFECT_THUMBS_UP = "5107584321108051014"    # 👍
 EFFECT_THUMBS_DOWN = "5104858069142078462"  # 👎
 EFFECT_FIRE = "5104841245755180586"         # 🔥
 EFFECT_POOP = "5046589136895476101"         # 💩
+
+EFFECT_OPTIONS: dict[str, tuple[str, str]] = {
+    "confetti": ("🎉", EFFECT_CONFETTI),
+    "fire": ("🔥", EFFECT_FIRE),
+    "heart": ("❤️", EFFECT_HEART),
+    "like": ("👍", EFFECT_THUMBS_UP),
+    "dislike": ("👎", EFFECT_THUMBS_DOWN),
+    "poop": ("💩", EFFECT_POOP),
+}
 
 DICE_GAMES: dict[str, tuple[str, str, str]] = {
     "dice": ("🎲", "Dice", "ዳይስ"),
@@ -40,14 +49,18 @@ async def send_with_effect(
     use_effect = bool(effect_id and target_message.chat and target_message.chat.type == "private")
     if use_effect:
         try:
-            return await target_message.answer(
+            sent = await target_message.answer(
                 text,
                 reply_markup=reply_markup,
                 disable_web_page_preview=disable_web_page_preview,
                 message_effect_id=effect_id,
             )
+            logger.info("Sent message with effect_id=%s chat_id=%s", effect_id, target_message.chat.id)
+            return sent
         except TelegramBadRequest as exc:
-            logger.debug("message_effect_id fallback (%s): %s", effect_id, exc)
+            logger.warning("message_effect_id rejected (%s): %s", effect_id, exc)
+    else:
+        logger.info("Skipping effect_id=%s (chat_type=%s)", effect_id, target_message.chat.type if target_message.chat else None)
     return await target_message.answer(
         text,
         reply_markup=reply_markup,

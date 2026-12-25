@@ -30,6 +30,7 @@ from .effects import (
     EFFECT_CONFETTI,
     EFFECT_FIRE,
     EFFECT_HEART,
+    EFFECT_OPTIONS,
     EFFECT_THUMBS_UP,
     send_with_effect,
 )
@@ -519,6 +520,42 @@ def build_router(
         em = DICE_GAMES[key][0]
         await callback.answer(em)
         await callback.message.answer_dice(emoji=em, reply_markup=dice_again_kb(lang, key))
+
+    @router.message(Command("effect", "effects", "fx"))
+    async def cmd_effect(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        rows = [
+            [
+                InlineKeyboardButton(text=f"{em} {name.title()}", callback_data=f"fx:{name}")
+                for name, (em, _eid) in list(EFFECT_OPTIONS.items())[i : i + 3]
+            ]
+            for i in range(0, len(EFFECT_OPTIONS), 3)
+        ]
+        await send_with_effect(
+            message,
+            "✨ <b>Free Telegram Message Effects</b>\n"
+            "<blockquote>Tap any button below to fire a real full-screen effect!</blockquote>",
+            effect_id=EFFECT_CONFETTI,
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        )
+
+    @router.callback_query(F.data.startswith("fx:"))
+    async def cb_effect(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        key = callback.data.split(":", 1)[1]
+        if key not in EFFECT_OPTIONS:
+            await callback.answer("Unknown effect", show_alert=True)
+            return
+        em, eid = EFFECT_OPTIONS[key]
+        await callback.answer(em)
+        await send_with_effect(
+            callback.message,
+            f"{em} <b>{key.title()} Effect!</b>\n"
+            "<i>Tap the tiny emoji next to the timestamp to replay it anytime.</i>",
+            effect_id=eid,
+        )
 
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
