@@ -68,32 +68,49 @@ async def run_bot() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    me = await bot.get_me()
+    health_runner: web.AppRunner | None = None
+    if settings.health_port > 0:
+        health_runner = await _start_health_server(settings.health_port, "text2sticker1_bot")
+
+    me = None
+    for attempt in range(1, 7):
+        try:
+            me = await bot.get_me()
+            break
+        except Exception as exc:
+            wait = min(30, 2**attempt)
+            logger.warning("get_me attempt %d failed (%s); retrying in %ds", attempt, exc, wait)
+            await asyncio.sleep(wait)
+    if me is None:
+        raise RuntimeError("Could not connect to Telegram API after 6 attempts.")
+
     bot_username = me.username or "EmojiTitleBot"
     logger.info("Starting @%s (%s) — free & unlimited mode", bot_username, me.full_name)
 
-    await bot.set_my_commands(
-        [
-            BotCommand(command="start", description="Start / Simple text-to-emoji"),
-            BotCommand(command="icons", description="Real icons: JOIN BIRR, Crypto, Trading, BotDev, Channel"),
-            BotCommand(command="create", description="Create emoji banner / ኢሞጂ ፍጠር"),
-            BotCommand(command="import", description="Import t.me/addemoji pack"),
-            BotCommand(command="merge", description="Merge 2+ emoji packs"),
-            BotCommand(command="my_emoji", description="My packs & Emoji IDs"),
-            BotCommand(command="settings", description="Language & defaults"),
-            BotCommand(command="help", description="Usage guide"),
-        ]
-    )
+    try:
+        await bot.set_my_commands(
+            [
+                BotCommand(command="start", description="Start / Simple text-to-emoji"),
+                BotCommand(command="icons", description="Real icons: JOIN BIRR, Crypto, Trading, BotDev, Channel"),
+                BotCommand(command="create", description="Create emoji banner / ኢሞጂ ፍጠር"),
+                BotCommand(command="import", description="Import t.me/addemoji pack"),
+                BotCommand(command="merge", description="Merge 2+ emoji packs"),
+                BotCommand(command="my_emoji", description="My packs & Emoji IDs"),
+                BotCommand(command="settings", description="Language & defaults"),
+                BotCommand(command="help", description="Usage guide"),
+            ]
+        )
+    except Exception as exc:
+        logger.warning("set_my_commands warning (continuing): %s", exc)
 
     dp = Dispatcher()
     dp.include_router(build_router(db, renderer, settings, bot_username))
 
-    health_runner: web.AppRunner | None = None
-    if settings.health_port > 0:
-        health_runner = await _start_health_server(settings.health_port, bot_username)
-
     try:
-        await bot.delete_webhook(drop_pending_updates=True)
+        try:
+            await bot.delete_webhook(drop_pending_updates=True)
+        except Exception as exc:
+            logger.warning("delete_webhook warning (continuing): %s", exc)
         await dp.start_polling(bot)
     finally:
         if health_runner is not None:
