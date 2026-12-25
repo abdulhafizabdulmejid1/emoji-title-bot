@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: emoji-title-bot
+    runtime: docker
+    plan: free
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: DEFAULT_LANG
+        value: am
+      - key: PORT
+        value: "10000"
+      - key: DB_PATH
+        value: data/emoji_bot.db
+    healthCheckPath: /health
