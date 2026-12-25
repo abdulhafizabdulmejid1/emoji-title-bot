@@ -22,13 +22,30 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-async def _start_health_server(port: int) -> web.AppRunner:
+async def _start_health_server(port: int, bot_username: str) -> web.AppRunner:
     app = web.Application()
 
-    async def health(_request: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "service": "emoji-title-bot"})
+    async def index(_request: web.Request) -> web.Response:
+        html_page = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>EmojiTitle Studio Bot</title>"
+            "<style>body{margin:0;min-height:100vh;display:grid;place-items:center;"
+            "background:#0b0f19;color:#f8fafc;font-family:system-ui,sans-serif}"
+            ".card{padding:28px 34px;border-radius:16px;background:#111827;"
+            "border:1px solid #10b98155;text-align:center;max-width:420px}"
+            "a{color:#34d399;text-decoration:none;font-weight:600}</style></head>"
+            f"<body><div class='card'><h2>✨ EmojiTitle Studio Bot</h2>"
+            f"<p>Status: <b style='color:#34d399'>Online</b></p>"
+            f"<p><a href='https://t.me/{bot_username}'>Open @{bot_username} on Telegram →</a></p>"
+            "</div></body></html>"
+        )
+        return web.Response(text=html_page, content_type="text/html")
 
-    app.router.add_get("/", health)
+    async def health(_request: web.Request) -> web.Response:
+        return web.json_response({"ok": True, "service": "emoji-title-bot", "bot": bot_username})
+
+    app.router.add_get("/", index)
     app.router.add_get("/health", health)
     runner = web.AppRunner(app)
     await runner.setup()
@@ -71,7 +88,7 @@ async def run_bot() -> None:
 
     health_runner: web.AppRunner | None = None
     if settings.health_port > 0:
-        health_runner = await _start_health_server(settings.health_port)
+        health_runner = await _start_health_server(settings.health_port, bot_username)
 
     try:
         await bot.delete_webhook(drop_pending_updates=True)

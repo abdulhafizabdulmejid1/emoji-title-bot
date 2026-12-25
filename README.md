@@ -1,3 +1,12 @@
+---
+title: EmojiTitle Studio Bot
+emoji: ✨
+colorFrom: green
+colorTo: gray
+sdk: docker
+app_port: 7860
+---
+
 # EmojiTitle Studio Bot (አማርኛ + English)
 
 A **free, unlimited** Telegram bot that creates `@EmojiTitleBot`-style **Custom Emoji title banners, letter packs, badges, and photo-grid emoji packs** — supporting both **Static PNG (`100×100`)** and **Animated VP9 WebM with true transparency (`100×100`, 30 fps, 2.0 s loop, ≤ 256 KB)** — plus full **Amharic (አማርኛ) & English** rendering with automatic per-character font fallback.
@@ -43,15 +52,24 @@ No external `ffmpeg` binary is required (PyAV bundles `libvpx-vp9`).
 
 ---
 
-## Free Cloud Deployment (Render / Docker / VPS)
+## Free Cloud Deployment (Hugging Face Spaces / Render / Docker)
 
-- **Render (Docker Free tier):** push this folder to a GitHub repo, create a Blueprint on Render using `render.yaml`, and add `BOT_TOKEN` in Environment Variables. The built-in `/health` HTTP endpoint binds to `$PORT` automatically.
-- **Docker / VPS:**
-  ```bash
-  docker build -t emoji-title-bot .
-  docker run -d --restart unless-stopped --env-file .env -v $(pwd)/data:/app/data emoji-title-bot
-  ```
-- Note: On ephemeral free-tier filesystems (like Render Free), Telegram still keeps all created emoji packs permanently on Telegram's servers even if the local SQLite history resets on restart.
+### Hugging Face Spaces (Docker — 16 GB RAM Free, No Card!)
+1. Go to https://huggingface.co/new-space → choose **Docker** (Blank), **CPU basic (Free)**.
+2. In your Space **Settings → Variables and secrets**, add a **Secret**:
+   - Name: `BOT_TOKEN`
+   - Value: your token from `@BotFather`
+3. Upload this repo's files (or connect/mirror from GitHub `abdulhafizabdulmejid1/emoji-title-bot`) — the Space builds automatically, runs `python run.py`, listens on port `7860`, and your bot goes live!
+
+### Render (Docker Free tier)
+Push this folder to a GitHub repo, create a Blueprint on Render using `render.yaml`, and add `BOT_TOKEN` in Environment Variables. The built-in `/health` HTTP endpoint binds to `$PORT` automatically.
+
+### Docker / VPS
+```bash
+docker build -t emoji-title-bot .
+docker run -d --restart unless-stopped --env-file .env -v $(pwd)/data:/app/data emoji-title-bot
+```
+- Note: On ephemeral free-tier filesystems, Telegram still keeps all created emoji packs permanently on Telegram's servers even if the local SQLite history resets on restart.
 
 ---
 
