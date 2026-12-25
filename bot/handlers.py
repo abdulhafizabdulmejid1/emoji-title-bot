@@ -84,30 +84,9 @@ def _fmt_display(lang: str, fmt_key: str) -> str:
 
 
 def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
-    style = STYLES.get(opts.style, STYLES["pill"])
-    font = FONTS.get(opts.font, FONTS["impact"])
-    anim = ANIMATIONS.get(opts.animation, ANIMATIONS["shimmer"])
-    mode_label = tr(lang, f"mode_{opts.mode}")
-    is_anim = opts.fmt in ("tgs", "video") and opts.style != "adaptive"
-    anim_line = f"\n⚡ {anim.emoji} {anim.label_am if lang == 'am' else anim.label_en}" if is_anim else ""
-    repaint_line = "\n🎭 <code>needs_repainting=true</code> (Adaptive Color)" if opts.style == "adaptive" else ""
-    append_line = f"\n➕ <code>{html.escape(opts.append_pack_name)}</code>" if opts.append_pack_name else ""
-    case_tag = " [UPPER]" if opts.uppercase else (" [lower]" if opts.lowercase else " [Ab]")
-    return tr(
-        lang,
-        "preview_caption",
-        text=html.escape(opts.text[:60]),
-        mode=mode_label,
-        tiles=tile_count,
-        case_tag=case_tag,
-        style=f"{style.emoji} {style.label_am if lang == 'am' else style.label_en}",
-        color=palette_label(opts.color, lang),
-        font=f"{font.emoji} {font.label_am if lang == 'am' else font.label_en}",
-        fmt=_fmt_display(lang, opts.fmt),
-        anim_line=anim_line,
-        repaint_line=repaint_line,
-        append_line=append_line,
-    )
+    if lang == "am":
+        return "ለጽሁፍዎ <b>ፎንት፣ ቀለም፣ ቅርጽ እና አኒሜሽን</b> ይምረጡ"
+    return "Choose the <b>font, color, shape, and animation</b> for your text"
 
 
 def _format_settings_text(lang: str, prefs) -> str:
@@ -343,7 +322,19 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, None)
-        await message.answer(tr(prefs.lang, "welcome"), reply_markup=main_menu_kb(prefs.lang))
+        if prefs.lang == "am":
+            welcome = (
+                f"👋 ሰላም! እኔ <b>@{bot_username}</b> ነኝ። "
+                "ማንኛውንም ጽሁፍ ወደ ቆንጆ custom emoji ባነር እቀይራለሁ። "
+                "ጽሁፍዎን ብቻ ይላኩ — ፓኩን ወዲያው እፈጥርልዎታለሁ!"
+            )
+        else:
+            welcome = (
+                f"👋 Hello! I'm <b>@{bot_username}</b>. "
+                "I can convert any text into beautiful animated emoji text. "
+                "Just send me your text and I will create a custom emoji pack for you!"
+            )
+        await message.answer(welcome)
 
     @router.message(Command("help"))
     async def cmd_help(message: Message) -> None:
@@ -522,12 +513,12 @@ def build_router(
         lines_mode = 2 if ("\n" in raw or "|" in raw) else 1
         opts = RenderOptions(
             text=raw,
-            mode="badge" if len(raw) <= 2 and lines_mode == 1 else "letters",
-            style=prefs.default_style,
-            color=prefs.default_color,
-            font=prefs.default_font,
-            fmt=prefs.default_fmt,
-            animation=prefs.default_anim,
+            mode="banner",
+            style=prefs.default_style if prefs.default_style in STYLES else "pill",
+            color=prefs.default_color if prefs.default_color in PALETTES else "diamond",
+            font=prefs.default_font if prefs.default_font in FONTS else "bold",
+            fmt="static" if prefs.default_anim == "none" else "tgs",
+            animation=prefs.default_anim if prefs.default_anim in ANIMATIONS else "none",
             lines=lines_mode,
         )
         await db.save_draft(uid, opts)
@@ -695,6 +686,41 @@ def build_router(
             packs = await db.list_packs(uid)
             await _safe_edit_markup(callback.message, tr(lang, "pick_append"), append_picker_kb(lang, packs, draft.append_pack_name))
 
+    @router.callback_query(F.data.startswith("step:"))
+    async def cb_step(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        draft = await db.get_draft(uid)
+        if not draft:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        _, field, direction = callback.data.split(":", 2)
+        delta = 1 if direction == "next" else -1
+        d = dict(draft.__dict__)
+
+        def _shift(keys: list[str], cur: str) -> str:
+            idx = keys.index(cur) if cur in keys else 0
+            return keys[(idx + delta) % len(keys)]
+
+        if field == "font":
+            d["font"] = _shift(list(FONTS.keys()), draft.font)
+        elif field == "color":
+            d["color"] = _shift(list(PALETTES.keys()), draft.color)
+        elif field == "style":
+            d["style"] = _shift(list(STYLES.keys()), draft.style)
+        elif field == "anim":
+            new_anim = _shift(list(ANIMATIONS.keys()), draft.animation)
+            d["animation"] = new_anim
+            # Instant automatic format selection: 🚫 None -> crisp Static PNG, any anim -> 60fps TGS!
+            d["fmt"] = "static" if new_anim == "none" else "tgs"
+
+        updated = RenderOptions(**d)
+        await db.save_draft(uid, updated)
+        await callback.answer()
+        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True)
+
     @router.callback_query(F.data.startswith("set:"))
     async def cb_set(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -839,7 +865,7 @@ def build_router(
                 except TelegramBadRequest:
                     pass
 
-            fmt_label = _fmt_display(lang, draft.fmt)
+            fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
             pack_title = build_pack_title(draft.pack_title or draft.text, settings.watermark_suffix)
 
             if draft.append_pack_name:

@@ -48,101 +48,106 @@ class FontPreset:
 @dataclass(frozen=True)
 class RenderOptions:
     text: str
-    mode: str = "letters"         # "banner" | "letters" | "badge"
-    style: str = "pill"           # key in STYLES
-    color: str = "diamond"        # key in PALETTES or "custom:#RRGGBB" or "custom:#RRGGBB-#RRGGBB"
-    font: str = "impact"          # key in FONTS
-    fmt: str = "tgs"              # "tgs" (animated vector) | "static" (PNG) | "video" (WEBM)
-    animation: str = "shimmer"    # key in ANIMATIONS
+    mode: str = "banner"          # "banner" | "letters" | "badge"
+    style: str = "pill"           # key in STYLES (default: 🟣 Pill Capsule — exact last sticker!)
+    color: str = "diamond"        # key in PALETTES (default: 💎 Diamond Blue #4B9DD7!)
+    font: str = "bold"            # key in FONTS (default: Arial)
+    fmt: str = "static"           # "static" (PNG when anim=none) | "tgs" (60fps vector) | "video" (WEBM)
+    animation: str = "none"       # key in ANIMATIONS (default: 🚫 None)
     lines: int = 1                # 1 or 2
     tiles: int = 0                # 0 = auto, or 1..12
-    uppercase: bool = False       # False = preserve user's exact case (Upper + lower + digits + symbols)
-    lowercase: bool = False       # True = force lowercase
-    unique_letters: bool = False  # False = one emoji per character in order (or True = deduplicate)
+    uppercase: bool = False       # False = preserve exact case
+    lowercase: bool = False
+    unique_letters: bool = False
     emoji_alt: str = "💎"
     pack_title: str = ""
-    append_pack_name: str = ""    # existing pack short name to append into
+    append_pack_name: str = ""
 
 
+# Curated order matching the exact stepper sequence (💎 Diamond Blue #1, 🔴 Red #2!)
 PALETTES: dict[str, ColorPalette] = {
     "diamond": ColorPalette(
-        "diamond", "Diamond Ice", "ዳይመንድ", "💎",
-        "#F0F9FF", "#7DD3FC", "#0284C7", "#38BDF8", "#0C4A6E", "#BAE6FD"
+        "diamond", "Diamond", "ዳይመንድ", "💎",
+        "#FFFFFF", "#FFFFFF", "#4B9DD7", "#58AAE6", "#2A6FA3", "#7CC4F5"
+    ),
+    "red": ColorPalette(
+        "red", "Red", "ቀይ", "🔴",
+        "#FFFFFF", "#FFFFFF", "#E53935", "#F04747", "#991B1B", "#FF6B6B"
     ),
     "emerald": ColorPalette(
-        "emerald", "Emerald", "ኤመራልድ", "💚",
-        "#FFFFFF", "#D1FAE5", "#047857", "#10B981", "#022C22", "#34D399"
+        "emerald", "Emerald", "ኤመራልድ", "🟢",
+        "#FFFFFF", "#FFFFFF", "#059669", "#10B981", "#065F46", "#34D399"
     ),
     "gold": ColorPalette(
-        "gold", "Gold Luxury", "ወርቃማ", "🟡",
-        "#FFFBEB", "#FCD34D", "#1F1607", "#451A03", "#78350F", "#FBBF24"
-    ),
-    "cyan": ColorPalette(
-        "cyan", "Cyan Neon", "ሳያን ኒዮን", "🩵",
-        "#ECFEFF", "#67E8F9", "#083344", "#0E7490", "#082F49", "#22D3EE"
-    ),
-    "fire": ColorPalette(
-        "fire", "Fire Red", "እሳት ቀይ", "🔥",
-        "#FFF7ED", "#FDE047", "#991B1B", "#EA580C", "#450A0A", "#FB923C"
+        "gold", "Gold", "ወርቃማ", "🟡",
+        "#FFFFFF", "#FFFBEB", "#D97706", "#F59E0B", "#78350F", "#FBBF24"
     ),
     "purple": ColorPalette(
-        "purple", "Royal Purple", "ወይን ጠጅ", "💜",
-        "#FAF5FF", "#E9D5FF", "#4C1D95", "#9333EA", "#2E1065", "#C084FC"
+        "purple", "Purple", "ወይን ጠጅ", "🟣",
+        "#FFFFFF", "#FFFFFF", "#6D28D9", "#8B5CF6", "#3B0764", "#A78BFA"
     ),
     "pink": ColorPalette(
-        "pink", "Pink Glow", "ሮዝ", "🩷",
-        "#FFF1F2", "#FBCFE8", "#9D174D", "#EC4899", "#500724", "#F472B6"
+        "pink", "Pink", "ሮዝ", "🩷",
+        "#FFFFFF", "#FFFFFF", "#DB2777", "#EC4899", "#831843", "#F472B6"
     ),
     "blue": ColorPalette(
-        "blue", "Ice Blue", "ሰማያዊ", "🔵",
-        "#EFF6FF", "#BFDBFE", "#1E3A8A", "#2563EB", "#172554", "#60A5FA"
+        "blue", "Royal Blue", "ሰማያዊ", "🔵",
+        "#FFFFFF", "#FFFFFF", "#1D4ED8", "#3B82F6", "#1E3A8A", "#60A5FA"
     ),
     "sunset": ColorPalette(
         "sunset", "Sunset", "ጀንበር", "🌅",
-        "#FEF3C7", "#FECACA", "#BE123C", "#F59E0B", "#4C0519", "#FB7185"
-    ),
-    "white": ColorPalette(
-        "white", "Clean White", "ነጭ", "⚪",
-        "#FFFFFF", "#E5E7EB", "#18181B", "#3F3F46", "#09090B", "#FFFFFF"
+        "#FFFFFF", "#FEF3C7", "#E11D48", "#F59E0B", "#881337", "#FB7185"
     ),
     "black": ColorPalette(
-        "black", "Obsidian", "ጥቁር", "⚫",
-        "#F8FAFC", "#CBD5E1", "#020617", "#1E293B", "#000000", "#94A3B8"
+        "black", "Black", "ጥቁር", "⚫",
+        "#FFFFFF", "#F8FAFC", "#0F172A", "#1E293B", "#000000", "#64748B"
+    ),
+    "white": ColorPalette(
+        "white", "White", "ነጭ", "⚪",
+        "#0F172A", "#1E293B", "#FFFFFF", "#F1F5F9", "#CBD5E1", "#E2E8F0"
     ),
 }
 
+# Shapes ordered to match the exact video stepper!
+# 🟣 Pill Capsule (last sticker!) -> 💟 Rounded -> 🟪 Box -> 🎟️ Ticket -> 🚩 Ribbon -> extra pro styles
 STYLES: dict[str, StylePreset] = {
-    "pill": StylePreset("pill", "Pill Banner", "ባነር (Pill)", "💊"),
-    "text": StylePreset("text", "Clean Text", "ንጹህ ጽሁፍ", "🔤"),
+    "pill": StylePreset("pill", "Pill Capsule", "ፒል ባነር", "🟣"),
+    "rounded": StylePreset("rounded", "Rounded Box", "ክብ ሳጥን", "💟"),
+    "square": StylePreset("square", "Square Box", "ካሬ ሳጥን", "🟪"),
+    "ticket": StylePreset("ticket", "Ticket Stamp", "ቲኬት/ስታምፕ", "🎟️"),
+    "ribbon": StylePreset("ribbon", "Ribbon Wave", "ሪባን ባነር", "🚩"),
     "neon": StylePreset("neon", "Neon Glow", "ኒዮን ብርሃን", "💡"),
     "block3d": StylePreset("block3d", "3D Block", "3D ብሎክ", "🧊"),
-    "outline": StylePreset("outline", "Bold Outline", "ቦልድ መስመር", "🖍"),
-    "luxury": StylePreset("luxury", "Gold Frame", "ወርቅ ፍሬም", "👑"),
+    "luxury": StylePreset("luxury", "Luxury Frame", "ወርቅ ፍሬም", "👑"),
     "glass": StylePreset("glass", "Glass Badge", "መስታወት", "🪟"),
-    "adaptive": StylePreset("adaptive", "Adaptive Color", "ራስ-ቀለም", "🎭", needs_repainting=True),
+    "text": StylePreset("text", "Text Only", "ጽሁፍ ብቻ", "🔤"),
+    "adaptive": StylePreset("adaptive", "Adaptive", "ራስ-ቀለም", "🎭", needs_repainting=True),
 }
 
+# Animations ordered to match the exact video stepper (🚫 None first, 🚩 Flag/Wave second!)
 ANIMATIONS: dict[str, AnimationPreset] = {
+    "none": AnimationPreset("none", "None", "የለም", "🚫"),
+    "wave": AnimationPreset("wave", "Wave", "ሞገድ", "🚩"),
     "shimmer": AnimationPreset("shimmer", "Shimmer", "ብልጭታ", "✨"),
-    "pulse": AnimationPreset("pulse", "Glow Pulse", "ትንፋሽ/ግሎው", "💓"),
-    "wave": AnimationPreset("wave", "Wave", "ሞገድ", "🌊"),
-    "rgb": AnimationPreset("rgb", "RGB Cycle", "RGB ቀለም", "🌈"),
-    "reveal": AnimationPreset("reveal", "Pop Reveal", "መገለጥ", "🎬"),
+    "pulse": AnimationPreset("pulse", "Pulse", "ትንፋሽ", "💓"),
+    "rgb": AnimationPreset("rgb", "Color Cycle", "ቀለም ቅየራ", "🌈"),
+    "reveal": AnimationPreset("reveal", "Pop", "መገለጥ", "🎬"),
     "glitch": AnimationPreset("glitch", "Glitch", "ግሊች", "⚡"),
 }
 
+# Fonts ordered to match the exact video stepper (Arial #1, Comic Sans #2!)
 FONTS: dict[str, FontPreset] = {
-    "impact": FontPreset("impact", "Impact Heavy", "ኢምፓክት ወፍራም", "💥"),
-    "bold": FontPreset("bold", "Bold Sans", "ቦልድ ሳንስ", "🅰"),
-    "geo": FontPreset("geo", "Geometric", "ጂኦሜትሪክ", "📐"),
-    "serif": FontPreset("serif", "Classic Serif", "ክላሲክ", "📜"),
-    "mono": FontPreset("mono", "Tech Mono", "ኮድ/ሞኖ", "💻"),
-    "rounded": FontPreset("rounded", "Fun Rounded", "ክብ/ፈን", "🎈"),
-    "ebrima": FontPreset("ebrima", "Amharic Modern", "አማርኛ ዘመናዊ", "🇪🇹"),
-    "nyala": FontPreset("nyala", "Amharic Classic", "አማርኛ ክላሲክ", "✍️"),
+    "bold": FontPreset("bold", "Arial", "Arial", "🅰"),
+    "rounded": FontPreset("rounded", "Comic Sans", "Comic Sans", "🎈"),
+    "impact": FontPreset("impact", "Impact", "Impact", "💥"),
+    "geo": FontPreset("geo", "Geometric", "Geometric", "📐"),
+    "serif": FontPreset("serif", "Georgia", "Georgia", "📜"),
+    "mono": FontPreset("mono", "Mono", "Mono", "💻"),
+    "ebrima": FontPreset("ebrima", "አማርኛ Ebrima", "አማርኛ Ebrima", "🇪🇹"),
+    "nyala": FontPreset("nyala", "አማርኛ Nyala", "አማርኛ Nyala", "✍️"),
 }
 
-DEFAULT_ALTS = ["✨", "🔥", "💎", "⭐", "🚀", "👑", "🎯", "💥", "🌟", "💫"]
+DEFAULT_ALTS = ["💎", "✨", "🔥", "⭐", "🚀", "👑", "🎯", "💥", "🌟", "💫"]
 
 
 def hex_to_rgb(value: str) -> tuple[int, int, int]:
@@ -170,7 +175,6 @@ def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
 
 
 def parse_custom_color(spec: str) -> ColorPalette | None:
-    """Parse '#RRGGBB' or '#RRGGBB-#RRGGBB' into a ColorPalette."""
     cleaned = spec.strip()
     if cleaned.startswith("custom:"):
         cleaned = cleaned[7:]
@@ -179,23 +183,21 @@ def parse_custom_color(spec: str) -> ColorPalette | None:
         return None
     if not all(HEX_RE.match(p) for p in parts):
         return None
-
     c1 = hex_to_rgb(parts[0])
-    c2 = hex_to_rgb(parts[1]) if len(parts) == 2 else _mix_rgb(c1, (255, 255, 255), 0.25)
-    dark = _mix_rgb(c1, (0, 0, 0), 0.65)
-    mid_bg = _mix_rgb(c1, (0, 0, 0), 0.35)
-    bright_fg = _mix_rgb(c1, (255, 255, 255), 0.85)
+    c2 = hex_to_rgb(parts[1]) if len(parts) == 2 else c1
+    dark = _mix_rgb(c1, (0, 0, 0), 0.45)
+    glow = _mix_rgb(c1, (255, 255, 255), 0.35)
     return ColorPalette(
         key=f"custom:{_rgb_to_hex(c1)}-{_rgb_to_hex(c2)}",
         label_en=f"Custom {_rgb_to_hex(c1)}",
         label_am=f"ብጁ {_rgb_to_hex(c1)}",
         emoji="🎨",
         fg_start="#FFFFFF",
-        fg_end=_rgb_to_hex(bright_fg),
-        bg_start=_rgb_to_hex(mid_bg),
+        fg_end="#FFFFFF",
+        bg_start=_rgb_to_hex(c1),
         bg_end=_rgb_to_hex(c2),
         outline=_rgb_to_hex(dark),
-        glow=_rgb_to_hex(c1),
+        glow=_rgb_to_hex(glow),
     )
 
 

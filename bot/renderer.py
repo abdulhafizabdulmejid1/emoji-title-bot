@@ -338,42 +338,69 @@ def _render_styled_canvas(
     outline_rgb = hex_to_rgb(palette.outline)
     glow_rgb = hex_to_rgb(palette.glow)
 
-    has_bg = style in ("pill", "luxury", "glass")
-    margin_x = 12 if has_bg else 18
-    margin_y = 22 if has_bg else 20
+    has_bg = style in ("pill", "rounded", "square", "ticket", "ribbon", "luxury", "glass")
+    margin_x = 14 if has_bg else 18
+    margin_y = 66 if style in ("pill", "rounded", "square", "ticket") else (56 if style == "ribbon" else (22 if has_bg else 20))
 
     if style == "pill":
+        # Exact clean flat capsule pill (matching last sticker in recording: #4B9DD7 + crisp white text!)
         pill_box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = (h - 2 * margin_y) // 2
-
-        shadow_mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(shadow_mask).rounded_rectangle(
-            (margin_x, margin_y + 10, w - margin_x, h - margin_y + 10),
-            radius=radius,
-            fill=115,
-        )
-        shadow = Image.new("RGBA", (w, h), (0, 0, 0, 255))
-        shadow.putalpha(shadow_mask.filter(ImageFilter.GaussianBlur(10)))
-        canvas.alpha_composite(shadow)
-
         pill_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(pill_mask).rounded_rectangle(pill_box, radius=radius, fill=255)
-        bg_grad = _linear_gradient(w, h, bg1, bg2, horizontal=True)
-        canvas.alpha_composite(_colorize_mask(pill_mask, bg_grad))
+        canvas.alpha_composite(_colorize_mask(pill_mask, (*bg1, 255)))
 
-        gloss_mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(gloss_mask).rounded_rectangle(
-            (margin_x + 8, margin_y + 6, w - margin_x - 8, margin_y + int((h - 2 * margin_y) * 0.45)),
-            radius=max(10, radius // 2),
-            fill=56,
-        )
-        gloss_mask = ImageChops.darker(gloss_mask, pill_mask)
-        canvas.alpha_composite(_colorize_mask(gloss_mask, (255, 255, 255, 255)))
+    elif style == "rounded":
+        # Clean flat rounded box (00:46 in recording)
+        box = (margin_x, margin_y, w - margin_x, h - margin_y)
+        radius = min(38, (h - 2 * margin_y) // 4)
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, (*bg1, 255)))
 
-        rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        rim_col = (224, 242, 254, 175) if palette.key == "diamond" else (255, 255, 255, 95)
-        ImageDraw.Draw(rim).rounded_rectangle(pill_box, radius=radius, outline=rim_col, width=6)
-        canvas.alpha_composite(rim)
+    elif style == "square":
+        # Crisp box / rectangle (00:42 in recording)
+        box = (margin_x, margin_y, w - margin_x, h - margin_y)
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(box, radius=6, fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, (*bg1, 255)))
+
+    elif style == "ticket":
+        # Notched stamp / ticket badge (00:36 in recording)
+        box = (margin_x, margin_y, w - margin_x, h - margin_y)
+        mask = Image.new("L", (w, h), 0)
+        md = ImageDraw.Draw(mask)
+        md.rounded_rectangle(box, radius=20, fill=255)
+        notch_r = 22
+        mid_y = h // 2
+        # Corner scallops & side notches cut cleanly to alpha=0
+        for cx, cy in [
+            (margin_x, margin_y),
+            (w - margin_x, margin_y),
+            (margin_x, h - margin_y),
+            (w - margin_x, h - margin_y),
+            (margin_x, mid_y),
+            (w - margin_x, mid_y),
+        ]:
+            md.ellipse((cx - notch_r, cy - notch_r, cx + notch_r, cy + notch_r), fill=0)
+        canvas.alpha_composite(_colorize_mask(mask, (*bg1, 255)))
+
+    elif style == "ribbon":
+        # Waving curved ribbon banner (00:24 in recording)
+        top_pts: list[tuple[float, float]] = []
+        bot_pts: list[tuple[float, float]] = []
+        steps = max(32, w // 18)
+        amp = 22.0
+        for i in range(steps + 1):
+            t = i / steps
+            x = margin_x + t * (w - 2 * margin_x)
+            wave_y = math.sin(t * 2.0 * math.pi) * amp
+            top_pts.append((x, margin_y + wave_y))
+            bot_pts.append((x, h - margin_y + wave_y))
+        poly = top_pts + list(reversed(bot_pts))
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).polygon(poly, fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
 
     elif style == "luxury":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
@@ -430,13 +457,20 @@ def _render_styled_canvas(
         ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 195), width=6)
         canvas.alpha_composite(rim)
 
-    pad_inner_x = 58 if has_bg else 28
-    pad_inner_y = 58 if has_bg else 34
+    flat_badge = style in ("pill", "rounded", "square", "ticket", "ribbon")
+    pad_inner_x = 64 if style in ("pill", "ticket") else (48 if has_bg else 28)
+    pad_inner_y = (margin_y + 24) if flat_badge else (58 if has_bg else 34)
     avail_w = max(80, w - 2 * pad_inner_x)
-    avail_h = max(80, h - 2 * pad_inner_y)
+    avail_h = max(60, h - 2 * pad_inner_y)
     font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h)
 
     fg_grad = _linear_gradient(w, h, fg1, fg2, horizontal=False)
+
+    if flat_badge:
+        # Pure razor-sharp text centered cleanly on flat modern shape (exact match to recording!)
+        core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
+        canvas.alpha_composite(_colorize_mask(core_m, (*fg1, 255)))
+        return canvas
 
     if style == "adaptive":
         text_mask = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
@@ -520,9 +554,15 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
         return out
     if anim == "wave":
-        dy = int(round(math.sin(2.0 * math.pi * t) * 7.0))
+        # Smooth traveling horizontal sine ripple matching @EmojiTitleBot flag/wave animation
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        out.paste(base_rgba, (0, dy))
+        slice_w = max(4, w // 48)
+        for x in range(0, w, slice_w):
+            sw = min(slice_w, w - x)
+            phase = (x / max(1.0, w)) * 2.0 * math.pi - (2.0 * math.pi * t)
+            dy = int(round(math.sin(phase) * 7.0))
+            strip = base_rgba.crop((x, 0, x + sw, h))
+            out.paste(strip, (x, dy))
         return out
     if anim == "reveal":
         if t < 0.35:
@@ -707,41 +747,26 @@ def _encode_webm_vp9_alpha(frames_rgba: list, fps: int = ANIM_FPS) -> bytes:
     return data
 
 
-def _make_static_preview(banner_rgba: Image.Image, tile_px: int = TILE_SIZE) -> bytes:
+def _make_static_preview(banner_rgba: Image.Image, tile_px: int = TILE_SIZE, dark_bg: bool = False) -> bytes:
     bw, bh = banner_rgba.size
-    pad = 24
-    pw = max(360, bw + pad * 2)
-    ph = bh + pad * 2
-    card = Image.new("RGBA", (pw, ph), (11, 18, 32, 255))
-    draw = ImageDraw.Draw(card)
-    cell = 16
-    for y in range(0, ph, cell):
-        for x in range(0, pw, cell):
-            if ((x // cell) + (y // cell)) % 2 == 0:
-                draw.rectangle((x, y, x + cell, y + cell), fill=(19, 30, 49, 255))
+    pad_x, pad_y = 48, 36
+    pw = max(480, bw + pad_x * 2)
+    ph = max(240, bh + pad_y * 2)
+    bg = (11, 18, 32, 255) if dark_bg else (255, 255, 255, 255)
+    card = Image.new("RGBA", (pw, ph), bg)
     ox = (pw - bw) // 2
     oy = (ph - bh) // 2
     card.alpha_composite(banner_rgba, (ox, oy))
-    if bw > tile_px:
-        for tx in range(tile_px, bw, tile_px):
-            lx = ox + tx
-            for yy in range(oy + 4, oy + bh - 4, 8):
-                draw.line((lx, yy, lx, min(oy + bh - 4, yy + 3)), fill=(186, 230, 253, 65), width=1)
-    if bh > tile_px:
-        for ty in range(tile_px, bh, tile_px):
-            ly = oy + ty
-            for xx in range(ox + 4, ox + bw - 4, 8):
-                draw.line((xx, ly, min(ox + bw - 4, xx + 3), ly), fill=(186, 230, 253, 65), width=1)
     return _image_to_png_bytes(card.convert("RGB"))
 
 
-def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2) -> bytes:
+def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bool = False) -> bytes:
     sample = frames_rgba[::step]
     bw, bh = sample[0].size
-    pad = 16
-    pw = max(240, bw + pad * 2)
-    ph = bh + pad * 2
-    bg_color = (11, 18, 32, 255)
+    pad_x, pad_y = 40, 32
+    pw = max(420, bw + pad_x * 2)
+    ph = max(200, bh + pad_y * 2)
+    bg_color = (11, 18, 32, 255) if dark_bg else (255, 255, 255, 255)
     ox = (pw - bw) // 2
     oy = (ph - bh) // 2
     gif_frames: list[Image.Image] = []
@@ -780,6 +805,8 @@ class EmojiRenderer:
         self.tgs_available = TGS_AVAILABLE
 
     def resolve_format(self, opts: RenderOptions) -> str:
+        if opts.animation == "none":
+            return "static"
         if opts.fmt == "video":
             return "video"
         if opts.fmt == "tgs":
@@ -828,8 +855,9 @@ class EmojiRenderer:
         needs_repaint = opts.style == "adaptive"
         sticker_fmt = self.resolve_format(opts)
         tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
+        dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury")
 
-        if sticker_fmt in ("animated", "video") and not needs_repaint:
+        if opts.animation != "none" and not needs_repaint:
             n_prev = 24
             anim_frames = [
                 _apply_animation_frame_np(sheet, opts.animation, i, n_prev)
@@ -845,7 +873,7 @@ class EmojiRenderer:
                 ]
             return RenderResult(
                 tiles=[],
-                preview_bytes=_make_gif_preview(anim_frames, step=1),
+                preview_bytes=_make_gif_preview(anim_frames, step=1, dark_bg=dark_bg),
                 preview_is_gif=True,
                 needs_repainting=needs_repaint,
                 sticker_format=sticker_fmt,
@@ -857,7 +885,7 @@ class EmojiRenderer:
         preview_scaled = sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS)
         return RenderResult(
             tiles=[],
-            preview_bytes=_make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2),
+            preview_bytes=_make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2, dark_bg=dark_bg),
             preview_is_gif=False,
             needs_repainting=needs_repaint,
             sticker_format=sticker_fmt,

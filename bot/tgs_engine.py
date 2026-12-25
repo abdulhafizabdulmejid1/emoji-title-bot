@@ -523,9 +523,9 @@ def _build_tgs_bytes(
     decimals: int,
     include_sparkles: bool,
 ) -> bytes:
-    has_bg = style in ("pill", "luxury", "glass")
-    text_box_w = 310.0 if has_bg else 360.0
-    text_box_h = 285.0 if has_bg else 350.0
+    has_bg = style in ("pill", "rounded", "square", "ticket", "ribbon", "luxury", "glass")
+    text_box_w = 320.0 if has_bg else 360.0
+    text_box_h = 220.0 if has_bg else 350.0
     contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals)
     if not contours:
         # Clean diamond fallback vector if a character has no vector outline in any font
@@ -746,15 +746,33 @@ def _build_tgs_bytes(
             bg_fill = _grad_fill((18, 18, 22), (38, 30, 14), [0, -210], [0, 210])
             bg_stroke = _stroke((245, 158, 11), 16, 100)
             rad = 115.0
+            rw, rh = 420, 420
         elif style == "glass":
             bg_fill = _grad_fill(bg1, bg2, [-210, -210], [210, 210], shimmer=(animation == "shimmer"))
             bg_fill["o"] = {"a": 0, "k": 68}
             bg_stroke = _stroke((255, 255, 255), 10, 80)
-            rad = 180.0
+            rad = 160.0
+            rw, rh = 420, 320
+        elif style == "square":
+            bg_fill = _solid_fill(bg1, 100)
+            bg_stroke = None
+            rad = 22.0
+            rw, rh = 420, 320
+        elif style == "rounded":
+            bg_fill = _solid_fill(bg1, 100)
+            bg_stroke = None
+            rad = 70.0
+            rw, rh = 420, 310
+        elif style == "ticket":
+            bg_fill = _solid_fill(bg1, 100)
+            bg_stroke = _stroke(bg2, 8, 90)
+            rad = 36.0
+            rw, rh = 420, 300
         else:
-            bg_fill = _grad_fill(bg1, bg2, [-210, -210], [210, 210], shimmer=(animation == "shimmer"))
-            bg_stroke = _stroke((255, 255, 255), 8, 55)
-            rad = 180.0
+            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation == "shimmer"))
+            bg_stroke = None
+            rad = 160.0
+            rw, rh = 440, 300
         layers.append(
             {
                 "ddd": 0,
@@ -764,7 +782,7 @@ def _build_tgs_bytes(
                 "sr": 1,
                 "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
                 "ao": 0,
-                "shapes": [_rounded_rect_group(420, 420, rad, bg_fill, bg_stroke)],
+                "shapes": [_rounded_rect_group(rw, rh, rad, bg_fill, bg_stroke)],
                 "ip": 0,
                 "op": TGS_FRAMES,
                 "st": 0,

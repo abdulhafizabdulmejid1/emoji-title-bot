@@ -54,48 +54,42 @@ def back_menu_kb(lang: str) -> InlineKeyboardMarkup:
 
 
 def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> InlineKeyboardMarkup:
-    fmt_tag = {"tgs": "⚡ TGS", "video": "🎞 WEBM", "static": "🖼 PNG"}.get(opts.fmt, "⚡ TGS")
-    case_tag = "AA" if opts.uppercase else ("aa" if opts.lowercase else "Ab")
-    mode_icon = {"banner": "📐", "letters": "🔤", "badge": "1️⃣"}.get(opts.mode, "🔤")
-    rows: list[list[InlineKeyboardButton]] = [
-        [InlineKeyboardButton(text=tr(lang, "btn_build"), callback_data="act:build")],
-        [
-            InlineKeyboardButton(text=tr(lang, "btn_style"), callback_data="pick:style"),
-            InlineKeyboardButton(text=tr(lang, "btn_color"), callback_data="pick:color"),
-            InlineKeyboardButton(text=tr(lang, "btn_font"), callback_data="pick:font"),
-        ],
-        [
-            InlineKeyboardButton(text=f"{mode_icon} {tr(lang, 'btn_mode').split(' ', 1)[-1]}", callback_data="pick:mode"),
-            InlineKeyboardButton(text=fmt_tag, callback_data="pick:fmt"),
-        ],
-    ]
-    if opts.fmt in ("tgs", "video") and opts.style != "adaptive":
-        rows[-1].append(InlineKeyboardButton(text=tr(lang, "btn_anim"), callback_data="pick:anim"))
-
-    row_layout = [
-        InlineKeyboardButton(text=f"↩️ {opts.lines}L", callback_data="tog:lines"),
-        InlineKeyboardButton(text=case_tag, callback_data="tog:case"),
-    ]
-    if opts.mode == "banner" and opts.fmt != "tgs":
-        tiles_lbl = "Auto" if opts.tiles == 0 else str(opts.tiles)
-        row_layout.insert(0, InlineKeyboardButton(text=f"🔢 {tiles_lbl}", callback_data="pick:tiles"))
-    elif opts.mode == "letters":
-        row_layout.insert(0, InlineKeyboardButton(text="Unique" if opts.unique_letters else "All Chars", callback_data="tog:unique"))
-    rows.append(row_layout)
-
-    rows.append(
-        [
-            InlineKeyboardButton(text=tr(lang, "btn_pack_name"), callback_data="ask:title"),
-            InlineKeyboardButton(text=tr(lang, "btn_append_pack"), callback_data="pick:append"),
+    """Clean 5-row 👈 | value | 👉 stepper matching @EmojiTitleBot screen recording."""
+    font = FONTS.get(opts.font, FONTS["bold"])
+    color = PALETTES.get(opts.color, PALETTES["diamond"])
+    style = STYLES.get(opts.style, STYLES["pill"])
+    anim = ANIMATIONS.get(opts.animation, ANIMATIONS["none"])
+    color_txt = color.emoji if opts.color in PALETTES else "🎨"
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="👈", callback_data="step:font:prev"),
+                InlineKeyboardButton(text=font.label_en, callback_data="pick:font"),
+                InlineKeyboardButton(text="👉", callback_data="step:font:next"),
+            ],
+            [
+                InlineKeyboardButton(text="👈", callback_data="step:color:prev"),
+                InlineKeyboardButton(text=color_txt, callback_data="pick:color"),
+                InlineKeyboardButton(text="👉", callback_data="step:color:next"),
+            ],
+            [
+                InlineKeyboardButton(text="👈", callback_data="step:style:prev"),
+                InlineKeyboardButton(text=style.emoji, callback_data="pick:style"),
+                InlineKeyboardButton(text="👉", callback_data="step:style:next"),
+            ],
+            [
+                InlineKeyboardButton(text="👈", callback_data="step:anim:prev"),
+                InlineKeyboardButton(text=anim.emoji, callback_data="pick:anim"),
+                InlineKeyboardButton(text="👉", callback_data="step:anim:next"),
+            ],
+            [
+                InlineKeyboardButton(
+                    text="✅ Create Sticker Set" if lang == "en" else "✅ ፓክ ፍጠር (Create Set)",
+                    callback_data="act:build",
+                )
+            ],
         ]
     )
-    rows.append(
-        [
-            InlineKeyboardButton(text=tr(lang, "btn_new_one"), callback_data="nav:create"),
-            InlineKeyboardButton(text=tr(lang, "btn_menu"), callback_data="nav:menu"),
-        ]
-    )
-    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def fmt_picker_kb(lang: str, current: str, video_available: bool = True) -> InlineKeyboardMarkup:
