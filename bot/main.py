@@ -44,6 +44,7 @@ async def run_bot() -> None:
     await db.connect()
 
     fonts = FontManager(settings.fonts_dir)
+    await asyncio.to_thread(fonts.ensure_cloud_fonts)
     renderer = EmojiRenderer(fonts, max_tiles_banner=settings.max_tiles_banner)
 
     bot = Bot(

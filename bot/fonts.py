@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,23 +9,40 @@ from PIL import ImageFont
 
 logger = logging.getLogger(__name__)
 
+# Small SIL OFL fonts fetched automatically on minimal Linux containers (e.g. SillyDev)
+# if no Ethiopic/Bold system fonts are preinstalled.
+AUTO_FONTS: list[tuple[str, str]] = [
+    (
+        "NotoSans-Bold.ttf",
+        "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSans/NotoSans-Bold.ttf",
+    ),
+    (
+        "NotoSansEthiopic-Bold.ttf",
+        "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSansEthiopic/NotoSansEthiopic-Bold.ttf",
+    ),
+    (
+        "NotoSerifEthiopic-Bold.ttf",
+        "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSerifEthiopic/NotoSerifEthiopic-Bold.ttf",
+    ),
+]
+
 # Cross-platform font candidates for each preset (checked in order).
 FONT_CANDIDATES: dict[str, list[str]] = {
     "impact": [
+        "Anton-Regular.ttf",
         "Impact.ttf",
         "impact.ttf",
         "seguibl.ttf",
         "arialbd.ttf",
+        "NotoSans-Bold.ttf",
         "DejaVuSans-Bold.ttf",
         "LiberationSans-Bold.ttf",
-        "NotoSans-Black.ttf",
-        "NotoSans-Bold.ttf",
     ],
     "bold": [
+        "NotoSans-Bold.ttf",
         "arialbd.ttf",
         "tahomabd.ttf",
         "verdanab.ttf",
-        "NotoSans-Bold.ttf",
         "DejaVuSans-Bold.ttf",
         "LiberationSans-Bold.ttf",
     ],
@@ -33,12 +51,14 @@ FONT_CANDIDATES: dict[str, list[str]] = {
         "trebucbd.ttf",
         "calibrib.ttf",
         "NotoSansDisplay-Bold.ttf",
+        "NotoSans-Bold.ttf",
         "DejaVuSans-Bold.ttf",
     ],
     "serif": [
         "georgiab.ttf",
         "timesbd.ttf",
         "NotoSerif-Bold.ttf",
+        "NotoSerifEthiopic-Bold.ttf",
         "DejaVuSerif-Bold.ttf",
         "LiberationSerif-Bold.ttf",
     ],
@@ -56,16 +76,16 @@ FONT_CANDIDATES: dict[str, list[str]] = {
         "DejaVuSans-Bold.ttf",
     ],
     "ebrima": [
+        "NotoSansEthiopic-Bold.ttf",
         "ebrimabd.ttf",
         "ebrima.ttf",
-        "NotoSansEthiopic-Bold.ttf",
         "NotoSansEthiopic-Regular.ttf",
         "AbyssinicaSIL-Regular.ttf",
         "nyala.ttf",
     ],
     "nyala": [
-        "nyala.ttf",
         "NotoSerifEthiopic-Bold.ttf",
+        "nyala.ttf",
         "NotoSerifEthiopic-Regular.ttf",
         "AbyssinicaSIL-Regular.ttf",
         "ebrimabd.ttf",
@@ -73,12 +93,12 @@ FONT_CANDIDATES: dict[str, list[str]] = {
 }
 
 ETHIOPIC_FALLBACKS = [
+    "NotoSansEthiopic-Bold.ttf",
     "ebrimabd.ttf",
+    "NotoSerifEthiopic-Bold.ttf",
     "nyala.ttf",
     "ebrima.ttf",
-    "NotoSansEthiopic-Bold.ttf",
     "NotoSansEthiopic-Regular.ttf",
-    "NotoSerifEthiopic-Bold.ttf",
     "AbyssinicaSIL-Regular.ttf",
     "ARIALUNI.TTF",
 ]
@@ -135,6 +155,35 @@ class FontManager:
                 logger.debug("Skipping font dir %s: %s", root, exc)
 
         self._index = index
+
+    def has_ethiopic_font(self) -> bool:
+        return self.resolve_ethiopic_path("ebrima") is not None
+
+    def ensure_cloud_fonts(self) -> None:
+        """Best-effort download of compact OFL Latin + Ethiopic fonts on minimal Linux containers."""
+        if not self.custom_dir:
+            return
+        if self.has_ethiopic_font() and self._find_first(["NotoSans-Bold.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"]):
+            return
+        self.custom_dir.mkdir(parents=True, exist_ok=True)
+        changed = False
+        for fname, url in AUTO_FONTS:
+            dest = self.custom_dir / fname
+            if dest.exists() and dest.stat().st_size > 20_000:
+                continue
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "EmojiTitleBot/1.0"})
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    data = resp.read()
+                if len(data) > 20_000:
+                    dest.write_bytes(data)
+                    logger.info("Downloaded font %s (%d bytes)", fname, len(data))
+                    changed = True
+            except Exception as exc:
+                logger.warning("Could not fetch optional font %s: %s", fname, exc)
+        if changed:
+            self.refresh()
+            self._load.cache_clear()
 
     def _find_first(self, candidates: list[str]) -> Path | None:
         for name in candidates:
