@@ -360,17 +360,19 @@ def photo_grid_kb(lang: str) -> InlineKeyboardMarkup:
 
 
 def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
-    from .image_studio import IMG_BORDERS, IMG_FILTERS, IMG_STYLES
+    from .image_studio import IMG_ANIMS, IMG_BORDERS, IMG_FILTERS, IMG_STYLES
 
-    st_em, st_en, st_am = IMG_STYLES.get(opts.style, IMG_STYLES["rounded"])
+    st_em, st_en, st_am = IMG_STYLES.get(opts.style, IMG_STYLES["diamond"])
     bd_em, bd_en, _ = IMG_BORDERS.get(opts.border, IMG_BORDERS["diamond"])
     fl_em, fl_en, fl_am = IMG_FILTERS.get(opts.flt, IMG_FILTERS["none"])
-    bg_lbl = ("✅ BG Remove: ON" if opts.bg_remove else "⬜ BG Remove: OFF") if lang == "en" else (
-        "✅ ዳራ አጥፋ: ON" if opts.bg_remove else "⬜ ዳራ አጥፋ: OFF"
-    )
-    out_lbl = (
-        ("🏷 Sticker 512px" if opts.output == "sticker" else "💎 Emoji 100px")
-    )
+    an_em, an_en, an_am = IMG_ANIMS.get(opts.anim, IMG_ANIMS["shine"])
+
+    bg_lbl = ("BG: ON" if opts.bg_remove else "BG: OFF")
+    bg_icon = "✂️" if opts.bg_remove else "⬜"
+    sh_lbl = ("Shadow" if lang == "en" else "ጥላ")
+    sh_icon = "🌗" if opts.shadow else "⬜"
+    cap_lbl = (f"✍️ {opts.caption[:8]}" if opts.caption else ("✍️ Text" if lang == "en" else "✍️ ጽሁፍ"))
+    out_lbl = "🏷 512px" if opts.output == "sticker" else "💎 100px"
     build_lbl = (
         ("✅ Create Sticker" if opts.output == "sticker" else "✅ Create Emoji Pack")
         if lang == "en"
@@ -394,12 +396,40 @@ def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="👉", callback_data="ist:flt:next"),
             ],
             [
-                InlineKeyboardButton(text=bg_lbl, callback_data="ist:bg:tog"),
+                InlineKeyboardButton(text="👈", callback_data="ist:anim:prev"),
+                InlineKeyboardButton(text=f"{an_em} {an_am if lang == 'am' else an_en}", callback_data="ist:anim:next"),
+                InlineKeyboardButton(text="👉", callback_data="ist:anim:next"),
+            ],
+            [
+                InlineKeyboardButton(text=f"{bg_icon} {bg_lbl}", callback_data="ist:bg:tog"),
+                InlineKeyboardButton(text=f"{sh_icon} {sh_lbl}", callback_data="ist:sh:tog"),
+                InlineKeyboardButton(text=cap_lbl, callback_data="ist:cap:ask"),
+            ],
+            [
+                InlineKeyboardButton(text=f"{opts.emoji} Emoji", callback_data="ist:em:pick"),
                 InlineKeyboardButton(text=out_lbl, callback_data="ist:out:tog"),
+                InlineKeyboardButton(text="🧩 Grid" if lang == "en" else "🧩 ግሪድ", callback_data="ist:grid"),
             ],
             [
                 InlineKeyboardButton(text=build_lbl, callback_data="ist:build"),
-                InlineKeyboardButton(text="🧩 Grid Split" if lang == "en" else "🧩 ግሪድ", callback_data="ist:grid"),
             ],
         ]
     )
+
+
+def image_emoji_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
+    from .image_studio import EMOJI_CHOICES
+
+    rows: list[list[InlineKeyboardButton]] = []
+    for i in range(0, len(EMOJI_CHOICES), 5):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=("✓" if em == current else "") + em,
+                    callback_data=f"ist:em:set:{em}",
+                )
+                for em in EMOJI_CHOICES[i : i + 5]
+            ]
+        )
+    rows.append([InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ ተመለስ", callback_data="ist:back")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)

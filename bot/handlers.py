@@ -30,13 +30,15 @@ from .effects import (
 )
 from .i18n import tr
 from .image_studio import (
+    EMOJI_CHOICES,
+    IMG_ANIMS,
     IMG_BORDERS,
     IMG_FILTERS,
     IMG_STYLES,
     ImageDraftOptions,
     build_image_pack_tile,
     load_user_image_bytes,
-    render_image_preview_bytes,
+    render_image_preview_gif,
     save_user_image_bytes,
 )
 from .keyboards import (
@@ -48,6 +50,7 @@ from .keyboards import (
     confirm_delete_kb,
     fmt_picker_kb,
     font_picker_kb,
+    image_emoji_picker_kb,
     image_studio_kb,
     main_menu_kb,
     merge_picker_kb,
@@ -535,29 +538,38 @@ def build_router(
                 "⚠️ Send a photo or image first." if lang == "en" else "⚠️ መጀመሪያ ፎቶ ወይም ምስል ይላኩ።"
             )
             return
-        preview = await asyncio.to_thread(render_image_preview_bytes, raw, opts)
-        caption = (
-            "🖼 <b>Image → Sticker Studio</b>\n"
-            "<i>Choose style, border, filter, BG remove, then tap Create!</i>"
-            if lang == "en"
-            else "🖼 <b>ምስል → Sticker ስቱዲዮ</b>\n"
-            "<i>ቅርጽ፣ ጠርዝ፣ ፊልተር እና BG Remove መርጠው «ፍጠር» ይጫኑ!</i>"
-        )
+        gif_bytes = await asyncio.to_thread(render_image_preview_gif, raw, opts, renderer.fonts)
+        an_em, an_en, an_am = IMG_ANIMS.get(opts.anim, IMG_ANIMS["shine"])
+        st_em, st_en, st_am = IMG_STYLES.get(opts.style, IMG_STYLES["diamond"])
+        cap_line = f"\n✍️ <code>{html.escape(opts.caption)}</code>" if opts.caption else ""
+        if lang == "am":
+            caption = (
+                f"🎬 <b>ምስል → Sticker Studio (Live GIF)</b>\n"
+                f"<blockquote>{st_em} <b>{st_am}</b> · {an_em} <b>{an_am}</b> · {opts.emoji} "
+                f"{'512px Sticker' if opts.output == 'sticker' else '100px Emoji'}{cap_line}</blockquote>"
+            )
+        else:
+            caption = (
+                f"🎬 <b>Image → Sticker Studio (Live GIF)</b>\n"
+                f"<blockquote>{st_em} <b>{st_en}</b> · {an_em} <b>{an_en}</b> · {opts.emoji} "
+                f"{'512px Sticker' if opts.output == 'sticker' else '100px Emoji'}{cap_line}</blockquote>"
+            )
         kb = image_studio_kb(lang, opts)
-        media_file = BufferedInputFile(preview, filename="sticker_preview.png")
-        if edit_existing and target_message.photo:
+        media_file = BufferedInputFile(gif_bytes, filename="sticker_preview.gif")
+        if edit_existing and (target_message.animation or target_message.photo or target_message.document):
             try:
                 await target_message.edit_media(
-                    media=InputMediaPhoto(media=media_file, caption=caption),
+                    media=InputMediaAnimation(media=media_file, caption=caption),
                     reply_markup=kb,
                 )
                 return
-            except TelegramBadRequest:
+            except TelegramBadRequest as exc:
+                logger.debug("image GIF edit_media fallback: %s", exc)
                 try:
                     await target_message.delete()
                 except TelegramBadRequest:
                     pass
-        await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
+        await target_message.answer_animation(media_file, caption=caption, reply_markup=kb)
 
     async def _open_image_studio(message: Message, bot: Bot, file_id: str) -> None:
         uid = message.from_user.id
@@ -627,6 +639,18 @@ def build_router(
             updated = RenderOptions(**{**draft.__dict__, "color": parsed.key})
             await db.save_draft(uid, updated)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
+            return
+
+        if pending and pending.startswith("img_caption:"):
+            opts = ImageDraftOptions.from_json(pending.split(":", 1)[1])
+            opts.caption = "" if raw in ("-", "clear", "none", "0") else raw[:40]
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            wait_msg = await message.answer("⏳ Updating GIF…" if prefs.lang == "en" else "⏳ GIF እየታደሰ ነው…")
+            try:
+                await _send_or_update_image_preview(message, uid, prefs.lang, opts, edit_existing=False)
+                await wait_msg.delete()
+            except Exception as exc:
+                await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
             return
 
         if pending == "title":
@@ -716,12 +740,55 @@ def build_router(
             await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
             return
 
+        if action == "anim":
+            opts.anim = _step_key(list(IMG_ANIMS.keys()), opts.anim, parts[2])
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer()
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            return
+
         if action == "bg":
             opts.bg_remove = not opts.bg_remove
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer("BG Remove ON" if opts.bg_remove else "BG Remove OFF")
             await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
             return
+
+        if action == "sh":
+            opts.shadow = not opts.shadow
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer("Shadow ON" if opts.shadow else "Shadow OFF")
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            return
+
+        if action == "cap" and len(parts) > 2 and parts[2] == "ask":
+            await db.set_pending_action(uid, f"img_caption:{opts.to_json()}")
+            await callback.answer()
+            prompt = (
+                "✍️ <b>Send caption text for your sticker</b> (English/Amharic, max 40 chars):\n<i>Send <code>-</code> to remove the caption.</i>"
+                if lang == "en"
+                else "✍️ <b>ለStickerዎ ጽሁፍ ይላኩ</b> (አማርኛ/English፣ እስከ 40 ፊደል):\n<i>ለማጥፋት <code>-</code> ይላኩ።</i>"
+            )
+            await callback.message.answer(prompt, reply_markup=cancel_kb(lang))
+            return
+
+        if action == "em":
+            if len(parts) > 2 and parts[2] == "pick":
+                await callback.answer()
+                await _safe_edit_markup(
+                    callback.message,
+                    "Choose trigger emoji:" if lang == "en" else "የSticker Emoji ይምረጡ፦",
+                    image_emoji_picker_kb(lang, opts.emoji),
+                )
+                return
+            if len(parts) > 3 and parts[2] == "set":
+                em = parts[3]
+                if em in EMOJI_CHOICES:
+                    opts.emoji = em
+                await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+                await callback.answer(opts.emoji)
+                await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+                return
 
         if action == "out":
             opts.output = "emoji" if opts.output == "sticker" else "sticker"
@@ -733,7 +800,8 @@ def build_router(
         if action == "back":
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=False)
+            is_anim_msg = bool(callback.message.animation or callback.message.photo or callback.message.document)
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=is_anim_msg)
             return
 
         if action == "grid":
@@ -753,7 +821,7 @@ def build_router(
                 "⏳ Creating Custom Emoji Pack…" if is_emoji else "⏳ Creating Sticker Pack…"
             )
             try:
-                tile = await asyncio.to_thread(build_image_pack_tile, raw, opts)
+                tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
                 stype = "custom_emoji" if is_emoji else "regular"
                 st_name = IMG_STYLES[opts.style][1]
                 pack_title = build_pack_title(
@@ -789,7 +857,8 @@ def build_router(
                 await send_with_effect(
                     callback.message,
                     f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
-                    f"<blockquote>🎨 Style: <b>{st_name}</b> ({'100×100 Custom Emoji' if is_emoji else '512×512 Sticker'})\n"
+                    f"<blockquote>🎨 Style: <b>{st_name}</b> · {opts.emoji} "
+                    f"({'100×100 Custom Emoji' if is_emoji else '512×512 Sticker'})\n"
                     f"🔗 {link}</blockquote>",
                     effect_id=EFFECT_CONFETTI,
                     reply_markup=kb,
