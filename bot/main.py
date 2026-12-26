@@ -51,12 +51,15 @@ async def _start_health_server(port: int, bot_info: dict[str, str]) -> web.AppRu
         return web.Response(text=html_page, content_type="text/html")
 
     async def health(_request: web.Request) -> web.Response:
+        from .mp4_preview import MP4_AVAILABLE
+
         return web.json_response(
             {
                 "ok": True,
                 "service": "emoji-title-bot",
                 "bot": bot_info.get("username") or "starting",
                 "db": bot_info.get("db") or "sqlite",
+                "mp4_preview": MP4_AVAILABLE,
             }
         )
 

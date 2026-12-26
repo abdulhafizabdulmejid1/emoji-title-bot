@@ -38,7 +38,7 @@ from .image_studio import (
     ImageDraftOptions,
     build_image_pack_tile,
     load_user_image_bytes,
-    render_image_preview_gif,
+    render_image_preview_media,
     save_user_image_bytes,
 )
 from .keyboards import (
@@ -64,7 +64,7 @@ from .keyboards import (
     style_picker_kb,
     tiles_picker_kb,
 )
-from .loader import get_image_loader_gif, get_text_loader_gif
+from .loader import get_image_loader_media, get_text_loader_media
 from .presets import (
     ANIMATIONS,
     FONTS,
@@ -174,31 +174,45 @@ async def _send_or_update_preview(
         my_seq = _preview_seq.get(uid, 0) + 1
         _preview_seq[uid] = my_seq
 
-    # Step 1 (instant ~0.1s): show Diamond spinner GIF + updated button label just like @EmojiTitleBot!
+    # Step 1 (instant ~0.1s): show Diamond spinner MP4/GIF + updated button label!
     dark_bg = opts.style == "adaptive" or opts.color == "white" or opts.style in ("neon", "luxury")
     can_edit = edit_existing and bool(target_message.photo or target_message.animation or target_message.document)
     if can_edit:
         try:
-            loader_file = BufferedInputFile(get_text_loader_gif(dark=dark_bg), filename="loading.gif")
+            lm = get_text_loader_media(dark=dark_bg)
+            loader_file = BufferedInputFile(lm.data, filename=lm.filename)
             await target_message.edit_media(
-                media=InputMediaAnimation(media=loader_file, caption=caption),
+                media=InputMediaAnimation(
+                    media=loader_file,
+                    caption=caption,
+                    width=lm.width,
+                    height=lm.height,
+                    duration=lm.duration,
+                ),
                 reply_markup=kb,
             )
         except TelegramBadRequest as exc:
             logger.debug("loader edit_media skipped: %s", exc)
 
-    # Step 2 (~1.5-2.5s): render the fresh animated GIF and swap it in-place
+    # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) and swap it in-place
     res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
     if uid is not None and _preview_seq.get(uid) != my_seq:
         return  # Newer tap arrived — skip stale frame!
 
-    filename = "preview.gif" if res.preview_is_gif else "preview.png"
+    pm = res.preview_media
+    filename = pm.filename if pm is not None else ("preview.gif" if res.preview_is_gif else "preview.png")
     media_file = BufferedInputFile(res.preview_bytes, filename=filename)
 
     if can_edit:
         try:
             media = (
-                InputMediaAnimation(media=media_file, caption=caption)
+                InputMediaAnimation(
+                    media=media_file,
+                    caption=caption,
+                    width=pm.width if pm else None,
+                    height=pm.height if pm else None,
+                    duration=pm.duration if pm else None,
+                )
                 if res.preview_is_gif
                 else InputMediaPhoto(media=media_file, caption=caption)
             )
@@ -212,7 +226,14 @@ async def _send_or_update_preview(
                 pass
 
     if res.preview_is_gif:
-        await target_message.answer_animation(media_file, caption=caption, reply_markup=kb)
+        await target_message.answer_animation(
+            media_file,
+            caption=caption,
+            reply_markup=kb,
+            width=pm.width if pm else None,
+            height=pm.height if pm else None,
+            duration=pm.duration if pm else None,
+        )
     else:
         await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
 
@@ -604,27 +625,40 @@ def build_router(
         _preview_seq[uid] = my_seq
 
         can_edit = edit_existing and bool(target_message.animation or target_message.photo or target_message.document)
-        # Step 1 (instant ~0.1s): show Diamond spinner GIF + updated button labels!
+        # Step 1 (instant ~0.1s): show Diamond spinner MP4/GIF + updated button labels!
         if can_edit:
             try:
-                loader_file = BufferedInputFile(get_image_loader_gif(), filename="loading.gif")
+                lm = get_image_loader_media()
+                loader_file = BufferedInputFile(lm.data, filename=lm.filename)
                 await target_message.edit_media(
-                    media=InputMediaAnimation(media=loader_file, caption=caption),
+                    media=InputMediaAnimation(
+                        media=loader_file,
+                        caption=caption,
+                        width=lm.width,
+                        height=lm.height,
+                        duration=lm.duration,
+                    ),
                     reply_markup=kb,
                 )
             except TelegramBadRequest as exc:
                 logger.debug("image loader edit_media skipped: %s", exc)
 
-        # Step 2 (~1.5-2.5s): render the fresh animated GIF and replace the loader in-place
-        gif_bytes = await asyncio.to_thread(render_image_preview_gif, raw, opts, renderer.fonts)
+        # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) and replace the loader in-place
+        pm = await asyncio.to_thread(render_image_preview_media, raw, opts, renderer.fonts)
         if _preview_seq.get(uid) != my_seq:
             return  # Newer tap arrived — skip stale frame!
 
-        media_file = BufferedInputFile(gif_bytes, filename="sticker_preview.gif")
+        media_file = BufferedInputFile(pm.data, filename=pm.filename)
         if can_edit:
             try:
                 await target_message.edit_media(
-                    media=InputMediaAnimation(media=media_file, caption=caption),
+                    media=InputMediaAnimation(
+                        media=media_file,
+                        caption=caption,
+                        width=pm.width,
+                        height=pm.height,
+                        duration=pm.duration,
+                    ),
                     reply_markup=kb,
                 )
                 return
@@ -634,7 +668,14 @@ def build_router(
                     await target_message.delete()
                 except TelegramBadRequest:
                     pass
-        await target_message.answer_animation(media_file, caption=caption, reply_markup=kb)
+        await target_message.answer_animation(
+            media_file,
+            caption=caption,
+            reply_markup=kb,
+            width=pm.width,
+            height=pm.height,
+            duration=pm.duration,
+        )
 
     async def _open_image_studio(message: Message, bot: Bot, file_id: str) -> None:
         uid = message.from_user.id

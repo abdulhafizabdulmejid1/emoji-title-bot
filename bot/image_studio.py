@@ -25,6 +25,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from .config import BASE_DIR
 from .fonts import FontManager
+from .mp4_preview import PreviewMedia, encode_preview_animation
 from .renderer import RenderedEmoji, _image_to_png_bytes
 
 DRAFT_DIR = BASE_DIR / "data" / "img_drafts"
@@ -618,45 +619,43 @@ def render_image_sticker(
     return composed
 
 
-def render_image_preview_gif(
+def render_image_preview_media(
     raw_bytes: bytes,
     opts: ImageDraftOptions,
     fonts: FontManager | None = None,
-) -> bytes:
-    """ALWAYS return a silky animated GIF preview so `edit_media(InputMediaAnimation)` updates seamlessly."""
+) -> PreviewMedia:
+    """Return silent faststart H.264 MP4 (auto-plays instantly in Telegram!) or GIF fallback."""
     base = render_image_sticker(raw_bytes, opts, target_size=PREVIEW_SIZE, fonts=fonts)
     bg = _make_checkerboard_bg(PREVIEW_SIZE)
-    frames: list[Image.Image] = []
 
     if opts.anim == "none":
-        # Emit a clean 2-frame static GIF so Telegram treats it identically as an Animation container
         comp = bg.copy()
         comp.alpha_composite(base)
-        p = comp.convert("RGB").quantize(colors=160, method=Image.Quantize.MEDIANCUT)
-        frames = [p, p.copy()]
-        buf = io.BytesIO()
-        frames[0].save(buf, format="GIF", save_all=True, append_images=frames[1:], duration=500, loop=0, optimize=True)
-        return buf.getvalue()
+        rgb = comp.convert("RGB")
+        return encode_preview_animation([rgb, rgb], frame_duration_ms=500, stem="sticker_preview", gif_colors=160)
 
+    rgb_frames: list[Image.Image] = []
     for i in range(GIF_FRAMES):
         phase = i / GIF_FRAMES
         fg = _render_anim_frame(base, opts.anim, phase, PREVIEW_SIZE)
         comp = bg.copy()
         comp.alpha_composite(fg)
-        frames.append(comp.convert("RGB").quantize(colors=140, method=Image.Quantize.MEDIANCUT))
+        rgb_frames.append(comp.convert("RGB"))
 
-    buf = io.BytesIO()
-    frames[0].save(
-        buf,
-        format="GIF",
-        save_all=True,
-        append_images=frames[1:],
-        duration=GIF_DURATION_MS,
-        loop=0,
-        optimize=True,
-        disposal=2,
+    return encode_preview_animation(
+        rgb_frames,
+        frame_duration_ms=GIF_DURATION_MS,
+        stem="sticker_preview",
+        gif_colors=140,
     )
-    return buf.getvalue()
+
+
+def render_image_preview_gif(
+    raw_bytes: bytes,
+    opts: ImageDraftOptions,
+    fonts: FontManager | None = None,
+) -> bytes:
+    return render_image_preview_media(raw_bytes, opts, fonts=fonts).data
 
 
 def build_image_pack_tile(

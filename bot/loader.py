@@ -1,18 +1,18 @@
-"""Tiny pre-cached animated Diamond spinner GIFs for instant 2-step preview loading.
+"""Tiny pre-cached animated Diamond spinner previews for instant 2-step preview loading.
 
-Generated once in memory (< 15 KB total, 0 runtime CPU cost) so every button tap in
-Text->Emoji and Image->Sticker studios immediately shows a sleek spinner + updated
-button label while the real animated GIF renders (~1.5-2.5s) and replaces itself in-place.
+Encodes as silent faststart H.264 MP4 when `ffmpeg` is available (instant auto-play in Telegram,
+~6-10 KB!) with automatic GIF89a fallback. Generated once in memory (0 runtime CPU cost).
 """
 from __future__ import annotations
 
-import io
 from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
+from .mp4_preview import PreviewMedia, encode_preview_animation
 
-def _build_spinner_gif(width: int, height: int, dark: bool = False) -> bytes:
+
+def _build_spinner_media(width: int, height: int, dark: bool = False) -> PreviewMedia:
     frames: list[Image.Image] = []
     n_frames = 12
     scale = 2
@@ -32,27 +32,16 @@ def _build_spinner_gif(width: int, height: int, dark: bool = False) -> bytes:
         dr.ellipse(bbox, outline=track_rgb, width=lw)
         start = (i * (360 / n_frames)) - 90
         dr.arc(bbox, start=start, end=start + 108, fill=arc_rgb, width=lw)
-        small = im.resize((width, height), Image.Resampling.LANCZOS)
-        frames.append(small.quantize(colors=64, method=Image.Quantize.MEDIANCUT))
+        frames.append(im.resize((width, height), Image.Resampling.LANCZOS))
 
-    buf = io.BytesIO()
-    frames[0].save(
-        buf,
-        format="GIF",
-        save_all=True,
-        append_images=frames[1:],
-        duration=75,
-        loop=0,
-        optimize=True,
-    )
-    return buf.getvalue()
+    return encode_preview_animation(frames, frame_duration_ms=75, stem="loading", gif_colors=64)
 
 
 @lru_cache(maxsize=4)
-def get_text_loader_gif(dark: bool = False) -> bytes:
-    return _build_spinner_gif(420, 200, dark=dark)
+def get_text_loader_media(dark: bool = False) -> PreviewMedia:
+    return _build_spinner_media(420, 200, dark=dark)
 
 
 @lru_cache(maxsize=2)
-def get_image_loader_gif() -> bytes:
-    return _build_spinner_gif(260, 260, dark=False)
+def get_image_loader_media() -> PreviewMedia:
+    return _build_spinner_media(240, 240, dark=False)

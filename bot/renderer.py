@@ -26,6 +26,7 @@ except ImportError:
     TGS_AVAILABLE = False
 
 from .fonts import FontManager
+from .mp4_preview import PreviewMedia, encode_preview_animation
 from .presets import ColorPalette, RenderOptions, hex_to_rgb, resolve_palette
 
 TILE_SIZE = 100
@@ -58,6 +59,7 @@ class RenderResult:
     tile_count: int
     width_tiles: int
     height_tiles: int
+    preview_media: PreviewMedia | None = None
 
 
 def _apply_case(text: str, uppercase: bool, lowercase: bool) -> str:
@@ -809,7 +811,7 @@ def _make_static_preview(banner_rgba: Image.Image, tile_px: int = TILE_SIZE, dar
     return _image_to_png_bytes(card.convert("RGB"))
 
 
-def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bool = False) -> bytes:
+def _make_gif_preview_media(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bool = False) -> PreviewMedia:
     sample = frames_rgba[::step]
     bw, bh = sample[0].size
     pad_x, pad_y = 40, 32
@@ -820,22 +822,16 @@ def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bo
     bg_color = (11, 18, 32, 255) if dark_bg else (255, 255, 255, 255)
     ox = (pw - bw) // 2
     oy = (ph - bh) // 2
-    gif_frames: list[Image.Image] = []
+    rgb_frames: list[Image.Image] = []
     for fr in sample:
         card = Image.new("RGBA", (pw, ph), bg_color)
         card.alpha_composite(fr, (ox, oy))
-        gif_frames.append(card.convert("RGB").quantize(colors=128))
-    buf = io.BytesIO()
-    gif_frames[0].save(
-        buf,
-        format="GIF",
-        save_all=True,
-        append_images=gif_frames[1:],
-        duration=180,  # Ultra-slow calm ~2.9s loop while encoding fast (~1.5-2s)!
-        loop=0,
-        optimize=True,
-    )
-    return buf.getvalue()
+        rgb_frames.append(card.convert("RGB"))
+    return encode_preview_animation(rgb_frames, frame_duration_ms=180, stem="preview", gif_colors=128)
+
+
+def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bool = False) -> bytes:
+    return _make_gif_preview_media(frames_rgba, step=step, dark_bg=dark_bg).data
 
 
 def _compose_letters_preview(tiles_img: list[Image.Image]) -> Image.Image:
@@ -942,40 +938,34 @@ class EmojiRenderer:
                     f.resize((480, max(54, int(sheet.height * ratio))), Image.Resampling.BILINEAR)
                     for f in anim_frames
                 ]
+            pm = _make_gif_preview_media(anim_frames, step=1, dark_bg=dark_bg)
             return RenderResult(
                 tiles=[],
-                preview_bytes=_make_gif_preview(anim_frames, step=1, dark_bg=dark_bg),
+                preview_bytes=pm.data,
                 preview_is_gif=True,
                 needs_repainting=needs_repaint,
                 sticker_format=sticker_fmt,
                 tile_count=self.estimate_count(opts),
                 width_tiles=cols,
                 height_tiles=rows,
+                preview_media=pm,
             )
 
         preview_scaled = sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS)
         static_png = _make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2, dark_bg=dark_bg)
         with Image.open(io.BytesIO(static_png)) as card_im:
-            q_im = card_im.convert("RGB").quantize(colors=160, method=Image.Quantize.MEDIANCUT)
-            gif_buf = io.BytesIO()
-            q_im.save(
-                gif_buf,
-                format="GIF",
-                save_all=True,
-                append_images=[q_im.copy()],
-                duration=500,
-                loop=0,
-                optimize=True,
-            )
+            rgb_card = card_im.convert("RGB")
+            pm = encode_preview_animation([rgb_card, rgb_card], frame_duration_ms=500, stem="preview", gif_colors=160)
         return RenderResult(
             tiles=[],
-            preview_bytes=gif_buf.getvalue(),
+            preview_bytes=pm.data,
             preview_is_gif=True,
             needs_repainting=needs_repaint,
             sticker_format=sticker_fmt,
             tile_count=self.estimate_count(opts),
             width_tiles=cols,
             height_tiles=rows,
+            preview_media=pm,
         )
 
     def render_pack_assets(

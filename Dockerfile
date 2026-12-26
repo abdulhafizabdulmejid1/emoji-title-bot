@@ -4,8 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860
 
-# Install Ethiopic, Latin, Arabic, and Symbol fonts for crisp cross-language rendering
+# Install Ethiopic, Latin, Arabic, Symbol fonts + ffmpeg for instant auto-playing MP4 GIF previews
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
     fonts-dejavu-core \
     fonts-liberation \
     fonts-noto-core \
