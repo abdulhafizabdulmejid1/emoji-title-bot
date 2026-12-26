@@ -459,7 +459,7 @@ def build_router(
         await db.set_pending_action(uid, "import")
         await message.answer(tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
 
-    @router.message(Command("merge"))
+    @router.message(Command("merge", "join"))
     async def cmd_merge(message: Message, bot: Bot) -> None:
         if not await guard_message(message):
             return
