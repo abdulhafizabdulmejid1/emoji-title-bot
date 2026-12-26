@@ -354,30 +354,52 @@ def photo_grid_kb(lang: str) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text=f"{c}×{r}", callback_data=f"img:{c}:{r}") for c, r in grids[i : i + 4]]
         for i in range(0, len(grids), 4)
     ]
+    rows.append([InlineKeyboardButton(text="⬅️ Back to Studio" if lang == "en" else "⬅️ ወደ ስቱዲዮ", callback_data="ist:back")])
     rows.append([InlineKeyboardButton(text=tr(lang, "btn_cancel"), callback_data="nav:cancel")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def icons_menu_kb(lang: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="💰 JOIN BIRR Logo (6)", callback_data="ic:show:joinbirr")],
-            [InlineKeyboardButton(text="💱 Crypto & Exchangers (12 Real Logos)", callback_data="ic:show:crypto")],
-            [InlineKeyboardButton(text="📈 P2P Trading & Escrow 3D (12)", callback_data="ic:show:trading")],
-            [InlineKeyboardButton(text="🤖 Bot Developer 3D (12)", callback_data="ic:show:botdev")],
-            [InlineKeyboardButton(text="📢 Channel Owner 3D (12)", callback_data="ic:show:channel")],
-        ]
+def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
+    from .image_studio import IMG_BORDERS, IMG_FILTERS, IMG_STYLES
+
+    st_em, st_en, st_am = IMG_STYLES.get(opts.style, IMG_STYLES["rounded"])
+    bd_em, bd_en, _ = IMG_BORDERS.get(opts.border, IMG_BORDERS["diamond"])
+    fl_em, fl_en, fl_am = IMG_FILTERS.get(opts.flt, IMG_FILTERS["none"])
+    bg_lbl = ("✅ BG Remove: ON" if opts.bg_remove else "⬜ BG Remove: OFF") if lang == "en" else (
+        "✅ ዳራ አጥፋ: ON" if opts.bg_remove else "⬜ ዳራ አጥፋ: OFF"
     )
-
-
-def icon_preview_kb(lang: str, icon_key: str) -> InlineKeyboardMarkup:
+    out_lbl = (
+        ("🏷 Sticker 512px" if opts.output == "sticker" else "💎 Emoji 100px")
+    )
+    build_lbl = (
+        ("✅ Create Sticker" if opts.output == "sticker" else "✅ Create Emoji Pack")
+        if lang == "en"
+        else ("✅ Sticker ፍጠር" if opts.output == "sticker" else "✅ Emoji ፓክ ፍጠር")
+    )
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="💎 Create Custom Emoji Pack (100×100)", callback_data=f"ic:emoji:{icon_key}")],
-            [InlineKeyboardButton(text="🏷 Create Sticker Pack (512×512)", callback_data=f"ic:sticker:{icon_key}")],
             [
-                InlineKeyboardButton(text="🔤 Text Banner Instead", callback_data=f"ic:text:{icon_key}"),
-                InlineKeyboardButton(text="🗂 All Icons", callback_data="ic:menu"),
+                InlineKeyboardButton(text="👈", callback_data="ist:style:prev"),
+                InlineKeyboardButton(text=f"{st_em} {st_am if lang == 'am' else st_en}", callback_data="ist:style:next"),
+                InlineKeyboardButton(text="👉", callback_data="ist:style:next"),
+            ],
+            [
+                InlineKeyboardButton(text="👈", callback_data="ist:border:prev"),
+                InlineKeyboardButton(text=f"{bd_em} {bd_en}", callback_data="ist:border:next"),
+                InlineKeyboardButton(text="👉", callback_data="ist:border:next"),
+            ],
+            [
+                InlineKeyboardButton(text="👈", callback_data="ist:flt:prev"),
+                InlineKeyboardButton(text=f"{fl_em} {fl_am if lang == 'am' else fl_en}", callback_data="ist:flt:next"),
+                InlineKeyboardButton(text="👉", callback_data="ist:flt:next"),
+            ],
+            [
+                InlineKeyboardButton(text=bg_lbl, callback_data="ist:bg:tog"),
+                InlineKeyboardButton(text=out_lbl, callback_data="ist:out:tog"),
+            ],
+            [
+                InlineKeyboardButton(text=build_lbl, callback_data="ist:build"),
+                InlineKeyboardButton(text="🧩 Grid Split" if lang == "en" else "🧩 ግሪድ", callback_data="ist:grid"),
             ],
         ]
     )

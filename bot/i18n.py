@@ -160,7 +160,6 @@ STRINGS: dict[str, dict[str, str]] = {
             "<blockquote expandable><b>ትእዛዞች፦</b>\n"
             "/start — ዋና ማውጫ\n"
             "/create — አዲስ animated custom emoji ፍጠር\n"
-            "/icons — JOIN BIRR፣ Crypto፣ Trading፣ BotDev፣ Channel 3D\n"
             "/import — <code>t.me/addemoji/...</code> ፓክ አስገባ\n"
             "/merge — 2+ ፓኮችን አዋህድ (artwork ሳይቀየር)\n"
             "/my_emoji — ፓኮች፣ Emoji IDs & Share\n"
@@ -170,7 +169,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "• <b>Uppercase / lowercase / 123 / !@# / አማርኛ</b> ይደገፋሉ\n"
             "• <b>TGS (60fps Vector)</b>፣ <b>Static PNG</b> እና <b>WEBM</b>\n"
             "• Adaptive Color (<code>needs_repainting</code>) ይደገፋል\n"
-            "• ፎቶ በመላክ ወደ ግሪድ ኢሞጂ ይከፋፈላል</blockquote>"
+            "• <b>ፎቶ / ምስል በመላክ</b> style፣ border፣ filter፣ background removal መርጠው ወደ <b>Sticker</b> ወይም <b>Custom Emoji</b> ይቀይሩ!</blockquote>"
         ),
         "styles_overview": (
             "💎 <b>ቅጦች፣ ቀለሞች & አኒሜሽኖች</b>\n\n"
@@ -352,7 +351,6 @@ STRINGS: dict[str, dict[str, str]] = {
             "<blockquote expandable><b>Commands:</b>\n"
             "/start — Main menu\n"
             "/create — Create animated custom emoji\n"
-            "/icons — JOIN BIRR, Crypto, Trading, BotDev, Channel 3D\n"
             "/import — Import a <code>t.me/addemoji/</code> pack\n"
             "/merge — Merge 2+ packs losslessly\n"
             "/my_emoji — Manage packs, Emoji IDs & Share\n"
@@ -362,7 +360,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "• Supports <b>UPPER, lower, 123, symbols & Amharic</b>\n"
             "• <b>TGS (60fps Vector)</b>, <b>Static PNG</b> & <b>WEBM</b>\n"
             "• Adaptive Color (<code>needs_repainting</code>)\n"
-            "• Send any photo to split it into a custom emoji grid</blockquote>"
+            "• Send any <b>photo/image</b> to restyle it (circle, rounded, Diamond Glow, cutout, filters, BG remove) into a <b>Sticker</b> or <b>Custom Emoji</b>!</blockquote>"
         ),
         "styles_overview": (
             "💎 <b>Styles, Colors & Animations</b>\n\n"

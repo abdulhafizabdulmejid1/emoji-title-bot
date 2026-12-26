@@ -103,7 +103,6 @@ async def run_bot() -> None:
         await bot.set_my_commands(
             [
                 BotCommand(command="start", description="Start / Simple text-to-emoji"),
-                BotCommand(command="icons", description="Real icons: JOIN BIRR, Crypto, Trading, BotDev, Channel"),
                 BotCommand(command="create", description="Create emoji banner / ኢሞጂ ፍጠር"),
                 BotCommand(command="import", description="Import t.me/addemoji pack"),
                 BotCommand(command="merge", description="Merge 2+ emoji packs"),

@@ -29,7 +29,16 @@ from .effects import (
     send_with_effect,
 )
 from .i18n import tr
-from .icon_library import ICON_PACKS, build_icon_pack_assets, find_icon_pack_key
+from .image_studio import (
+    IMG_BORDERS,
+    IMG_FILTERS,
+    IMG_STYLES,
+    ImageDraftOptions,
+    build_image_pack_tile,
+    load_user_image_bytes,
+    render_image_preview_bytes,
+    save_user_image_bytes,
+)
 from .keyboards import (
     anim_picker_kb,
     append_picker_kb,
@@ -39,8 +48,7 @@ from .keyboards import (
     confirm_delete_kb,
     fmt_picker_kb,
     font_picker_kb,
-    icon_preview_kb,
-    icons_menu_kb,
+    image_studio_kb,
     main_menu_kb,
     merge_picker_kb,
     mode_picker_kb,
@@ -357,15 +365,6 @@ def build_router(
                 reply_markup=cancel_kb(prefs.lang),
             )
             return
-        if payload == "icons":
-            await send_with_effect(
-                message,
-                "🗂 <b>Real Icon Packs (Exchangers, Bot Devs, Channel Owners & JOIN BIRR)</b>\n"
-                "Tap a pack below, or send a keyword (<code>crypto</code>, <code>trading</code>, <code>botdev</code>, <code>channel</code>, <code>joinbirr</code>):",
-                effect_id=EFFECT_FIRE,
-                reply_markup=icons_menu_kb(prefs.lang),
-            )
-            return
         if prefs.lang == "am":
             welcome = (
                 f"👋 ሰላም! እኔ <b>@{bot_username}</b> ነኝ። "
@@ -424,34 +423,6 @@ def build_router(
         packs = await db.list_packs(uid)
         await _set_merge_selection(uid, set())
         await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=merge_picker_kb(prefs.lang, packs, set()))
-
-    @router.message(Command("icons", "icon"))
-    async def cmd_icons(message: Message) -> None:
-        if not await guard_message(message):
-            return
-        uid = message.from_user.id
-        prefs = await db.ensure_user(uid)
-        parts = (message.text or "").split(maxsplit=1)
-        if len(parts) > 1:
-            key = find_icon_pack_key(parts[1])
-            if key:
-                wait_msg = await message.answer("⏳ Fetching real icon artwork…")
-                try:
-                    spec, tiles, preview = await build_icon_pack_assets(key, as_sticker=False)
-                    await wait_msg.delete()
-                    await message.answer_photo(
-                        BufferedInputFile(preview, filename=f"{key}_icons.png"),
-                        caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> ({len(tiles)} icons)\n{html.escape(spec.description)}",
-                        reply_markup=icon_preview_kb(prefs.lang, key),
-                    )
-                except Exception as exc:
-                    await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
-                return
-        await message.answer(
-            "🗂 <b>Real Icon Packs (Exchangers, Bot Devs, Channel Owners & JOIN BIRR)</b>\n"
-            "Tap a pack below, or send a keyword (<code>crypto</code>, <code>trading</code>, <code>botdev</code>, <code>channel</code>, <code>joinbirr</code>):",
-            reply_markup=icons_menu_kb(prefs.lang),
-        )
 
     @router.message(Command("effect", "effects", "fx"))
     async def cmd_effect(message: Message) -> None:
@@ -551,14 +522,71 @@ def build_router(
         users, packs, emojis = await db.stats()
         await message.answer(tr(prefs.lang, "stats_text", users=users, packs=packs, emojis=emojis))
 
-    @router.message(F.photo)
-    async def on_photo(message: Message) -> None:
-        if not await guard_message(message):
+    async def _send_or_update_image_preview(
+        target_message: Message,
+        uid: int,
+        lang: str,
+        opts: ImageDraftOptions,
+        edit_existing: bool = False,
+    ) -> None:
+        raw = await asyncio.to_thread(load_user_image_bytes, uid)
+        if not raw:
+            await target_message.answer(
+                "⚠️ Send a photo or image first." if lang == "en" else "⚠️ መጀመሪያ ፎቶ ወይም ምስል ይላኩ።"
+            )
             return
+        preview = await asyncio.to_thread(render_image_preview_bytes, raw, opts)
+        caption = (
+            "🖼 <b>Image → Sticker Studio</b>\n"
+            "<i>Choose style, border, filter, BG remove, then tap Create!</i>"
+            if lang == "en"
+            else "🖼 <b>ምስል → Sticker ስቱዲዮ</b>\n"
+            "<i>ቅርጽ፣ ጠርዝ፣ ፊልተር እና BG Remove መርጠው «ፍጠር» ይጫኑ!</i>"
+        )
+        kb = image_studio_kb(lang, opts)
+        media_file = BufferedInputFile(preview, filename="sticker_preview.png")
+        if edit_existing and target_message.photo:
+            try:
+                await target_message.edit_media(
+                    media=InputMediaPhoto(media=media_file, caption=caption),
+                    reply_markup=kb,
+                )
+                return
+            except TelegramBadRequest:
+                try:
+                    await target_message.delete()
+                except TelegramBadRequest:
+                    pass
+        await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
+
+    async def _open_image_studio(message: Message, bot: Bot, file_id: str) -> None:
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
-        await db.set_pending_action(uid, f"photo:{message.photo[-1].file_id}")
-        await message.answer(tr(prefs.lang, "photo_menu"), reply_markup=photo_grid_kb(prefs.lang))
+        wait_msg = await message.answer("⏳ Loading image…" if prefs.lang == "en" else "⏳ ምስሉን እያዘጋጀሁ ነው…")
+        try:
+            tg_file = await bot.get_file(file_id)
+            buf = io.BytesIO()
+            await bot.download_file(tg_file.file_path, destination=buf)
+            await asyncio.to_thread(save_user_image_bytes, uid, buf.getvalue())
+            opts = ImageDraftOptions()
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await wait_msg.delete()
+            await _send_or_update_image_preview(message, uid, prefs.lang, opts, edit_existing=False)
+        except Exception as exc:
+            logger.exception("Image load failed for user %d", uid)
+            await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+
+    @router.message(F.photo)
+    async def on_photo(message: Message, bot: Bot) -> None:
+        if not await guard_message(message):
+            return
+        await _open_image_studio(message, bot, message.photo[-1].file_id)
+
+    @router.message(F.document & F.document.mime_type.startswith("image/"))
+    async def on_image_document(message: Message, bot: Bot) -> None:
+        if not await guard_message(message):
+            return
+        await _open_image_studio(message, bot, message.document.file_id)
 
     @router.message(F.text & ~F.text.startswith("/"))
     async def on_text(message: Message, bot: Bot) -> None:
@@ -622,23 +650,6 @@ def build_router(
                 await _run_import_pack(message, bot, db, uid, prefs.lang, names[0])
             return
 
-        # Auto-match real icon pack keywords (joinbirr, crypto, trading, botdev, channel)!
-        icon_key = find_icon_pack_key(raw)
-        if icon_key:
-            await db.set_pending_action(uid, None)
-            wait_msg = await message.answer("⏳ Fetching real icon artwork…")
-            try:
-                spec, tiles, preview = await build_icon_pack_assets(icon_key, as_sticker=False)
-                await wait_msg.delete()
-                await message.answer_photo(
-                    BufferedInputFile(preview, filename=f"{icon_key}_icons.png"),
-                    caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> ({len(tiles)} icons)\n{html.escape(spec.description)}",
-                    reply_markup=icon_preview_kb(prefs.lang, icon_key),
-                )
-            except Exception as exc:
-                await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
-            return
-
         if len(raw) > settings.max_text_len:
             await message.answer(tr(prefs.lang, "text_too_long", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
             return
@@ -658,96 +669,111 @@ def build_router(
         await db.save_draft(uid, opts)
         await _send_or_update_preview(message, renderer, prefs.lang, opts, edit_existing=False)
 
-    # ---------- Icon & Sticker Library callbacks ----------
-    @router.callback_query(F.data.startswith("ic:"))
-    async def cb_icons(callback: CallbackQuery, bot: Bot) -> None:
+    # ---------- Image-to-Sticker Studio callbacks ----------
+    @router.callback_query(F.data.startswith("ist:"))
+    async def cb_image_studio(callback: CallbackQuery, bot: Bot) -> None:
         if not await guard_callback(callback):
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
-        parts = callback.data.split(":", 2)
+        pending = await db.get_pending_action(uid)
+        if pending and pending.startswith("img_studio:"):
+            opts = ImageDraftOptions.from_json(pending.split(":", 1)[1])
+        else:
+            if not load_user_image_bytes(uid):
+                await callback.answer(
+                    "Send an image first!" if lang == "en" else "መጀመሪያ ምስል ይላኩ!", show_alert=True
+                )
+                return
+            opts = ImageDraftOptions()
+
+        parts = callback.data.split(":")
         action = parts[1]
 
-        if action == "menu":
+        def _step_key(keys: list[str], cur: str, direction: str) -> str:
+            idx = keys.index(cur) if cur in keys else 0
+            return keys[(idx + (1 if direction == "next" else -1)) % len(keys)]
+
+        if action == "style":
+            opts.style = _step_key(list(IMG_STYLES.keys()), opts.style, parts[2])
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await callback.message.answer(
-                "🗂 <b>Real Icon Packs (Exchangers, Bot Devs, Channel Owners & JOIN BIRR)</b>\nTap a pack:",
-                reply_markup=icons_menu_kb(lang),
-            )
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
             return
 
-        key = parts[2] if len(parts) > 2 else ""
-        if key not in ICON_PACKS:
-            await callback.answer("Icon pack not found", show_alert=True)
-            return
-
-        if action == "show":
-            await callback.answer("⏳")
-            wait_msg = await callback.message.answer("⏳ Fetching real icon artwork…")
-            try:
-                spec, tiles, preview = await build_icon_pack_assets(key, as_sticker=False)
-                await wait_msg.delete()
-                await callback.message.answer_photo(
-                    BufferedInputFile(preview, filename=f"{key}_icons.png"),
-                    caption=f"{spec.emoji} <b>{html.escape(spec.title)}</b> ({len(tiles)} icons)\n{html.escape(spec.description)}",
-                    reply_markup=icon_preview_kb(lang, key),
-                )
-            except Exception as exc:
-                await wait_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
-            return
-
-        if action == "text":
+        if action == "border":
+            opts.border = _step_key(list(IMG_BORDERS.keys()), opts.border, parts[2])
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            spec = ICON_PACKS[key]
-            opts = RenderOptions(
-                text="JOIN BIRR" if key == "joinbirr" else spec.title.split("(")[0].strip()[:24],
-                mode="banner",
-                style="pill",
-                color="emerald" if key == "joinbirr" else "diamond",
-                font="bold",
-                fmt="static",
-                animation="none",
-            )
-            await db.save_draft(uid, opts)
-            await _send_or_update_preview(callback.message, renderer, lang, opts, edit_existing=False)
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
             return
 
-        if action in ("emoji", "sticker"):
-            as_sticker = action == "sticker"
+        if action == "flt":
+            opts.flt = _step_key(list(IMG_FILTERS.keys()), opts.flt, parts[2])
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer()
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            return
+
+        if action == "bg":
+            opts.bg_remove = not opts.bg_remove
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer("BG Remove ON" if opts.bg_remove else "BG Remove OFF")
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            return
+
+        if action == "out":
+            opts.output = "emoji" if opts.output == "sticker" else "sticker"
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer()
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            return
+
+        if action == "back":
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer()
+            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=False)
+            return
+
+        if action == "grid":
+            await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
+            await callback.answer()
+            await callback.message.answer(tr(lang, "photo_menu"), reply_markup=photo_grid_kb(lang))
+            return
+
+        if action == "build":
+            raw = await asyncio.to_thread(load_user_image_bytes, uid)
+            if not raw:
+                await callback.answer("Send an image first!", show_alert=True)
+                return
             await callback.answer("⏳")
+            is_emoji = opts.output == "emoji"
             status_msg = await callback.message.answer(
-                f"⏳ Building <b>{html.escape(ICON_PACKS[key].title)}</b> {'Sticker' if as_sticker else 'Custom Emoji'} pack…"
+                "⏳ Creating Custom Emoji Pack…" if is_emoji else "⏳ Creating Sticker Pack…"
             )
             try:
-                spec, tiles, _preview = await build_icon_pack_assets(key, as_sticker=as_sticker)
-                stype = "regular" if as_sticker else "custom_emoji"
+                tile = await asyncio.to_thread(build_image_pack_tile, raw, opts)
+                stype = "custom_emoji" if is_emoji else "regular"
+                st_name = IMG_STYLES[opts.style][1]
                 pack_title = build_pack_title(
-                    f"{spec.title} {'Stickers' if as_sticker else 'Emojis'}",
+                    f"{st_name} {'Emoji' if is_emoji else 'Sticker'}",
                     settings.watermark_suffix,
                 )
-
-                async def on_prog(done: int, total: int) -> None:
-                    try:
-                        await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
-                    except TelegramBadRequest:
-                        pass
-
                 short_name, count, items = await upload_new_emoji_pack(
                     bot=bot,
                     user_id=uid,
                     bot_username=bot_username,
                     title=pack_title,
-                    tiles=tiles,
+                    tiles=[tile],
                     needs_repainting=False,
                     sticker_type=stype,
-                    on_progress=on_prog,
                 )
                 await db.record_pack(
                     uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items]
                 )
                 saved = await db.get_pack_by_short_name(uid, short_name)
-                link_kind = "addstickers" if as_sticker else "addemoji"
+                link_kind = "addemoji" if is_emoji else "addstickers"
                 link = f"https://t.me/{link_kind}/{short_name}"
                 try:
                     await status_msg.delete()
@@ -755,7 +781,7 @@ def build_router(
                     pass
                 kb = (
                     pack_done_kb(lang, short_name, pack_title, saved.id if saved else None)
-                    if not as_sticker
+                    if is_emoji
                     else InlineKeyboardMarkup(
                         inline_keyboard=[[InlineKeyboardButton(text="➕ Add Sticker Pack", url=link)]]
                     )
@@ -763,14 +789,14 @@ def build_router(
                 await send_with_effect(
                     callback.message,
                     f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
-                    f"<blockquote>🧩 Items: <b>{count}</b> ({'512×512 Sticker' if as_sticker else '100×100 Custom Emoji'})\n"
+                    f"<blockquote>🎨 Style: <b>{st_name}</b> ({'100×100 Custom Emoji' if is_emoji else '512×512 Sticker'})\n"
                     f"🔗 {link}</blockquote>",
-                    effect_id=EFFECT_FIRE,
+                    effect_id=EFFECT_CONFETTI,
                     reply_markup=kb,
                     disable_web_page_preview=True,
                 )
             except Exception as exc:
-                logger.exception("Icon pack build failed for %s", key)
+                logger.exception("Image sticker build failed for user %d", uid)
                 await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])))
 
     # ---------- Navigation ----------
@@ -1203,12 +1229,11 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
-        pending = await db.get_pending_action(uid)
-        if not pending or not pending.startswith("photo:"):
+        raw_bytes = await asyncio.to_thread(load_user_image_bytes, uid)
+        if not raw_bytes:
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return
 
-        file_id = pending.split(":", 1)[1]
         _, cols_s, rows_s = callback.data.split(":")
         cols, rows = int(cols_s), int(rows_s)
         await db.set_pending_action(uid, None)
@@ -1216,10 +1241,7 @@ def build_router(
 
         status_msg = await callback.message.answer(tr(lang, "photo_splitting", cols=cols, rows=rows))
         try:
-            tg_file = await bot.get_file(file_id)
-            buf = io.BytesIO()
-            await bot.download_file(tg_file.file_path, destination=buf)
-            res = await asyncio.to_thread(renderer.split_image_to_tiles, buf.getvalue(), cols, rows)
+            res = await asyncio.to_thread(renderer.split_image_to_tiles, raw_bytes, cols, rows)
 
             async def on_prog(done: int, total: int) -> None:
                 try:
