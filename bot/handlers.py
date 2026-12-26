@@ -180,7 +180,7 @@ async def _send_or_update_preview(
             await target_message.edit_media(media=media, reply_markup=kb)
             return
         except TelegramBadRequest as exc:
-            logger.debug("edit_media fallback: %s", exc)
+            logger.warning("edit_media fallback: %s", exc)
             try:
                 await target_message.delete()
             except TelegramBadRequest:
@@ -566,7 +566,7 @@ def build_router(
                 )
                 return
             except TelegramBadRequest as exc:
-                logger.debug("image GIF edit_media fallback: %s", exc)
+                logger.warning("image GIF edit_media fallback: %s", exc)
                 try:
                     await target_message.delete()
                 except TelegramBadRequest:

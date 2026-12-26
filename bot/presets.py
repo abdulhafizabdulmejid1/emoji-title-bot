@@ -53,8 +53,8 @@ class RenderOptions:
     style: str = "pill"           # key in STYLES (default: 🟣 Pill Capsule — exact last sticker!)
     color: str = "diamond"        # key in PALETTES (default: 💎 Diamond Blue #4B9DD7!)
     font: str = "bold"            # key in FONTS (default: Arial)
-    fmt: str = "static"           # "static" (PNG when anim=none) | "tgs" (60fps vector) | "video" (WEBM)
-    animation: str = "none"       # key in ANIMATIONS (default: 🚫 None)
+    fmt: str = "tgs"              # "tgs" (60fps vector) | "static" (PNG when anim=none) | "video" (WEBM)
+    animation: str = "shimmer"    # key in ANIMATIONS (default: ✨ Shimmer — live animated GIF!)
     lines: int = 1                # 1 or 2
     tiles: int = 0                # 0 = auto, or 1..12
     uppercase: bool = False       # False = preserve exact case

@@ -954,10 +954,23 @@ class EmojiRenderer:
             )
 
         preview_scaled = sheet.resize((sheet.width * 2, sheet.height * 2), Image.Resampling.LANCZOS)
+        static_png = _make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2, dark_bg=dark_bg)
+        with Image.open(io.BytesIO(static_png)) as card_im:
+            q_im = card_im.convert("RGB").quantize(colors=160, method=Image.Quantize.MEDIANCUT)
+            gif_buf = io.BytesIO()
+            q_im.save(
+                gif_buf,
+                format="GIF",
+                save_all=True,
+                append_images=[q_im.copy()],
+                duration=500,
+                loop=0,
+                optimize=True,
+            )
         return RenderResult(
             tiles=[],
-            preview_bytes=_make_static_preview(preview_scaled, tile_px=TILE_SIZE * 2, dark_bg=dark_bg),
-            preview_is_gif=False,
+            preview_bytes=gif_buf.getvalue(),
+            preview_is_gif=True,
             needs_repainting=needs_repaint,
             sticker_format=sticker_fmt,
             tile_count=self.estimate_count(opts),

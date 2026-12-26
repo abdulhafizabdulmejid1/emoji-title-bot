@@ -58,8 +58,8 @@ class Database:
                 default_style TEXT NOT NULL DEFAULT 'pill',
                 default_color TEXT NOT NULL DEFAULT 'diamond',
                 default_font TEXT NOT NULL DEFAULT 'bold',
-                default_fmt TEXT NOT NULL DEFAULT 'static',
-                default_anim TEXT NOT NULL DEFAULT 'none',
+                default_fmt TEXT NOT NULL DEFAULT 'tgs',
+                default_anim TEXT NOT NULL DEFAULT 'shimmer',
                 draft_json TEXT,
                 pending_action TEXT,
                 created_at INTEGER NOT NULL
