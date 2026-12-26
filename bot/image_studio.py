@@ -29,9 +29,9 @@ from .renderer import RenderedEmoji, _image_to_png_bytes
 
 DRAFT_DIR = BASE_DIR / "data" / "img_drafts"
 CANVAS = 512
-PREVIEW_SIZE = 260
-GIF_FRAMES = 18
-GIF_DURATION_MS = 140  # ~2.5s silky slow loop
+PREVIEW_SIZE = 240
+GIF_FRAMES = 14
+GIF_DURATION_MS = 175  # ~2.5s silky slow loop, fast ~1.5s render!
 
 IMG_STYLES: dict[str, tuple[str, str, str]] = {
     "cutout": ("✨", "Die-Cut", "ነጭ ጠርዝ"),

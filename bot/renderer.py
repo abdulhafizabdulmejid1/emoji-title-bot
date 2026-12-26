@@ -831,7 +831,7 @@ def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bo
         format="GIF",
         save_all=True,
         append_images=gif_frames[1:],
-        duration=160,  # ~6.25 fps * 28 frames = ultra-slow calm ~4.5s loop!
+        duration=180,  # Ultra-slow calm ~2.9s loop while encoding fast (~1.5-2s)!
         loop=0,
         optimize=True,
     )
@@ -929,17 +929,17 @@ class EmojiRenderer:
         dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury")
 
         if opts.animation != "none" and not needs_repaint:
-            n_prev = 28
+            n_prev = 16
             anim_frames = [
                 _apply_animation_frame_np(sheet, opts.animation, i, n_prev)
                 if (sticker_fmt == "video" and VIDEO_AVAILABLE)
                 else _apply_preview_anim_frame_pillow(sheet, opts.animation, i, n_prev)
                 for i in range(n_prev)
             ]
-            if sheet.width > 560:
-                ratio = 560.0 / sheet.width
+            if sheet.width > 480:
+                ratio = 480.0 / sheet.width
                 anim_frames = [
-                    f.resize((560, max(60, int(sheet.height * ratio))), Image.Resampling.BILINEAR)
+                    f.resize((480, max(54, int(sheet.height * ratio))), Image.Resampling.BILINEAR)
                     for f in anim_frames
                 ]
             return RenderResult(

@@ -64,6 +64,7 @@ from .keyboards import (
     style_picker_kb,
     tiles_picker_kb,
 )
+from .loader import get_image_loader_gif, get_text_loader_gif
 from .presets import (
     ANIMATIONS,
     FONTS,
@@ -89,6 +90,7 @@ from .telegram_packs import (
 )
 
 logger = logging.getLogger(__name__)
+_preview_seq: dict[int, int] = {}
 
 
 def _progress_bar(done: int, total: int, width: int = 8) -> str:
@@ -163,14 +165,37 @@ async def _send_or_update_preview(
     lang: str,
     opts: RenderOptions,
     edit_existing: bool = False,
+    uid: int | None = None,
 ) -> None:
-    res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
-    caption = _format_preview_caption(lang, opts, res.tile_count)
+    caption = _format_preview_caption(lang, opts, 1)
     kb = studio_kb(lang, opts, renderer.video_available)
+    my_seq = 0
+    if uid is not None:
+        my_seq = _preview_seq.get(uid, 0) + 1
+        _preview_seq[uid] = my_seq
+
+    # Step 1 (instant ~0.1s): show Diamond spinner GIF + updated button label just like @EmojiTitleBot!
+    dark_bg = opts.style == "adaptive" or opts.color == "white" or opts.style in ("neon", "luxury")
+    can_edit = edit_existing and bool(target_message.photo or target_message.animation or target_message.document)
+    if can_edit:
+        try:
+            loader_file = BufferedInputFile(get_text_loader_gif(dark=dark_bg), filename="loading.gif")
+            await target_message.edit_media(
+                media=InputMediaAnimation(media=loader_file, caption=caption),
+                reply_markup=kb,
+            )
+        except TelegramBadRequest as exc:
+            logger.debug("loader edit_media skipped: %s", exc)
+
+    # Step 2 (~1.5-2.5s): render the fresh animated GIF and swap it in-place
+    res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
+    if uid is not None and _preview_seq.get(uid) != my_seq:
+        return  # Newer tap arrived — skip stale frame!
+
     filename = "preview.gif" if res.preview_is_gif else "preview.png"
     media_file = BufferedInputFile(res.preview_bytes, filename=filename)
 
-    if edit_existing and (target_message.photo or target_message.animation or target_message.document):
+    if can_edit:
         try:
             media = (
                 InputMediaAnimation(media=media_file, caption=caption)
@@ -540,7 +565,6 @@ def build_router(
                 "⚠️ Send a photo or image first." if lang == "en" else "⚠️ መጀመሪያ ፎቶ ወይም ምስል ይላኩ።"
             )
             return
-        gif_bytes = await asyncio.to_thread(render_image_preview_gif, raw, opts, renderer.fonts)
         an_em, an_en, an_am = IMG_ANIMS.get(opts.anim, IMG_ANIMS["shine"])
         st_em, st_en, st_am = IMG_STYLES.get(opts.style, IMG_STYLES["diamond"])
         cap_line = f"\n✍️ <code>{html.escape(opts.caption)}</code>" if opts.caption else ""
@@ -557,8 +581,28 @@ def build_router(
                 f"{'512px Sticker' if opts.output == 'sticker' else '100px Emoji'}{cap_line}</blockquote>"
             )
         kb = image_studio_kb(lang, opts)
+        my_seq = _preview_seq.get(uid, 0) + 1
+        _preview_seq[uid] = my_seq
+
+        can_edit = edit_existing and bool(target_message.animation or target_message.photo or target_message.document)
+        # Step 1 (instant ~0.1s): show Diamond spinner GIF + updated button labels!
+        if can_edit:
+            try:
+                loader_file = BufferedInputFile(get_image_loader_gif(), filename="loading.gif")
+                await target_message.edit_media(
+                    media=InputMediaAnimation(media=loader_file, caption=caption),
+                    reply_markup=kb,
+                )
+            except TelegramBadRequest as exc:
+                logger.debug("image loader edit_media skipped: %s", exc)
+
+        # Step 2 (~1.5-2.5s): render the fresh animated GIF and replace the loader in-place
+        gif_bytes = await asyncio.to_thread(render_image_preview_gif, raw, opts, renderer.fonts)
+        if _preview_seq.get(uid) != my_seq:
+            return  # Newer tap arrived — skip stale frame!
+
         media_file = BufferedInputFile(gif_bytes, filename="sticker_preview.gif")
-        if edit_existing and (target_message.animation or target_message.photo or target_message.document):
+        if can_edit:
             try:
                 await target_message.edit_media(
                     media=InputMediaAnimation(media=media_file, caption=caption),
@@ -1065,7 +1109,7 @@ def build_router(
         updated = RenderOptions(**d)
         await db.save_draft(uid, updated)
         await callback.answer()
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True)
+        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
 
     @router.callback_query(F.data.startswith("set:"))
     async def cb_set(callback: CallbackQuery) -> None:
@@ -1113,7 +1157,7 @@ def build_router(
         updated = RenderOptions(**d)
         await db.save_draft(uid, updated)
         await callback.answer("✓")
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True)
+        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
 
     @router.callback_query(F.data.startswith("tog:"))
     async def cb_toggle(callback: CallbackQuery) -> None:
@@ -1144,7 +1188,7 @@ def build_router(
         updated = RenderOptions(**d)
         await db.save_draft(uid, updated)
         await callback.answer("✓")
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True)
+        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
 
     @router.callback_query(F.data.startswith("ask:"))
     async def cb_ask(callback: CallbackQuery) -> None:
