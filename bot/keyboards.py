@@ -65,7 +65,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
         inline_keyboard=[
             [
                 InlineKeyboardButton(text="👈", callback_data="step:font:prev"),
-                InlineKeyboardButton(text=font.label_en, callback_data="pick:font"),
+                InlineKeyboardButton(text=font.label_am if lang == "am" else font.label_en, callback_data="pick:font"),
                 InlineKeyboardButton(text="👉", callback_data="step:font:next"),
             ],
             [
@@ -85,7 +85,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
             ],
             [
                 InlineKeyboardButton(
-                    text="✅ Create Sticker Set" if lang == "en" else "✅ ፓክ ፍጠር (Create Set)",
+                    text="✅ Create Sticker Set" if lang == "en" else "✅ ፓኩን ፍጠር",
                     callback_data="act:build",
                 )
             ],
@@ -369,17 +369,26 @@ def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
     fl_em, fl_en, fl_am = IMG_FILTERS.get(opts.flt, IMG_FILTERS["none"])
     an_em, an_en, an_am = IMG_ANIMS.get(opts.anim, IMG_ANIMS["shine"])
 
-    bg_lbl = ("BG: ON" if opts.bg_remove else "BG: OFF")
+    bg_lbl = (
+        ("BG: ON" if opts.bg_remove else "BG: OFF")
+        if lang == "en"
+        else ("ዳራ: ጠፍቷል" if opts.bg_remove else "ዳራ: አለ")
+    )
     bg_icon = "✂️" if opts.bg_remove else "⬜"
-    sh_lbl = ("Shadow" if lang == "en" else "ጥላ")
+    sh_lbl = "Shadow" if lang == "en" else "ጥላ"
     sh_icon = "🌗" if opts.shadow else "⬜"
-    cap_lbl = (f"✍️ {opts.caption[:8]}" if opts.caption else ("✍️ Text" if lang == "en" else "✍️ ጽሁፍ"))
-    out_lbl = "🏷 512px" if opts.output == "sticker" else "💎 100px"
+    cap_lbl = f"✍️ {opts.caption[:8]}" if opts.caption else ("✍️ Text" if lang == "en" else "✍️ ጽሁፍ")
+    out_lbl = (
+        ("🏷 512px" if opts.output == "sticker" else "💎 100px")
+        if lang == "en"
+        else ("🏷 ስቲከር" if opts.output == "sticker" else "💎 ኢሞጂ")
+    )
     build_lbl = (
         ("✅ Create Sticker" if opts.output == "sticker" else "✅ Create Emoji Pack")
         if lang == "en"
-        else ("✅ Sticker ፍጠር" if opts.output == "sticker" else "✅ Emoji ፓክ ፍጠር")
+        else ("✅ ስቲከር ፍጠር" if opts.output == "sticker" else "✅ ኢሞጂ ፓክ ፍጠር")
     )
+    em_lbl = f"{opts.emoji} Emoji" if lang == "en" else f"{opts.emoji} ምልክት"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -408,9 +417,9 @@ def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text=cap_lbl, callback_data="ist:cap:ask"),
             ],
             [
-                InlineKeyboardButton(text=f"{opts.emoji} Emoji", callback_data="ist:em:pick"),
+                InlineKeyboardButton(text=em_lbl, callback_data="ist:em:pick"),
                 InlineKeyboardButton(text=out_lbl, callback_data="ist:out:tog"),
-                InlineKeyboardButton(text="🧩 Grid" if lang == "en" else "🧩 ግሪድ", callback_data="ist:grid"),
+                InlineKeyboardButton(text="🧩 Grid" if lang == "en" else "🧩 መከፋፈል", callback_data="ist:grid"),
             ],
             [
                 InlineKeyboardButton(text=build_lbl, callback_data="ist:build"),

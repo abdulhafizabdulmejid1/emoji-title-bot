@@ -3,193 +3,185 @@ from __future__ import annotations
 STRINGS: dict[str, dict[str, str]] = {
     "am": {
         "welcome": (
-            "💎 <b>EmojiTitle Studio Pro</b>\n\n"
-            "ማንኛውንም <b>አማርኛ፣ English፣ ቁጥር እና ምልክት</b> ወደ እውነተኛ "
-            "<b>Telegram Custom Emoji</b> ይቀይሩ — <b>ነፃ & ያለገደብ</b>!\n\n"
-            "⚡ <b>60 FPS Animated .TGS Vector</b> (256MB server ላይ ይበራል!)\n"
-            "🖼 <b>Static PNG (100×100)</b> & 🎞 <b>Video WEBM</b>\n"
-            "💎 <b>Diamond Ice</b> ጨምሮ 11 ቀለሞች + ብጁ Hex\n"
-            "🎭 <b>Adaptive Color</b> (<code>needs_repainting</code>)\n"
-            "📥 <b>Import</b> & 🔀 <b>Merge</b> በ <code>t.me/addemoji/</code> ሊንክ\n\n"
-            "💡 <i>ጽሁፍ ይላኩ ወይም <code>t.me/addemoji/...</code> ሊንክ ይለጥፉ!</i>"
+            "💎 <b>የኢሞጂና ስቲከር ስቱዲዮ</b>\n\n"
+            "ማንኛውንም <b>አማርኛ፣ እንግሊዝኛ፣ ቁጥር እና ምልክት</b> ወደ ቆንጆ "
+            "<b>የቴሌግራም ኢሞጂ</b> እንቀይራለን — <b>ሙሉ በሙሉ በነፃና ያለገደብ</b>!\n\n"
+            "✨ <b>የሚንቀሳቀሱ ኢሞጂዎች</b> (በፍጥነትና በጥራት)\n"
+            "🖼 <b>ፎቶ ወደ ስቲከር</b> (ቅርጽ፣ ጠርዝ፣ ቀለም፣ ዳራ ማጥፊያና ጽሁፍ)\n"
+            "💎 <b>ሰማያዊ ዳይመንድ</b> ጨምሮ ብዙ ቆንጆ ቀለሞች\n"
+            "📥 <b>ያሉ ፓኮችን ማስገባትና ማዋሃድ</b> በ <code>t.me/addemoji/</code> ሊንክ\n\n"
+            "💡 <i>ጽሁፍ ወይም ፎቶ ብቻ ይላኩ — ወዲያውኑ አዘጋጅልዎታለሁ!</i>"
         ),
         "btn_create": "✨ ኢሞጂ ፍጠር",
         "btn_import": "📥 ፓክ አስገባ",
         "btn_merge": "🔀 ፓኮች አዋህድ",
         "btn_packs": "📦 የኔ ፓኮች",
-        "btn_styles": "💎 ቅጦች & ቀለም",
+        "btn_styles": "💎 ቅርጾችና ቀለሞች",
         "btn_settings": "⚙️ ቅንብሮች",
         "btn_help": "ℹ️ እርዳታ",
         "ask_text": (
-            "✍️ <b>የሚፈልጉትን ጽሁፍ ይላኩ፦</b>\n"
-            "• <b>Uppercase / lowercase / ቁጥሮች / ምልክቶች</b> ሁሉም ይደገፋሉ\n"
-            "• ምሳሌ፦ <code>Diamond 2026!</code>፣ <code>AbCd#1</code>፣ <code>ሰላም ኢትዮጵያ</code>\n"
-            "• ለ2 መስመር <code>|</code> ወይም Enter ይጠቀሙ (እስከ {max_len} ፊደል)"
+            "✍️ <b>ወደ ኢሞጂ መቀየር የሚፈልጉትን ጽሁፍ ይላኩ፦</b>\n"
+            "• <b>አማርኛ፣ እንግሊዝኛ፣ ቁጥሮችና ምልክቶች</b> ሁሉም ይሰራሉ\n"
+            "• ምሳሌ፦ <code>ሰላም ኢትዮጵያ</code>፣ <code>Diamond 2026!</code>\n"
+            "• በሁለት መስመር ለማድረግ <code>|</code> ወይም አዲስ መስመር ይጠቀሙ (እስከ {max_len} ፊደል)"
         ),
         "ask_import": (
-            "📥 <b>የCustom Emoji ፓክ ሊንክ ይላኩ፦</b>\n"
+            "📥 <b>ማስገባት የሚፈልጉትን የኢሞጂ ፓክ ሊንክ ይላኩ፦</b>\n"
             "ምሳሌ፦ <code>https://t.me/addemoji/New_ie3e31_by_EmojiTitleBot</code>\n\n"
-            "• <code>getStickerSet</code> እና <code>getCustomEmojiStickers</code> ተጠቅሜ "
-            "እውነተኛ <code>custom_emoji_id</code>s ን አስገባለሁ።"
+            "• የፓኩን መረጃና መለያ ቁጥሮች በቀጥታ ከቴሌግራም አመጣለሁ።"
         ),
         "ask_merge_links": (
-            "🔀 <b>ለማዋሃድ 2 ወይም ከዚያ በላይ ፓኮችን ይምረጡ ወይም ሊንኮቻቸውን ይላኩ፦</b>\n"
+            "🔀 <b>ለማዋሃድ ሁለት ወይም ከዚያ በላይ ፓኮችን ይምረጡ ወይም ሊንኮቻቸውን ይላኩ፦</b>\n"
             "ምሳሌ፦\n<code>https://t.me/addemoji/pack_one\nhttps://t.me/addemoji/pack_two</code>\n\n"
-            "<i>የመጀመሪያዎቹ artwork ፋይሎች (.tgs/.webm/.webp) ሳይበላሹ ይቀመጣሉ፤ "
-            "Telegram በአዲሱ ፓክ ውስጥ አዲስ custom_emoji_id ሲፈጥር የድሮዎቹም ሳይጠፉ ይቆያሉ።</i>"
+            "<i>ዋናዎቹ ኢሞጂዎች ሳይበላሹና ሳይጠፉ በአንድ አዲስ ፓክ ውስጥ ይሰበሰባሉ።</i>"
         ),
         "btn_cancel": "❌ ሰርዝ",
         "btn_back": "⬅️ ተመለስ",
         "btn_menu": "🏠 ዋና ማውጫ",
-        "text_too_long": "⚠️ ጽሁፉ ከ {max_len} ፊደል በላይ ነው። እባክዎ አሳጥረው ይላኩ።",
+        "text_too_long": "⚠️ ጽሁፉ ከ {max_len} ፊደል በላይ ረዝሟል። እባክዎ ትንሽ አሳጥረው ይላኩ።",
         "text_empty": "⚠️ እባክዎ ትክክለኛ ጽሁፍ ይላኩ።",
         "preview_caption": (
-            "💎 <b>ቅድመ እይታ (Live Preview)</b>\n"
+            "💎 <b>ቅድመ እይታ</b>\n"
             "📝 ጽሁፍ፦ <code>{text}</code>\n"
-            "📐 ሁኔታ፦ <b>{mode}</b> ({tiles} ኢሞጂ){case_tag}\n"
-            "🎭 ቅጥ፦ <b>{style}</b> | ቀለም፦ <b>{color}</b>\n"
-            "🔤 ፎንት፦ <b>{font}</b>\n"
-            "🎞 ቅርጽ፦ <b>{fmt}</b>{anim_line}{repaint_line}{append_line}\n\n"
-            "<i>ቅንብሮችን አስተካክለው «ፓክ ፍጠር» ይጫኑ 👇</i>"
+            "📐 አቀማመጥ፦ <b>{mode}</b> ({tiles} ኢሞጂ){case_tag}\n"
+            "🎭 ቅርጽ፦ <b>{style}</b> | ቀለም፦ <b>{color}</b>\n"
+            "🔤 የፊደል አይነት፦ <b>{font}</b>\n"
+            "🎞 አይነት፦ <b>{fmt}</b>{anim_line}{repaint_line}{append_line}\n\n"
+            "<i>እንደሚፈልጉት አስተካክለው «ፓክ ፍጠር» የሚለውን ይጫኑ 👇</i>"
         ),
-        "mode_letters": "በፊደል (Per Character)",
-        "mode_banner": "ባነር (Title Banner)",
-        "mode_badge": "ነጠላ ባጅ (1×1 Badge)",
-        "fmt_tgs": "⚡ Animated TGS (60fps Vector)",
-        "fmt_static": "🖼 Static PNG (100×100)",
-        "fmt_video": "🎞 Video WEBM (VP9 Alpha)",
-        "btn_build": "✅ ፓክ ፍጠር & ወደ Telegram ጨምር",
-        "btn_style": "🎭 ቅጥ",
+        "mode_letters": "ፊደል በፊደል",
+        "mode_banner": "ሙሉ ባነር",
+        "mode_badge": "ነጠላ ባጅ",
+        "fmt_tgs": "⚡ የሚንቀሳቀስ ምስል",
+        "fmt_static": "🖼 ቋሚ ምስል",
+        "fmt_video": "🎞 ቪዲዮ",
+        "btn_build": "✅ ፓክ ፍጠር",
+        "btn_style": "🎭 ቅርጽ",
         "btn_color": "💎 ቀለም",
-        "btn_font": "🔤 ፎንት",
-        "btn_mode": "📐 ሁኔታ",
-        "btn_fmt": "🎞 ቅርጽ",
-        "btn_anim": "⚡ አኒሜሽን",
+        "btn_font": "🔤 ፊደል",
+        "btn_mode": "📐 አቀማመጥ",
+        "btn_fmt": "🎞 አይነት",
+        "btn_anim": "⚡ እንቅስቃሴ",
         "btn_tiles": "🔢 ስፋት",
         "btn_lines": "↩️ መስመር",
         "btn_pack_name": "🏷 የፓክ ስም",
         "btn_append_pack": "➕ ባለው ላይ ጨምር",
-        "btn_custom_hex": "🖌 ብጁ Hex ቀለም",
+        "btn_custom_hex": "🖌 የራስ ቀለም ኮድ",
         "ask_hex": (
-            "🖌 <b>Hex ቀለም ይላኩ፦</b>\n"
-            "• ነጠላ፦ <code>#38BDF8</code> (💎 Diamond)\n"
-            "• ግራዲየንት፦ <code>#0284C7-#7DD3FC</code>"
+            "🖌 <b>የሚፈልጉትን የቀለም ኮድ ይላኩ፦</b>\n"
+            "• አንድ ቀለም፦ <code>#38BDF8</code> (ሰማያዊ ዳይመንድ)\n"
+            "• የሁለት ቀለም ውህድ፦ <code>#0284C7-#7DD3FC</code>"
         ),
-        "invalid_hex": "⚠️ ትክክል ያልሆነ Hex ቀለም ነው። ምሳሌ፦ <code>#38BDF8</code>",
-        "ask_pack_title": "🏷 <b>የፓኩን መጠሪያ ስም ይላኩ</b> (እስከ 50 ፊደል)፦",
-        "rendering": "⏳ ኢሞጂዎችን እያዘጋጀሁ ነው…\n<code>{bar}</code> {done}/{total}",
-        "downloading": "📥 ዋናዎቹን artwork ፋይሎች እያወረድኩ ነው…\n<code>{bar}</code> {done}/{total}",
-        "uploading": "☁️ ወደ Telegram Custom Emoji ፓክ እየጫንኩ ነው…\n<code>{bar}</code> {done}/{total}",
-        "confirming": "🔍 Telegram ላይ <code>getStickerSet</code> + <code>getCustomEmojiStickers</code> እያረጋገጥኩ ነው…",
-        "flood_wait": "⏳ Telegram rate limit — {sec} ሰከንድ እጠብቃለሁ…",
+        "invalid_hex": "⚠️ ያስገቡት የቀለም ኮድ ትክክል አይደለም። ምሳሌ፦ <code>#38BDF8</code>",
+        "ask_pack_title": "🏷 <b>ለፓኩ የሚፈልጉትን ስም ይላኩ</b> (እስከ 50 ፊደል)፦",
+        "rendering": "⏳ ኢሞጂዎቹን እያዘጋጀሁ ነው…\n<code>{bar}</code> {done}/{total}",
+        "downloading": "📥 ኢሞጂዎቹን እያወረድኩ ነው…\n<code>{bar}</code> {done}/{total}",
+        "uploading": "☁️ ወደ ቴሌግራም እየጫንኩ ነው…\n<code>{bar}</code> {done}/{total}",
+        "confirming": "🔍 ፓኩን ከቴሌግራም ላይ እያረጋገጥኩ ነው…",
+        "flood_wait": "⏳ ቴሌግራም ትንሽ እንድንጠብቅ ጠይቋል — {sec} ሰከንድ እንታገስ…",
         "created_ok": (
-            "✅ <b>የCustom Emoji ፓክ በTelegram ተረጋግጧል!</b>\n\n"
+            "✅ <b>የኢሞጂ ፓክዎ በስኬት ተዘጋጅቷል!</b>\n\n"
             "🏷 ስም፦ <b>{title}</b>\n"
-            "🧩 ኢሞጂ ብዛት፦ <b>{count}</b>\n"
-            "🎞 ቅርጽ፦ <b>{fmt}</b>{repaint_tag}\n"
+            "🧩 ብዛት፦ <b>{count}</b>\n"
+            "🎞 አይነት፦ <b>{fmt}</b>{repaint_tag}\n"
             "🔗 ሊንክ፦ {link}\n\n"
-            "💡 <i>«Add Emoji Pack» ተጭነው ወደ Telegram ይጨምሩ፤ "
-            "«Show Emoji IDs» ተጭነው እውነተኛ custom_emoji_id ን ኮፒ ያድርጉ።</i>"
+            "💡 <i>«ወደ ቴሌግራም ጨምር» የሚለውን ተጭነው ወዲያውኑ ይጠቀሙበት!</i>"
         ),
         "imported_ok": (
-            "📥 <b>ፓኩ በተሳካ ሁኔታ ተገብቷል!</b>\n\n"
+            "📥 <b>ፓኩ በስኬት ገብቷል!</b>\n\n"
             "🏷 ስም፦ <b>{title}</b>\n"
-            "🧩 ኢሞጂ ብዛት፦ <b>{count}</b>\n"
-            "🎞 ቅርጽ፦ <b>{fmt}</b>{repaint_tag}\n"
+            "🧩 ብዛት፦ <b>{count}</b>\n"
+            "🎞 አይነት፦ <b>{fmt}</b>{repaint_tag}\n"
             "🔗 ሊንክ፦ {link}"
         ),
         "merged_ok": (
-            "🔀 <b>ፓኮቹ በተሳካ ሁኔታ ተዋህደዋል!</b>\n\n"
-            "🏷 አዲስ ፓክ፦ <b>{title}</b>\n"
-            "🧩 የተረጋገጠ ብዛት፦ <b>{count}</b> ({fmt})\n"
-            "📚 ምንጮች፦ {sources}\n"
+            "🔀 <b>ፓኮቹ በስኬት ተዋህደዋል!</b>\n\n"
+            "🏷 አዲስ ስም፦ <b>{title}</b>\n"
+            "🧩 ጠቅላላ ብዛት፦ <b>{count}</b> ({fmt})\n"
+            "📚 የተዋሃዱት፦ {sources}\n"
             "{notes}"
             "🔗 ሊንክ፦ {link}\n\n"
-            "<i>ማስታወሻ፦ ዋናው artwork እና fallback emoji 100% ተጠብቋል፤ "
-            "Telegram በአዲሱ ፓክ ውስጥ አዲስ custom_emoji_id ይሰጣል (የድሮዎቹም ሳይጠፉ ይቆያሉ)።</i>"
+            "<i>ዋናዎቹ ኢሞጂዎች ሳይበላሹና ሳይጠፉ በአንድ ላይ ተቀምጠዋል።</i>"
         ),
         "appended_ok": (
-            "✅ <b>{added} አዲስ ኢሞጂዎች ተጨምረው ተረጋግጠዋል!</b>\n\n"
+            "✅ <b>{added} አዲስ ኢሞጂዎች ተጨምረዋል!</b>\n\n"
             "🏷 ፓክ፦ <b>{title}</b>\n"
             "🧩 ጠቅላላ ብዛት፦ <b>{count}/200</b>\n"
             "🔗 ሊንክ፦ {link}"
         ),
         "pack_detail": (
             "📦 <b>{title}</b>\n"
-            "🆔 Short name፦ <code>{short_name}</code>\n"
-            "🧩 ብዛት፦ <b>{count}</b> | 🎞 ቅርጽ፦ <b>{fmt}</b>\n"
-            "📌 ምንጭ፦ <b>{source}</b>{repaint_tag}\n"
+            "🆔 መለያ ስም፦ <code>{short_name}</code>\n"
+            "🧩 ብዛት፦ <b>{count}</b> | 🎞 አይነት፦ <b>{fmt}</b>\n"
+            "📌 ሁኔታ፦ <b>{source}</b>{repaint_tag}\n"
             "🔗 https://t.me/addemoji/{short_name}"
         ),
-        "btn_add_emoji": "➕ Add Emoji Pack",
-        "btn_share": "📤 Share Pack",
-        "btn_ids": "🆔 Emoji IDs",
-        "btn_preview_ent": "✨ Preview Entities",
+        "btn_add_emoji": "➕ ወደ ቴሌግራም ጨምር",
+        "btn_share": "📤 ለሌሎች አጋራ",
+        "btn_ids": "🆔 መለያ ቁጥሮች",
+        "btn_preview_ent": "✨ በቻት አሳይ",
         "btn_delete_pack": "🗑 ፓክ ሰርዝ",
         "btn_new_one": "✨ ሌላ ፍጠር",
         "btn_do_merge": "🔀 አሁን አዋህድ ({n})",
         "btn_merge_links": "🔗 በሊንክ አዋህድ",
-        "packs_empty": "📦 እስካሁን የተፈጠረ ወይም የገባ የኢሞጂ ፓክ የለም።\nጽሁፍ ይላኩ ወይም «ፓክ አስገባ» ይጫኑ!",
-        "packs_header": "📦 <b>የእርስዎ Custom Emoji ፓኮች ({count}):</b>",
+        "packs_empty": "📦 እስካሁን የፈጠሩት ወይም ያስገቡት ፓክ የለም።\nጽሁፍ ወይም ፎቶ ይላኩና አሁኑኑ ይጀምሩ!",
+        "packs_header": "📦 <b>የእርስዎ ፓኮች ({count}):</b>",
         "pack_deleted": "🗑 ፓኩ ተሰርዟል።",
-        "pack_delete_confirm": "⚠️ <b>{title}</b> ን መሰረዝ እርግጠኛ ነዎት?",
+        "pack_delete_confirm": "⚠️ <b>{title}</b> የሚለውን ፓክ መሰረዝ እርግጠኛ ነዎት?",
         "btn_yes_delete": "አዎ፣ ሰርዝ",
-        "no_active_draft": "⚠️ መጀመሪያ ጽሁፍ ይላኩ ወይም /create ይጠቀሙ።",
-        "pick_style": "🎭 <b>ቅጥ ይምረጡ፦</b>",
-        "pick_color": "💎 <b>ቀለም ይምረጡ (Diamond Ice ተካቷል!)፦</b>",
-        "pick_font": "🔤 <b>ፎንት ይምረጡ፦</b>",
-        "pick_fmt": "🎞 <b>የኢሞጂ ቅርጽ ይምረጡ፦</b>",
-        "pick_anim": "⚡ <b>አኒሜሽን ይምረጡ፦</b>",
-        "pick_tiles": "🔢 <b>የባነር ስፋት (Tiles) ይምረጡ፦</b>",
-        "pick_mode": "📐 <b>የኢሞጂ ሁኔታ ይምረጡ፦</b>",
+        "no_active_draft": "⚠️ መጀመሪያ ጽሁፍ ይላኩ ወይም /create ይጫኑ።",
+        "pick_style": "🎭 <b>ቅርጽ ይምረጡ፦</b>",
+        "pick_color": "💎 <b>ቀለም ይምረጡ፦</b>",
+        "pick_font": "🔤 <b>የፊደል አይነት ይምረጡ፦</b>",
+        "pick_fmt": "🎞 <b>የኢሞጂ አይነት ይምረጡ፦</b>",
+        "pick_anim": "⚡ <b>እንቅስቃሴ ይምረጡ፦</b>",
+        "pick_tiles": "🔢 <b>የባነር ስፋት ይምረጡ፦</b>",
+        "pick_mode": "📐 <b>አቀማመጥ ይምረጡ፦</b>",
         "pick_append": "➕ <b>የሚጨመርበትን ፓክ ይምረጡ፦</b>",
         "opt_new_pack": "🆕 አዲስ ፓክ ፍጠር",
-        "opt_auto": "🤖 Auto",
+        "opt_auto": "🤖 በራስ-ሰር",
         "settings_text": (
             "⚙️ <b>ቅንብሮች</b>\n\n"
             "🌐 ቋንቋ፦ <b>{lang_name}</b>\n"
-            "🎞 ነባሪ ቅርጽ፦ <b>{fmt}</b>\n"
-            "🎭 ነባሪ ቅጥ፦ <b>{style}</b>\n"
+            "🎞 ነባሪ አይነት፦ <b>{fmt}</b>\n"
+            "🎭 ነባሪ ቅርጽ፦ <b>{style}</b>\n"
             "💎 ነባሪ ቀለም፦ <b>{color}</b>\n"
-            "🔤 ነባሪ ፎንት፦ <b>{font}</b>\n"
-            "⚡ ነባሪ አኒሜሽን፦ <b>{anim}</b>"
+            "🔤 ነባሪ ፊደል፦ <b>{font}</b>\n"
+            "⚡ ነባሪ እንቅስቃሴ፦ <b>{anim}</b>"
         ),
-        "btn_toggle_lang": "🌐 ቋንቋ ቀይር (AM/EN)",
+        "btn_toggle_lang": "🌐 ቋንቋ ቀይር (አማርኛ / English)",
         "help_text": (
-            "ℹ️ <b>EmojiTitle Studio Pro መመሪያ</b>\n"
-            "<blockquote expandable><b>ትእዛዞች፦</b>\n"
-            "/start — ዋና ማውጫ\n"
-            "/create — አዲስ animated custom emoji ፍጠር\n"
-            "/import — <code>t.me/addemoji/...</code> ፓክ አስገባ\n"
-            "/merge — 2+ ፓኮችን አዋህድ (artwork ሳይቀየር)\n"
-            "/my_emoji — ፓኮች፣ Emoji IDs & Share\n"
-            "/styles — ቅጦች፣ ቀለሞች (💎 Diamond) & አኒሜሽኖች\n"
-            "/settings — ቋንቋ እና ነባሪ ምርጫዎች\n\n"
-            "• <b>Message Effects፦</b> 🎉 🔥 ❤️ 👍 ነፃ ሙሉ ስክሪን እነማዎች\n"
-            "• <b>Uppercase / lowercase / 123 / !@# / አማርኛ</b> ይደገፋሉ\n"
-            "• <b>TGS (60fps Vector)</b>፣ <b>Static PNG</b> እና <b>WEBM</b>\n"
-            "• Adaptive Color (<code>needs_repainting</code>) ይደገፋል\n"
-            "• <b>ፎቶ / ምስል በመላክ</b> style፣ border፣ filter፣ background removal መርጠው ወደ <b>Sticker</b> ወይም <b>Custom Emoji</b> ይቀይሩ!</blockquote>"
+            "ℹ️ <b>የአጠቃቀም መመሪያ</b>\n"
+            "<blockquote expandable><b>ዋና ትእዛዞች፦</b>\n"
+            "/start — ቦቱን እንደገና መጀመር\n"
+            "/create — አዲስ ኢሞጂ መፍጠር\n"
+            "/import — ያለ ፓክ በሊንክ ማስገባት\n"
+            "/merge — ሁለትና ከዚያ በላይ ፓኮችን ማዋሃድ\n"
+            "/my_emoji — የኔ ፓኮችና መለያ ቁጥሮች\n"
+            "/effect — የማስጌጫ ርችቶችን መሞከር\n"
+            "/settings — ቋንቋና ነባሪ ምርጫዎች\n\n"
+            "• <b>ጽሁፍ ሲልኩ፦</b> አማርኛ፣ እንግሊዝኛ፣ ቁጥሮችና ምልክቶች ይሰራሉ።\n"
+            "• <b>ፎቶ ሲልኩ፦</b> ቅርጽ፣ ጠርዝ፣ ቀለም፣ ዳራ ማጥፊያና ጽሁፍ መርጠው ወደ ስቲከር ወይም ኢሞጂ መቀየር ይችላሉ!\n"
+            "• <b>የመልዕክት ርችቶች፦</b> ፓክ ሲፈጠር 🎉፣ ሲጀምሩ ❤️ እና ሲያስገቡ 🔥 በራሳቸው ይፈነዳሉ!</blockquote>"
         ),
         "styles_overview": (
-            "💎 <b>ቅጦች፣ ቀለሞች & አኒሜሽኖች</b>\n\n"
-            "<b>ቅጦች (8)፦</b> {styles}\n"
-            "<b>ቀለሞች (11 + Hex)፦</b> {colors}\n"
-            "<b>አኒሜሽኖች (6)፦</b> {anims}\n"
-            "<b>ፎንቶች (8 + አማርኛ)፦</b> {fonts}\n\n"
-            "<i>ለመሞከር ማንኛውንም ጽሁፍ ይላኩ!</i>"
+            "💎 <b>ያሉ ቅርጾች፣ ቀለሞችና እንቅስቃሴዎች</b>\n\n"
+            "<b>ቅርጾች፦</b> {styles}\n"
+            "<b>ቀለሞች፦</b> {colors}\n"
+            "<b>እንቅስቃሴዎች፦</b> {anims}\n"
+            "<b>የፊደል አይነቶች፦</b> {fonts}\n\n"
+            "<i>ለመሞከር ማንኛውንም ጽሁፍ ወይም ፎቶ ይላኩ!</i>"
         ),
-        "photo_menu": "🖼 <b>ፎቶ ወደ Custom Emoji ግሪድ መከፋፈያ</b>\nመጠን ይምረጡ (ስፋት × ቁመት)፦",
-        "photo_splitting": "⏳ ፎቶውን ወደ {cols}×{rows} ኢሞጂዎች እየከፋፈልኩ ነው…",
-        "pack_full_new": "ℹ️ የተመረጠው ፓክ 200 ሞልቷል፤ በአዲስ ፓክ ውስጥ እየፈጠርኩ ነው።",
+        "photo_menu": "🖼 <b>ፎቶውን በክፍልፋይ መከፋፈያ</b>\nስንት በስንት ይከፈል? ይምረጡ፦",
+        "photo_splitting": "⏳ ፎቶውን ወደ {cols}×{rows} እየከፋፈልኩ ነው…",
+        "pack_full_new": "ℹ️ የመረጡት ፓክ 200 ስለሞላ በአዲስ ፓክ እየፈጠርኩ ነው።",
         "entity_note": (
-            "\n\n⚠️ <i>ማስታወሻ፦ Bot custom_emoji entity ን በቻት ውስጥ በምስል እንዲያሳይ "
-            "የቦቱ ባለቤት Telegram Premium ወይም Fragment username ሊያስፈልገው ይችላል። "
-            "ከላይ ያሉት ግን እውነተኛ custom_emoji_id entities ናቸው!</i>"
+            "\n\n⚠️ <i>ማስታወሻ፦ ቦቱ ኢሞጂዎችን በቀጥታ በጽሁፍ ውስጥ እንዲያሳይ "
+            "የቦቱ ባለቤት የቴሌግራም ፕሪሚየም ሊኖረው ይችላል። ከላይ ያሉት ግን ትክክለኛ መለያ ቁጥሮች ናቸው!</i>"
         ),
-        "error_generic": "❌ ስህተት፦ <code>{err}</code>",
-        "access_denied": "⛔ ይህ ቦት ለግል አገልግሎት የተቆለፈ ነው።",
-        "stats_text": "📊 <b>የቦቱ ሁኔታ</b>\n👥 ተጠቃሚዎች፦ <b>{users}</b>\n📦 ፓኮች፦ <b>{packs}</b>\n🧩 ኢሞጂዎች፦ <b>{emojis}</b>",
+        "error_generic": "❌ ይቅርታ፣ ችግር አጋጥሟል፦ <code>{err}</code>",
+        "access_denied": "⛔ ይቅርታ፣ ይህ ቦት ለተፈቀደላቸው ሰዎች ብቻ ነው።",
+        "stats_text": "📊 <b>የቦቱ አጠቃላይ መረጃ</b>\n👥 ተጠቃሚዎች፦ <b>{users}</b>\n📦 ፓኮች፦ <b>{packs}</b>\n🧩 ኢሞጂዎች፦ <b>{emojis}</b>",
         "lang_name_am": "አማርኛ",
         "lang_name_en": "English",
     },

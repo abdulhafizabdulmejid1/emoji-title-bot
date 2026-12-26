@@ -35,13 +35,13 @@ GIF_DURATION_MS = 175  # ~2.5s silky slow loop, fast ~1.5s render!
 
 IMG_STYLES: dict[str, tuple[str, str, str]] = {
     "cutout": ("✨", "Die-Cut", "ነጭ ጠርዝ"),
-    "diamond": ("💎", "Diamond Glow", "ዳይመንድ"),
+    "diamond": ("💎", "Diamond Glow", "ሰማያዊ ብርሃን"),
     "circle": ("⚪", "Circle Ring", "ክብ"),
     "rounded": ("💟", "Squircle", "ክብ ማዕዘን"),
     "polaroid": ("📸", "Polaroid", "ፖላሮይድ"),
-    "glass": ("🪟", "Glass Card", "ብርጭቆ"),
-    "square": ("🟪", "Frame", "ካሬ"),
-    "original": ("🖼", "Clean Fit", "ቀጥታ"),
+    "glass": ("🪟", "Glass Card", "መስታወት"),
+    "square": ("🟪", "Frame", "ካሬ ፍሬም"),
+    "original": ("🖼", "Clean Fit", "ንፁህ"),
 }
 
 IMG_BORDERS: dict[str, tuple[str, str, tuple[tuple[int, int, int], tuple[int, int, int]] | None]] = {
@@ -59,18 +59,18 @@ IMG_FILTERS: dict[str, tuple[str, str, str]] = {
     "none": ("🚫", "Original", "መደበኛ"),
     "vivid": ("🌈", "Vivid", "ደማቅ"),
     "bright": ("☀️", "Bright", "ብሩህ"),
-    "gray": ("🖤", "B&W", "ጥቁር/ነጭ"),
+    "gray": ("🖤", "B&W", "ጥቁርና ነጭ"),
     "warm": ("🔥", "Warm", "ሞቃት"),
     "cool": ("❄️", "Cool", "ቀዝቃዛ"),
-    "retro": ("🎞", "Retro", "ሬትሮ"),
+    "retro": ("🎞", "Retro", "ድሮ ዘመን"),
 }
 
 IMG_ANIMS: dict[str, tuple[str, str, str]] = {
     "shine": ("✨", "Shine", "አንጸባራቂ"),
-    "pulse": ("💎", "Glow Pulse", "ግሎው"),
+    "pulse": ("💎", "Glow Pulse", "የሚያበራ"),
     "float": ("🎈", "Float", "ተንሳፋፊ"),
     "heartbeat": ("💓", "Heartbeat", "ምት"),
-    "sway": ("🌀", "Sway", "ማወዛወዝ"),
+    "sway": ("🌀", "Sway", "የሚወዛወዝ"),
     "shimmer": ("🌈", "Shimmer", "ቀለም ፍሰት"),
     "none": ("🚫", "Still", "ቋሚ"),
 }

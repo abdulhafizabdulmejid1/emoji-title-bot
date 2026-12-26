@@ -68,7 +68,7 @@ class RenderOptions:
 # Curated order matching the exact stepper sequence (💎 Diamond Blue #1, 🔴 Red #2!)
 PALETTES: dict[str, ColorPalette] = {
     "diamond": ColorPalette(
-        "diamond", "Diamond", "ዳይመንድ", "💎",
+        "diamond", "Diamond", "ሰማያዊ ዳይመንድ", "💎",
         "#FFFFFF", "#FFFFFF", "#2C88CF", "#57ABE7", "#1F6BA8", "#7CC4F5"
     ),
     "red": ColorPalette(
@@ -112,14 +112,14 @@ PALETTES: dict[str, ColorPalette] = {
 # Shapes ordered to match the exact video stepper!
 # 🟣 Pill Capsule (last sticker!) -> 💟 Rounded -> 🟪 Box -> 🎟️ Ticket -> 🚩 Ribbon -> extra pro styles
 STYLES: dict[str, StylePreset] = {
-    "pill": StylePreset("pill", "Pill Capsule", "ፒል ባነር", "🟣"),
-    "rounded": StylePreset("rounded", "Rounded Box", "ክብ ሳጥን", "💟"),
+    "pill": StylePreset("pill", "Pill Capsule", "ክብ ባነር", "🟣"),
+    "rounded": StylePreset("rounded", "Rounded Box", "ለስላሳ ሳጥን", "💟"),
     "square": StylePreset("square", "Square Box", "ካሬ ሳጥን", "🟪"),
-    "ticket": StylePreset("ticket", "Ticket Stamp", "ቲኬት/ስታምፕ", "🎟️"),
-    "ribbon": StylePreset("ribbon", "Ribbon Wave", "ሪባን ባነር", "🚩"),
-    "neon": StylePreset("neon", "Neon Glow", "ኒዮን ብርሃን", "💡"),
-    "block3d": StylePreset("block3d", "3D Block", "3D ብሎክ", "🧊"),
-    "luxury": StylePreset("luxury", "Luxury Frame", "ወርቅ ፍሬም", "👑"),
+    "ticket": StylePreset("ticket", "Ticket Stamp", "ቲኬት", "🎟️"),
+    "ribbon": StylePreset("ribbon", "Ribbon Wave", "ሪባን", "🚩"),
+    "neon": StylePreset("neon", "Neon Glow", "አንጸባራቂ", "💡"),
+    "block3d": StylePreset("block3d", "3D Block", "ባለ ጥልቀት", "🧊"),
+    "luxury": StylePreset("luxury", "Luxury Frame", "ወርቃማ ፍሬም", "👑"),
     "glass": StylePreset("glass", "Glass Badge", "መስታወት", "🪟"),
     "text": StylePreset("text", "Text Only", "ጽሁፍ ብቻ", "🔤"),
     "adaptive": StylePreset("adaptive", "Adaptive", "ራስ-ቀለም", "🎭", needs_repainting=True),

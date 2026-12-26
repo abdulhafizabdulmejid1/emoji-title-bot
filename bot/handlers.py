@@ -112,7 +112,7 @@ def _fmt_display(lang: str, fmt_key: str) -> str:
 
 def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
     if lang == "am":
-        return "ለጽሁፍዎ <b>ፎንት፣ ቀለም፣ ቅርጽ እና አኒሜሽን</b> ይምረጡ"
+        return "ለጽሁፍዎ <b>የፊደል አይነት፣ ቀለም፣ ቅርጽ እና እንቅስቃሴ</b> ይምረጡ"
     return "Choose the <b>font, color, shape, and animation</b> for your text"
 
 
@@ -397,9 +397,9 @@ def build_router(
             return
         if prefs.lang == "am":
             welcome = (
-                f"👋 ሰላም! እኔ <b>@{bot_username}</b> ነኝ። "
-                "ማንኛውንም ጽሁፍ ወደ ቆንጆ custom emoji ባነር እቀይራለሁ። "
-                "ጽሁፍዎን ብቻ ይላኩ — ፓኩን ወዲያው እፈጥርልዎታለሁ!"
+                f"👋 ሰላም! እንኳን ወደ <b>@{bot_username}</b> በደህና መጡ።\n"
+                "ማንኛውንም ጽሁፍ ወደ ቆንጆ የሚንቀሳቀስ ኢሞጂ፣ ፎቶዎንም ወደ ስቲከር እቀይርልዎታለሁ። "
+                "ጽሁፍ ወይም ፎቶ ብቻ ይላኩ — ወዲያውኑ አዘጋጅልዎታለሁ!"
             )
         else:
             welcome = (
@@ -458,17 +458,34 @@ def build_router(
     async def cmd_effect(message: Message) -> None:
         if not await guard_message(message):
             return
+        prefs = await db.ensure_user(message.from_user.id)
+        lang = prefs.lang
+        fx_labels_am = {
+            "confetti": "ርችት",
+            "fire": "እሳት",
+            "heart": "ልብ",
+            "like": "ላይክ",
+            "dislike": "አልወደድኩም",
+            "poop": "አስቂኝ",
+        }
         rows = [
             [
-                InlineKeyboardButton(text=f"{em} {name.title()}", callback_data=f"fx:{name}")
+                InlineKeyboardButton(
+                    text=f"{em} {fx_labels_am.get(name, name.title()) if lang == 'am' else name.title()}",
+                    callback_data=f"fx:{name}",
+                )
                 for name, (em, _eid) in list(EFFECT_OPTIONS.items())[i : i + 3]
             ]
             for i in range(0, len(EFFECT_OPTIONS), 3)
         ]
+        msg_txt = (
+            "✨ <b>ነፃ የመልዕክት ርችቶች</b>\n<blockquote>ከታች ካሉት አንዱን ሲጫኑ ሙሉ ስክሪን ላይ ይፈነዳል!</blockquote>"
+            if lang == "am"
+            else "✨ <b>Free Telegram Message Effects</b>\n<blockquote>Tap any button below to fire a real full-screen effect!</blockquote>"
+        )
         await send_with_effect(
             message,
-            "✨ <b>Free Telegram Message Effects</b>\n"
-            "<blockquote>Tap any button below to fire a real full-screen effect!</blockquote>",
+            msg_txt,
             effect_id=EFFECT_CONFETTI,
             reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         )
@@ -477,18 +494,20 @@ def build_router(
     async def cb_effect(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
             return
+        prefs = await db.ensure_user(callback.from_user.id)
+        lang = prefs.lang
         key = callback.data.split(":", 1)[1]
         if key not in EFFECT_OPTIONS:
-            await callback.answer("Unknown effect", show_alert=True)
+            await callback.answer("አልተገኘም" if lang == "am" else "Unknown effect", show_alert=True)
             return
         em, eid = EFFECT_OPTIONS[key]
         await callback.answer(em)
-        await send_with_effect(
-            callback.message,
-            f"{em} <b>{key.title()} Effect!</b>\n"
-            "<i>Tap the tiny emoji next to the timestamp to replay it anytime.</i>",
-            effect_id=eid,
+        txt = (
+            f"{em} <b>በማንኛውም ጊዜ ደግመው ለማየት ከሰዓቱ አጠገብ ያለውን ትንሽ ምልክት ይንኩ!</b>"
+            if lang == "am"
+            else f"{em} <b>{key.title()} Effect!</b>\n<i>Tap the tiny emoji next to the timestamp to replay it anytime.</i>"
         )
+        await send_with_effect(callback.message, txt, effect_id=eid)
 
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
@@ -570,9 +589,9 @@ def build_router(
         cap_line = f"\n✍️ <code>{html.escape(opts.caption)}</code>" if opts.caption else ""
         if lang == "am":
             caption = (
-                f"🎬 <b>ምስል → Sticker Studio (Live GIF)</b>\n"
+                f"🎬 <b>ምስል ወደ ስቲከር ስቱዲዮ</b>\n"
                 f"<blockquote>{st_em} <b>{st_am}</b> · {an_em} <b>{an_am}</b> · {opts.emoji} "
-                f"{'512px Sticker' if opts.output == 'sticker' else '100px Emoji'}{cap_line}</blockquote>"
+                f"{'ስቲከር' if opts.output == 'sticker' else 'ኢሞጂ'}{cap_line}</blockquote>"
             )
         else:
             caption = (
@@ -691,7 +710,7 @@ def build_router(
             opts = ImageDraftOptions.from_json(pending.split(":", 1)[1])
             opts.caption = "" if raw in ("-", "clear", "none", "0") else raw[:40]
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
-            wait_msg = await message.answer("⏳ Updating GIF…" if prefs.lang == "en" else "⏳ GIF እየታደሰ ነው…")
+            wait_msg = await message.answer("⏳ Updating GIF…" if prefs.lang == "en" else "⏳ ምስሉ እየታደሰ ነው…")
             try:
                 await _send_or_update_image_preview(message, uid, prefs.lang, opts, edit_existing=False)
                 await wait_msg.delete()
@@ -796,14 +815,22 @@ def build_router(
         if action == "bg":
             opts.bg_remove = not opts.bg_remove
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
-            await callback.answer("BG Remove ON" if opts.bg_remove else "BG Remove OFF")
+            await callback.answer(
+                ("ዳራው ጠፍቷል" if opts.bg_remove else "ዳራው ተመልሷል")
+                if lang == "am"
+                else ("BG Remove ON" if opts.bg_remove else "BG Remove OFF")
+            )
             await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
             return
 
         if action == "sh":
             opts.shadow = not opts.shadow
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
-            await callback.answer("Shadow ON" if opts.shadow else "Shadow OFF")
+            await callback.answer(
+                ("ጥላው በርቷል" if opts.shadow else "ጥላው ጠፍቷል")
+                if lang == "am"
+                else ("Shadow ON" if opts.shadow else "Shadow OFF")
+            )
             await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
             return
 
@@ -813,7 +840,7 @@ def build_router(
             prompt = (
                 "✍️ <b>Send caption text for your sticker</b> (English/Amharic, max 40 chars):\n<i>Send <code>-</code> to remove the caption.</i>"
                 if lang == "en"
-                else "✍️ <b>ለStickerዎ ጽሁፍ ይላኩ</b> (አማርኛ/English፣ እስከ 40 ፊደል):\n<i>ለማጥፋት <code>-</code> ይላኩ።</i>"
+                else "✍️ <b>በስቲከርዎ ላይ እንዲጻፍ የሚፈልጉትን ጽሁፍ ይላኩ</b> (እስከ 40 ፊደል)፦\n<i>የተጻፈውን ለማጥፋት <code>-</code> ይላኩ።</i>"
             )
             await callback.message.answer(prompt, reply_markup=cancel_kb(lang))
             return
@@ -823,7 +850,7 @@ def build_router(
                 await callback.answer()
                 await _safe_edit_markup(
                     callback.message,
-                    "Choose trigger emoji:" if lang == "en" else "የSticker Emoji ይምረጡ፦",
+                    "Choose trigger emoji:" if lang == "en" else "ለስቲከሩ የሚሆን ምልክት ይምረጡ፦",
                     image_emoji_picker_kb(lang, opts.emoji),
                 )
                 return
@@ -864,7 +891,9 @@ def build_router(
             await callback.answer("⏳")
             is_emoji = opts.output == "emoji"
             status_msg = await callback.message.answer(
-                "⏳ Creating Custom Emoji Pack…" if is_emoji else "⏳ Creating Sticker Pack…"
+                ("⏳ Creating Custom Emoji Pack…" if is_emoji else "⏳ Creating Sticker Pack…")
+                if lang == "en"
+                else ("⏳ የኢሞጂ ፓክ እያዘጋጀሁ ነው…" if is_emoji else "⏳ ስቲከርዎን እያዘጋጀሁ ነው…")
             )
             try:
                 tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
@@ -897,15 +926,30 @@ def build_router(
                     pack_done_kb(lang, short_name, pack_title, saved.id if saved else None)
                     if is_emoji
                     else InlineKeyboardMarkup(
-                        inline_keyboard=[[InlineKeyboardButton(text="➕ Add Sticker Pack", url=link)]]
+                        inline_keyboard=[
+                            [
+                                InlineKeyboardButton(
+                                    text="➕ Add Sticker Pack" if lang == "en" else "➕ ወደ ቴሌግራም ጨምር",
+                                    url=link,
+                                )
+                            ]
+                        ]
                     )
                 )
-                await send_with_effect(
-                    callback.message,
+                done_msg = (
                     f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
                     f"<blockquote>🎨 Style: <b>{st_name}</b> · {opts.emoji} "
                     f"({'100×100 Custom Emoji' if is_emoji else '512×512 Sticker'})\n"
-                    f"🔗 {link}</blockquote>",
+                    f"🔗 {link}</blockquote>"
+                    if lang == "en"
+                    else f"✅ <b>{html.escape(pack_title)}</b> በስኬት ተዘጋጅቷል!\n"
+                    f"<blockquote>🎨 ቅርጽ፦ <b>{IMG_STYLES[opts.style][2]}</b> · {opts.emoji} "
+                    f"({'ኢሞጂ' if is_emoji else 'ስቲከር'})\n"
+                    f"🔗 {link}</blockquote>"
+                )
+                await send_with_effect(
+                    callback.message,
+                    done_msg,
                     effect_id=EFFECT_CONFETTI,
                     reply_markup=kb,
                     disable_web_page_preview=True,
