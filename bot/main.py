@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 
 from aiohttp import web
@@ -22,10 +23,17 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-async def _start_health_server(port: int, bot_username: str) -> web.AppRunner:
+async def _start_health_server(port: int, bot_info: dict[str, str]) -> web.AppRunner:
     app = web.Application()
 
     async def index(_request: web.Request) -> web.Response:
+        username = bot_info.get("username") or "starting"
+        safe_username = html.escape(username)
+        link_html = (
+            f"<p><a href='https://t.me/{safe_username}'>Open @{safe_username} on Telegram →</a></p>"
+            if username != "starting"
+            else "<p>Connecting to Telegram…</p>"
+        )
         html_page = (
             "<!doctype html><html><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -37,13 +45,15 @@ async def _start_health_server(port: int, bot_username: str) -> web.AppRunner:
             "a{color:#34d399;text-decoration:none;font-weight:600}</style></head>"
             f"<body><div class='card'><h2>✨ EmojiTitle Studio Bot</h2>"
             f"<p>Status: <b style='color:#34d399'>Online</b></p>"
-            f"<p><a href='https://t.me/{bot_username}'>Open @{bot_username} on Telegram →</a></p>"
+            f"{link_html}"
             "</div></body></html>"
         )
         return web.Response(text=html_page, content_type="text/html")
 
     async def health(_request: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "service": "emoji-title-bot", "bot": bot_username})
+        return web.json_response(
+            {"ok": True, "service": "emoji-title-bot", "bot": bot_info.get("username") or "starting"}
+        )
 
     app.router.add_get("/", index)
     app.router.add_get("/health", health)
@@ -68,9 +78,10 @@ async def run_bot() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    bot_info: dict[str, str] = {"username": "starting"}
     health_runner: web.AppRunner | None = None
     if settings.health_port > 0:
-        health_runner = await _start_health_server(settings.health_port, "text2sticker1_bot")
+        health_runner = await _start_health_server(settings.health_port, bot_info)
 
     me = None
     for attempt in range(1, 7):
@@ -85,6 +96,7 @@ async def run_bot() -> None:
         raise RuntimeError("Could not connect to Telegram API after 6 attempts.")
 
     bot_username = me.username or "EmojiTitleBot"
+    bot_info["username"] = bot_username
     logger.info("Starting @%s (%s) — free & unlimited mode", bot_username, me.full_name)
 
     try:
