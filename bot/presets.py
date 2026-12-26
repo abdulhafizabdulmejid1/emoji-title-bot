@@ -43,6 +43,7 @@ class FontPreset:
     label_en: str
     label_am: str
     emoji: str
+    script: str = "latin"  # "latin" | "ethiopic"
 
 
 @dataclass(frozen=True)
@@ -135,17 +136,66 @@ ANIMATIONS: dict[str, AnimationPreset] = {
     "glitch": AnimationPreset("glitch", "Glitch", "ግሊች", "⚡"),
 }
 
-# Fonts ordered to match the exact video stepper (Arial #1, Comic Sans #2!)
+# Fonts separated cleanly: English (Latin) fonts for English text, Amharic (Ethiopic) fonts for Amharic text!
 FONTS: dict[str, FontPreset] = {
-    "bold": FontPreset("bold", "Arial", "Arial", "🅰"),
-    "rounded": FontPreset("rounded", "Comic Sans", "Comic Sans", "🎈"),
-    "impact": FontPreset("impact", "Impact", "Impact", "💥"),
-    "geo": FontPreset("geo", "Geometric", "Geometric", "📐"),
-    "serif": FontPreset("serif", "Georgia", "Georgia", "📜"),
-    "mono": FontPreset("mono", "Mono", "Mono", "💻"),
-    "ebrima": FontPreset("ebrima", "አማርኛ Ebrima", "አማርኛ Ebrima", "🇪🇹"),
-    "nyala": FontPreset("nyala", "አማርኛ Nyala", "አማርኛ Nyala", "✍️"),
+    # English / Latin fonts
+    "bold": FontPreset("bold", "Arial", "Arial", "🅰", "latin"),
+    "rounded": FontPreset("rounded", "Comic Sans", "Comic Sans", "🎈", "latin"),
+    "impact": FontPreset("impact", "Impact", "Impact", "💥", "latin"),
+    "geo": FontPreset("geo", "Geometric", "Geometric", "📐", "latin"),
+    "serif": FontPreset("serif", "Georgia", "Georgia", "📜", "latin"),
+    "mono": FontPreset("mono", "Mono", "Mono", "💻", "latin"),
+    # Amharic / Ethiopic fonts
+    "ebrima": FontPreset("ebrima", "Amharic Sans", "አማርኛ Sans", "🇪🇹", "ethiopic"),
+    "nyala": FontPreset("nyala", "Amharic Nyala", "አማርኛ Nyala", "✍️", "ethiopic"),
+    "abyssinica": FontPreset("abyssinica", "Abyssinica", "አቢሲኒካ", "📜", "ethiopic"),
+    "ethiopic_light": FontPreset("ethiopic_light", "Amharic Clean", "አማርኛ ቀላል", "✨", "ethiopic"),
 }
+
+LATIN_FONT_KEYS: tuple[str, ...] = tuple(k for k, v in FONTS.items() if v.script == "latin")
+ETHIOPIC_FONT_KEYS: tuple[str, ...] = tuple(k for k, v in FONTS.items() if v.script == "ethiopic")
+
+
+def is_ethiopic_char(ch: str) -> bool:
+    cp = ord(ch)
+    return (
+        (0x1200 <= cp <= 0x137F)
+        or (0x1380 <= cp <= 0x139F)
+        or (0x2D80 <= cp <= 0x2DDF)
+        or (0xAB00 <= cp <= 0xAB2F)
+    )
+
+
+def has_ethiopic(text: str) -> bool:
+    return any(is_ethiopic_char(ch) for ch in (text or ""))
+
+
+def has_latin(text: str) -> bool:
+    return any(ch.isascii() and ch.isalpha() for ch in (text or ""))
+
+
+def font_keys_for_text(text: str) -> list[str]:
+    """Return Amharic fonts for Amharic text, English fonts for English text, or both for mixed text."""
+    eth = has_ethiopic(text)
+    lat = has_latin(text)
+    if eth and not lat:
+        return list(ETHIOPIC_FONT_KEYS)
+    if lat and not eth:
+        return list(LATIN_FONT_KEYS)
+    if eth and lat:
+        return list(ETHIOPIC_FONT_KEYS) + list(LATIN_FONT_KEYS)
+    return list(LATIN_FONT_KEYS)
+
+
+def default_font_for_text(text: str, user_default: str = "bold") -> str:
+    """Auto-pick an Amharic font for Amharic-only text and an English font for English-only text."""
+    eth = has_ethiopic(text)
+    lat = has_latin(text)
+    if eth and not lat:
+        return user_default if user_default in ETHIOPIC_FONT_KEYS else "ebrima"
+    if lat and not eth:
+        return user_default if user_default in LATIN_FONT_KEYS else "bold"
+    return user_default if user_default in FONTS else "bold"
 
 DEFAULT_ALTS = ["💎", "✨", "🔥", "⭐", "🚀", "👑", "🎯", "💥", "🌟", "💫"]
 

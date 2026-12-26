@@ -12,6 +12,7 @@ from .presets import (
     PALETTES,
     STYLES,
     RenderOptions,
+    font_keys_for_text,
     palette_label,
 )
 
@@ -153,8 +154,9 @@ def color_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def font_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
-    items = list(FONTS.values())
+def font_picker_kb(lang: str, current: str, text: str = "") -> InlineKeyboardMarkup:
+    keys = font_keys_for_text(text) if text else list(FONTS.keys())
+    items = [FONTS[k] for k in keys if k in FONTS]
     rows: list[list[InlineKeyboardButton]] = []
     for i in range(0, len(items), 2):
         rows.append(

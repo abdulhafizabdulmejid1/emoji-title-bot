@@ -24,6 +24,10 @@ AUTO_FONTS: list[tuple[str, str]] = [
         "NotoSerifEthiopic-Bold.ttf",
         "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSerifEthiopic/NotoSerifEthiopic-Bold.ttf",
     ),
+    (
+        "NotoSansEthiopic-Regular.ttf",
+        "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSansEthiopic/NotoSansEthiopic-Regular.ttf",
+    ),
 ]
 
 # Cross-platform font candidates for each preset (checked in order).
@@ -89,6 +93,20 @@ FONT_CANDIDATES: dict[str, list[str]] = {
         "NotoSerifEthiopic-Regular.ttf",
         "AbyssinicaSIL-Regular.ttf",
         "ebrimabd.ttf",
+    ],
+    "abyssinica": [
+        "AbyssinicaSIL-Regular.ttf",
+        "NotoSerifEthiopic-Bold.ttf",
+        "nyala.ttf",
+        "NotoSansEthiopic-Bold.ttf",
+        "ebrimabd.ttf",
+    ],
+    "ethiopic_light": [
+        "NotoSansEthiopic-Regular.ttf",
+        "ebrima.ttf",
+        "NotoSansEthiopic-Bold.ttf",
+        "AbyssinicaSIL-Regular.ttf",
+        "nyala.ttf",
     ],
 }
 
@@ -202,8 +220,23 @@ class FontManager:
 
     def resolve_ethiopic_path(self, font_key: str) -> Path | None:
         if font_key == "nyala":
-            return self._find_first(["nyala.ttf", *ETHIOPIC_FALLBACKS])
+            return self._find_first(["NotoSerifEthiopic-Bold.ttf", "nyala.ttf", "NotoSerifEthiopic-Regular.ttf", *ETHIOPIC_FALLBACKS])
+        if font_key == "abyssinica":
+            return self._find_first(["AbyssinicaSIL-Regular.ttf", "NotoSerifEthiopic-Bold.ttf", "nyala.ttf", *ETHIOPIC_FALLBACKS])
+        if font_key == "ethiopic_light":
+            return self._find_first(["NotoSansEthiopic-Regular.ttf", "ebrima.ttf", *ETHIOPIC_FALLBACKS])
+        # Match serif English preset to serif Ethiopic for visual harmony on mixed text!
+        if font_key == "serif":
+            return self._find_first(["NotoSerifEthiopic-Bold.ttf", "nyala.ttf", *ETHIOPIC_FALLBACKS])
         return self._find_first(ETHIOPIC_FALLBACKS)
+
+    def resolve_latin_path(self, font_key: str) -> Path | None:
+        # Never let an Ethiopic-only font render English/Latin characters!
+        if font_key in ("nyala", "abyssinica"):
+            return self.resolve_preset_path("serif")
+        if font_key in ("ebrima", "ethiopic_light"):
+            return self.resolve_preset_path("bold")
+        return self.resolve_preset_path(font_key)
 
     def resolve_symbol_path(self) -> Path | None:
         return self._find_first(SYMBOL_FALLBACKS + FONT_CANDIDATES["bold"])
@@ -237,7 +270,7 @@ class FontManager:
             sym = self.resolve_symbol_path()
             if sym:
                 return self.load_font(sym, size)
-        return self.load_font(self.resolve_preset_path(font_key), size)
+        return self.load_font(self.resolve_latin_path(font_key), size)
 
     def split_runs(self, text: str, font_key: str, size: int) -> list[tuple[str, ImageFont.FreeTypeFont | ImageFont.ImageFont]]:
         """Group consecutive characters that map to the same font file."""

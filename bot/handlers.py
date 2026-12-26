@@ -70,6 +70,8 @@ from .presets import (
     PALETTES,
     STYLES,
     RenderOptions,
+    default_font_for_text,
+    font_keys_for_text,
     palette_label,
     parse_custom_color,
 )
@@ -685,7 +687,7 @@ def build_router(
             mode="banner",
             style=prefs.default_style if prefs.default_style in STYLES else "pill",
             color=prefs.default_color if prefs.default_color in PALETTES else "diamond",
-            font=prefs.default_font if prefs.default_font in FONTS else "bold",
+            font=default_font_for_text(raw, prefs.default_font),
             fmt="static" if prefs.default_anim == "none" else "tgs",
             animation=prefs.default_anim if prefs.default_anim in ANIMATIONS else "none",
             lines=lines_mode,
@@ -1017,7 +1019,7 @@ def build_router(
         elif kind == "color":
             await _safe_edit_markup(callback.message, tr(lang, "pick_color"), color_picker_kb(lang, draft.color))
         elif kind == "font":
-            await _safe_edit_markup(callback.message, tr(lang, "pick_font"), font_picker_kb(lang, draft.font))
+            await _safe_edit_markup(callback.message, tr(lang, "pick_font"), font_picker_kb(lang, draft.font, draft.text))
         elif kind == "fmt":
             await _safe_edit_markup(callback.message, tr(lang, "pick_fmt"), fmt_picker_kb(lang, draft.fmt, renderer.video_available))
         elif kind == "anim":
@@ -1049,7 +1051,7 @@ def build_router(
             return keys[(idx + delta) % len(keys)]
 
         if field == "font":
-            d["font"] = _shift(list(FONTS.keys()), draft.font)
+            d["font"] = _shift(font_keys_for_text(draft.text), draft.font)
         elif field == "color":
             d["color"] = _shift(list(PALETTES.keys()), draft.color)
         elif field == "style":
