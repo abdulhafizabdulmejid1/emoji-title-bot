@@ -11,7 +11,7 @@ from aiogram.enums import ParseMode
 from aiogram.types import BotCommand
 
 from .config import load_settings
-from .db import Database
+from .db import create_database
 from .fonts import FontManager
 from .handlers import build_router
 from .renderer import EmojiRenderer
@@ -52,7 +52,12 @@ async def _start_health_server(port: int, bot_info: dict[str, str]) -> web.AppRu
 
     async def health(_request: web.Request) -> web.Response:
         return web.json_response(
-            {"ok": True, "service": "emoji-title-bot", "bot": bot_info.get("username") or "starting"}
+            {
+                "ok": True,
+                "service": "emoji-title-bot",
+                "bot": bot_info.get("username") or "starting",
+                "db": bot_info.get("db") or "sqlite",
+            }
         )
 
     app.router.add_get("/", index)
@@ -67,7 +72,18 @@ async def _start_health_server(port: int, bot_info: dict[str, str]) -> web.AppRu
 
 async def run_bot() -> None:
     settings = load_settings(require_token=True)
-    db = Database(settings.db_path, default_lang=settings.default_lang)
+    db = create_database(
+        settings.db_path,
+        default_lang=settings.default_lang,
+        supabase_url=settings.supabase_url,
+        supabase_service_key=settings.supabase_service_key,
+    )
+    db_mode = getattr(db, "backend", "sqlite")
+    bot_info: dict[str, str] = {"username": "starting", "db": db_mode}
+    health_runner: web.AppRunner | None = None
+    if settings.health_port > 0:
+        health_runner = await _start_health_server(settings.health_port, bot_info)
+
     await db.connect()
 
     fonts = FontManager(settings.fonts_dir)
@@ -78,10 +94,6 @@ async def run_bot() -> None:
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    bot_info: dict[str, str] = {"username": "starting"}
-    health_runner: web.AppRunner | None = None
-    if settings.health_port > 0:
-        health_runner = await _start_health_server(settings.health_port, bot_info)
 
     me = None
     for attempt in range(1, 7):

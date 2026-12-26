@@ -32,6 +32,8 @@ class Settings:
     allowed_user_ids: frozenset[int]
     health_port: int
     watermark_suffix: str
+    supabase_url: str = ""
+    supabase_service_key: str = ""
 
 
 def load_settings(require_token: bool = True) -> Settings:
@@ -69,4 +71,9 @@ def load_settings(require_token: bool = True) -> Settings:
         allowed_user_ids=_parse_int_set(os.getenv("ALLOWED_USER_IDS", "")),
         health_port=health_port,
         watermark_suffix=os.getenv("PACK_TITLE_SUFFIX", "").strip(),
+        supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
+        supabase_service_key=(
+            os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+            or os.getenv("SUPABASE_SECRET_KEY", "").strip()
+        ),
     )

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import aiohttp
 import aiosqlite
 
 from .presets import RenderOptions
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -266,3 +270,324 @@ class Database:
         c2 = await self.conn.execute("SELECT COUNT(*), COALESCE(SUM(emoji_count), 0) FROM packs")
         packs, emojis = await c2.fetchone()
         return int(users), int(packs), int(emojis)
+
+
+class SupabaseDatabase:
+    """Lightweight persistent Supabase Postgres backend via PostgREST + aiohttp.
+
+    - Zero extra C dependencies (safe for 256 MiB RAM free tiers).
+    - Works over IPv4 HTTPS everywhere (avoids IPv6-only direct Postgres issues).
+    - Requires a server-side `service_role` / `sb_secret_...` key so RLS stays strictly locked down.
+    """
+
+    backend = "supabase"
+
+    def __init__(self, url: str, service_key: str, default_lang: str = "am") -> None:
+        self.url = url.rstrip("/")
+        self.service_key = service_key.strip()
+        self.default_lang = default_lang
+        self._rest = f"{self.url}/rest/v1"
+        self._session: aiohttp.ClientSession | None = None
+
+    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        headers = {
+            "apikey": self.service_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        # Legacy JWT service_role keys require Bearer header; new sb_secret_ keys work with apikey (and Bearer).
+        if self.service_key.startswith("eyJ"):
+            headers["Authorization"] = f"Bearer {self.service_key}"
+        if extra:
+            headers.update(extra)
+        return headers
+
+    async def connect(self) -> None:
+        timeout = aiohttp.ClientTimeout(total=15)
+        self._session = aiohttp.ClientSession(timeout=timeout)
+        # Verify connectivity & schema immediately on startup
+        async with self._session.get(
+            f"{self._rest}/users",
+            headers=self._headers(),
+            params={"select": "user_id", "limit": "1"},
+        ) as resp:
+            if resp.status >= 400:
+                body = (await resp.text())[:240]
+                raise RuntimeError(f"Supabase health check failed (HTTP {resp.status}): {body}")
+        logger.info("Connected to Supabase Postgres (%s)", self.url)
+
+    async def close(self) -> None:
+        if self._session is not None:
+            await self._session.close()
+            self._session = None
+
+    @property
+    def session(self) -> aiohttp.ClientSession:
+        if self._session is None:
+            raise RuntimeError("SupabaseDatabase not connected")
+        return self._session
+
+    async def _req(
+        self,
+        method: str,
+        table: str,
+        *,
+        params: dict[str, str] | None = None,
+        json_body: Any = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> tuple[Any, aiohttp.CIMultiDictProxy[str]]:
+        async with self.session.request(
+            method,
+            f"{self._rest}/{table}",
+            headers=self._headers(extra_headers),
+            params=params,
+            json=json_body,
+        ) as resp:
+            if resp.status >= 400:
+                body = (await resp.text())[:300]
+                raise RuntimeError(f"Supabase {method} {table} failed (HTTP {resp.status}): {body}")
+            if resp.status == 204:
+                return None, resp.headers
+            text = await resp.text()
+            return (json.loads(text) if text else None), resp.headers
+
+    @staticmethod
+    def _row_to_pack(r: dict[str, Any]) -> PackRecord:
+        items_raw = r.get("emoji_items_json")
+        try:
+            items = json.loads(items_raw) if items_raw else []
+        except json.JSONDecodeError:
+            items = []
+        return PackRecord(
+            id=int(r["id"]),
+            user_id=int(r["user_id"]),
+            short_name=str(r["short_name"]),
+            title=str(r["title"]),
+            sticker_format=str(r["sticker_format"]),
+            emoji_count=int(r.get("emoji_count") or 0),
+            created_at=int(r.get("created_at") or 0),
+            source=str(r.get("source") or "created"),
+            needs_repainting=bool(r.get("needs_repainting", False)),
+            emoji_items=items if isinstance(items, list) else [],
+        )
+
+    async def ensure_user(self, user_id: int) -> UserPrefs:
+        rows, _ = await self._req(
+            "GET",
+            "users",
+            params={"user_id": f"eq.{int(user_id)}", "select": "*", "limit": "1"},
+        )
+        if not rows:
+            now = int(time.time())
+            await self._req(
+                "POST",
+                "users",
+                params={"on_conflict": "user_id"},
+                json_body={
+                    "user_id": int(user_id),
+                    "lang": self.default_lang,
+                    "created_at": now,
+                },
+                extra_headers={"Prefer": "resolution=ignore-duplicates,return=representation"},
+            )
+            rows, _ = await self._req(
+                "GET",
+                "users",
+                params={"user_id": f"eq.{int(user_id)}", "select": "*", "limit": "1"},
+            )
+        row = rows[0]
+        return UserPrefs(
+            user_id=int(row["user_id"]),
+            lang=str(row["lang"]),
+            default_style=str(row["default_style"]),
+            default_color=str(row["default_color"]),
+            default_font=str(row["default_font"]),
+            default_fmt=str(row["default_fmt"]),
+            default_anim=str(row["default_anim"]),
+        )
+
+    async def update_pref(self, user_id: int, field: str, value: str) -> None:
+        allowed = {"lang", "default_style", "default_color", "default_font", "default_fmt", "default_anim"}
+        if field not in allowed:
+            raise ValueError(f"Disallowed preference field: {field}")
+        await self.ensure_user(user_id)
+        await self._req(
+            "PATCH",
+            "users",
+            params={"user_id": f"eq.{int(user_id)}"},
+            json_body={field: value},
+            extra_headers={"Prefer": "return=minimal"},
+        )
+
+    async def set_pending_action(self, user_id: int, action: str | None) -> None:
+        await self.ensure_user(user_id)
+        await self._req(
+            "PATCH",
+            "users",
+            params={"user_id": f"eq.{int(user_id)}"},
+            json_body={"pending_action": action},
+            extra_headers={"Prefer": "return=minimal"},
+        )
+
+    async def get_pending_action(self, user_id: int) -> str | None:
+        await self.ensure_user(user_id)
+        rows, _ = await self._req(
+            "GET",
+            "users",
+            params={"user_id": f"eq.{int(user_id)}", "select": "pending_action", "limit": "1"},
+        )
+        return rows[0].get("pending_action") if rows else None
+
+    async def save_draft(self, user_id: int, opts: RenderOptions) -> None:
+        await self.ensure_user(user_id)
+        payload = json.dumps(opts.__dict__, ensure_ascii=False)
+        await self._req(
+            "PATCH",
+            "users",
+            params={"user_id": f"eq.{int(user_id)}"},
+            json_body={"draft_json": payload},
+            extra_headers={"Prefer": "return=minimal"},
+        )
+
+    async def get_draft(self, user_id: int) -> RenderOptions | None:
+        await self.ensure_user(user_id)
+        rows, _ = await self._req(
+            "GET",
+            "users",
+            params={"user_id": f"eq.{int(user_id)}", "select": "draft_json", "limit": "1"},
+        )
+        if not rows or not rows[0].get("draft_json"):
+            return None
+        data = json.loads(rows[0]["draft_json"])
+        valid = set(RenderOptions.__dataclass_fields__.keys())
+        return RenderOptions(**{k: v for k, v in data.items() if k in valid})
+
+    async def record_pack(
+        self,
+        user_id: int,
+        short_name: str,
+        title: str,
+        sticker_format: str,
+        emoji_count: int,
+        source: str = "created",
+        needs_repainting: bool = False,
+        emoji_items: list[dict[str, Any]] | None = None,
+    ) -> None:
+        await self.ensure_user(user_id)
+        await self._req(
+            "POST",
+            "packs",
+            params={"on_conflict": "short_name"},
+            json_body={
+                "user_id": int(user_id),
+                "short_name": short_name,
+                "title": title,
+                "sticker_format": sticker_format,
+                "emoji_count": int(emoji_count),
+                "source": source,
+                "needs_repainting": bool(needs_repainting),
+                "emoji_items_json": json.dumps(emoji_items or [], ensure_ascii=False),
+                "created_at": int(time.time()),
+            },
+            extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+
+    async def update_pack_count(
+        self,
+        short_name: str,
+        emoji_count: int,
+        emoji_items: list[dict[str, Any]] | None = None,
+    ) -> None:
+        body: dict[str, Any] = {"emoji_count": int(emoji_count)}
+        if emoji_items is not None:
+            body["emoji_items_json"] = json.dumps(emoji_items, ensure_ascii=False)
+        await self._req(
+            "PATCH",
+            "packs",
+            params={"short_name": f"eq.{short_name}"},
+            json_body=body,
+            extra_headers={"Prefer": "return=minimal"},
+        )
+
+    async def list_packs(self, user_id: int, limit: int = 30) -> list[PackRecord]:
+        rows, _ = await self._req(
+            "GET",
+            "packs",
+            params={
+                "user_id": f"eq.{int(user_id)}",
+                "select": "*",
+                "order": "created_at.desc",
+                "limit": str(int(limit)),
+            },
+        )
+        return [self._row_to_pack(r) for r in (rows or [])]
+
+    async def get_pack_by_id(self, user_id: int, pack_id: int) -> PackRecord | None:
+        rows, _ = await self._req(
+            "GET",
+            "packs",
+            params={
+                "id": f"eq.{int(pack_id)}",
+                "user_id": f"eq.{int(user_id)}",
+                "select": "*",
+                "limit": "1",
+            },
+        )
+        return self._row_to_pack(rows[0]) if rows else None
+
+    async def get_pack_by_short_name(self, user_id: int, short_name: str) -> PackRecord | None:
+        rows, _ = await self._req(
+            "GET",
+            "packs",
+            params={
+                "short_name": f"eq.{short_name}",
+                "user_id": f"eq.{int(user_id)}",
+                "select": "*",
+                "limit": "1",
+            },
+        )
+        return self._row_to_pack(rows[0]) if rows else None
+
+    async def delete_pack(self, user_id: int, pack_id: int) -> PackRecord | None:
+        pack = await self.get_pack_by_id(user_id, pack_id)
+        if not pack:
+            return None
+        await self._req(
+            "DELETE",
+            "packs",
+            params={"id": f"eq.{int(pack_id)}", "user_id": f"eq.{int(user_id)}"},
+            extra_headers={"Prefer": "return=minimal"},
+        )
+        return pack
+
+    async def stats(self) -> tuple[int, int, int]:
+        _, u_headers = await self._req(
+            "GET",
+            "users",
+            params={"select": "user_id"},
+            extra_headers={"Prefer": "count=exact", "Range": "0-0"},
+        )
+        u_range = u_headers.get("Content-Range", "*/0")
+        users = int(u_range.split("/")[-1]) if "/" in u_range and u_range.split("/")[-1].isdigit() else 0
+
+        rows, p_headers = await self._req(
+            "GET",
+            "packs",
+            params={"select": "emoji_count"},
+            extra_headers={"Prefer": "count=exact"},
+        )
+        p_range = p_headers.get("Content-Range", "*/0")
+        packs = int(p_range.split("/")[-1]) if "/" in p_range and p_range.split("/")[-1].isdigit() else len(rows or [])
+        emojis = sum(int(r.get("emoji_count") or 0) for r in (rows or []))
+        return users, packs, emojis
+
+
+def create_database(
+    db_path: Path,
+    default_lang: str = "am",
+    supabase_url: str = "",
+    supabase_service_key: str = "",
+) -> Database | SupabaseDatabase:
+    if supabase_url and supabase_service_key:
+        return SupabaseDatabase(supabase_url, supabase_service_key, default_lang=default_lang)
+    return Database(db_path, default_lang=default_lang)
