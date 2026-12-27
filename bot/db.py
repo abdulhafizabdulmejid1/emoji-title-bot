@@ -102,6 +102,9 @@ class _PremiumMetaMixin:
                 by_user: dict[str, Any] = prem.setdefault("by_username", {})
                 if norm in by_user:
                     entry = by_user[norm]
+                    if entry.get("user_id") != uid:
+                        entry["user_id"] = uid
+                        changed = True
                     by_id: dict[str, Any] = prem.setdefault("by_id", {})
                     if k not in by_id:
                         by_id[k] = {
