@@ -826,9 +826,18 @@ def build_router(
             duration=pm.duration,
         )
 
-    async def _open_image_studio(message: Message, bot: Bot, file_id: str) -> None:
+    async def _open_image_studio(message: Message, bot: Bot, file_id: str, file_size: int | None = None) -> None:
+        from .image_studio import MAX_IMAGE_BYTES
+
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
+        if file_size and file_size > MAX_IMAGE_BYTES:
+            await message.answer(
+                "⚠️ Image is larger than 5 MB. Please send a smaller photo."
+                if prefs.lang != "am"
+                else "⚠️ ምስሉ ከ 5 MB በላይ ትልቅ ነው። እባክዎ ትንሽ አድርገው ይላኩ።"
+            )
+            return
         wait_msg = await message.answer("⏳ Loading image…" if prefs.lang == "en" else "⏳ ምስሉን እያዘጋጀሁ ነው…")
         try:
             tg_file = await bot.get_file(file_id)
@@ -847,13 +856,14 @@ def build_router(
     async def on_photo(message: Message, bot: Bot) -> None:
         if not await guard_message(message):
             return
-        await _open_image_studio(message, bot, message.photo[-1].file_id)
+        ph = message.photo[-1]
+        await _open_image_studio(message, bot, ph.file_id, ph.file_size)
 
     @router.message(F.document & F.document.mime_type.startswith("image/"))
     async def on_image_document(message: Message, bot: Bot) -> None:
         if not await guard_message(message):
             return
-        await _open_image_studio(message, bot, message.document.file_id)
+        await _open_image_studio(message, bot, message.document.file_id, message.document.file_size)
 
     @router.message(F.text & ~F.text.startswith("/"))
     async def on_text(message: Message, bot: Bot) -> None:
@@ -996,6 +1006,9 @@ def build_router(
             return
 
         if pending and pending.startswith("img_caption:"):
+            if raw not in ("-", "clear", "none", "0") and not is_text_allowed(raw):
+                await message.answer(tr(prefs.lang, "moderation_blocked"))
+                return
             opts = ImageDraftOptions.from_json(pending.split(":", 1)[1])
             opts.caption = "" if raw in ("-", "clear", "none", "0") else raw[:40]
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
@@ -1008,6 +1021,9 @@ def build_router(
             return
 
         if pending == "title":
+            if not is_text_allowed(raw):
+                await message.answer(tr(prefs.lang, "moderation_blocked"))
+                return
             draft = await db.get_draft(uid)
             await db.set_pending_action(uid, None)
             if not draft:
@@ -1219,7 +1235,14 @@ def build_router(
                     sticker_type=stype,
                 )
                 await db.record_pack(
-                    uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items]
+                    uid,
+                    short_name,
+                    pack_title,
+                    "static",
+                    count,
+                    "created" if is_emoji else "sticker",
+                    False,
+                    [it.to_dict() for it in items],
                 )
                 saved = await db.get_pack_by_short_name(uid, short_name)
                 link_kind = "addemoji" if is_emoji else "addstickers"
@@ -1776,18 +1799,20 @@ def build_router(
             return
         await callback.answer()
         repaint_tag = "\n🎭 <code>needs_repainting=true</code>" if pack.needs_repainting else ""
+        link_kind = "addstickers" if pack.source == "sticker" else "addemoji"
+        detail_txt = tr(
+            prefs.lang,
+            "pack_detail",
+            title=html.escape(pack.title),
+            short_name=pack.short_name,
+            count=pack.emoji_count,
+            fmt=pack.sticker_format,
+            source=pack.source,
+            repaint_tag=repaint_tag,
+        ).replace("/addemoji/", f"/{link_kind}/")
         await _safe_edit_text(
             callback.message,
-            tr(
-                prefs.lang,
-                "pack_detail",
-                title=html.escape(pack.title),
-                short_name=pack.short_name,
-                count=pack.emoji_count,
-                fmt=pack.sticker_format,
-                source=pack.source,
-                repaint_tag=repaint_tag,
-            ),
+            detail_txt,
             reply_markup=pack_detail_kb(prefs.lang, pack),
         )
 

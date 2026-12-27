@@ -299,42 +299,45 @@ def build_admin_router(
                 await status.edit_text(f"❌ Could not read broadcast photo: <code>{html.escape(str(exc)[:180])}</code>", reply_markup=_admin_menu_kb())
                 return
 
-        translations: dict[str, str] = {"en": raw_text}
+        # Translate into EVERY user language (do NOT assume source is English — admin may write in Amharic!)
+        translations: dict[str, str] = {}
         if mode == "ai" and settings.gemini_api_key and raw_text:
-            unique_langs = {lg for _, lg in users if lg not in translations}
+            unique_langs = sorted({lg for _, lg in users})
             for lg in unique_langs:
                 _, native_name = LANG_META.get(lg, ("", lg))
                 translations[lg] = await translate_text_ai(settings.gemini_api_key, raw_text, native_name)
 
         from aiogram.types import BufferedInputFile
 
+        cached_main_photo_id: str | None = None
         sent = 0
         failed = 0
+
+        async def _deliver_one(target_uid: int, body: str) -> None:
+            nonlocal cached_main_photo_id
+            if photo_bytes is not None:
+                media_arg = cached_main_photo_id or BufferedInputFile(photo_bytes, filename="broadcast.jpg")
+                msg_sent = await main_bot.send_photo(
+                    target_uid,
+                    media_arg,
+                    caption=body or None,
+                    parse_mode=None,
+                )
+                # Reuse Telegram file_id for all remaining recipients (10x faster, zero repeated uploads!)
+                if not cached_main_photo_id and getattr(msg_sent, "photo", None):
+                    cached_main_photo_id = msg_sent.photo[-1].file_id
+            else:
+                await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
+
         for target_uid, lg in users:
             body = translations.get(lg, raw_text) if mode == "ai" else raw_text
             try:
-                if photo_bytes is not None:
-                    await main_bot.send_photo(
-                        target_uid,
-                        BufferedInputFile(photo_bytes, filename="broadcast.jpg"),
-                        caption=body or None,
-                        parse_mode=None,
-                    )
-                else:
-                    await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
+                await _deliver_one(target_uid, body)
                 sent += 1
             except TelegramRetryAfter as exc:
                 await asyncio.sleep(float(exc.retry_after) + 0.5)
                 try:
-                    if photo_bytes is not None:
-                        await main_bot.send_photo(
-                            target_uid,
-                            BufferedInputFile(photo_bytes, filename="broadcast.jpg"),
-                            caption=body or None,
-                            parse_mode=None,
-                        )
-                    else:
-                        await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
+                    await _deliver_one(target_uid, body)
                     sent += 1
                 except Exception:
                     failed += 1

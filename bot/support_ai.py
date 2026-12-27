@@ -184,7 +184,8 @@ async def translate_text_ai(api_key: str, text: str, target_lang_name: str) -> s
         return text
     prompt = (
         f"Translate the following Telegram announcement naturally into everyday {target_lang_name}. "
-        "Keep emojis, @usernames, /commands, and links exact. Output ONLY the translated message.\n\n"
+        f"If the message is already written naturally in {target_lang_name}, return it unchanged. "
+        "Keep emojis, @usernames, /commands, and links exact. Output ONLY the final message.\n\n"
         f"{text[:1800]}"
     )
     payload = {

@@ -288,11 +288,12 @@ def pack_done_kb(
 def packs_list_kb(lang: str, packs: list[PackRecord]) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     for p in packs[:15]:
-        badge = {"imported": "📥", "merged": "🔀"}.get(p.source, "📦")
+        badge = {"imported": "📥", "merged": "🔀", "sticker": "🏷"}.get(p.source, "📦")
+        link_kind = "addstickers" if p.source == "sticker" else "addemoji"
         rows.append(
             [
                 InlineKeyboardButton(text=f"{badge} {p.title[:22]} ({p.emoji_count})", callback_data=f"pk:view:{p.id}"),
-                InlineKeyboardButton(text="➕", url=f"https://t.me/addemoji/{p.short_name}"),
+                InlineKeyboardButton(text="➕", url=f"https://t.me/{link_kind}/{p.short_name}"),
                 InlineKeyboardButton(text="🗑", callback_data=f"pk:delask:{p.id}"),
             ]
         )
@@ -312,24 +313,29 @@ def packs_list_kb(lang: str, packs: list[PackRecord]) -> InlineKeyboardMarkup:
 
 
 def pack_detail_kb(lang: str, pack: PackRecord) -> InlineKeyboardMarkup:
-    url = f"https://t.me/addemoji/{pack.short_name}"
+    link_kind = "addstickers" if pack.source == "sticker" else "addemoji"
+    url = f"https://t.me/{link_kind}/{pack.short_name}"
     share_url = f"https://t.me/share/url?url={quote(url, safe='')}&text={quote(f'💎 {pack.title}', safe='')}"
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text=tr(lang, "btn_add_emoji"), url=url),
-                InlineKeyboardButton(text=tr(lang, "btn_share"), url=share_url),
-            ],
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(text=tr(lang, "btn_add_emoji"), url=url),
+            InlineKeyboardButton(text=tr(lang, "btn_share"), url=share_url),
+        ],
+    ]
+    if pack.source != "sticker":
+        rows.append(
             [
                 InlineKeyboardButton(text=tr(lang, "btn_ids"), callback_data=f"pk:ids:{pack.id}"),
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack.id}"),
-            ],
-            [
-                InlineKeyboardButton(text=tr(lang, "btn_delete_pack"), callback_data=f"pk:delask:{pack.id}"),
-                InlineKeyboardButton(text=tr(lang, "btn_back"), callback_data="nav:packs"),
-            ],
+            ]
+        )
+    rows.append(
+        [
+            InlineKeyboardButton(text=tr(lang, "btn_delete_pack"), callback_data=f"pk:delask:{pack.id}"),
+            InlineKeyboardButton(text=tr(lang, "btn_back"), callback_data="nav:packs"),
         ]
     )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def merge_picker_kb(lang: str, packs: list[PackRecord], selected_ids: set[int]) -> InlineKeyboardMarkup:

@@ -1336,6 +1336,9 @@ class EmojiRenderer:
         emoji_alt: str = "🖼",
         rounded: bool = True,
     ) -> RenderResult:
+        from .image_studio import validate_image_safety
+
+        validate_image_safety(image_bytes)
         cols = max(1, min(cols, 10))
         rows = max(1, min(rows, 10))
         src = Image.open(io.BytesIO(image_bytes)).convert("RGBA")

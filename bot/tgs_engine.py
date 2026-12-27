@@ -112,6 +112,9 @@ class _LottiePathPen(BasePen):
 
 @lru_cache(maxsize=24)
 def _load_ttfont(path_str: str) -> TTFont:
+    # .ttc (TrueType Collection, e.g. Chinese wqy-zenhei.ttc) REQUIRES fontNumber=0!
+    if path_str.lower().endswith(".ttc"):
+        return TTFont(path_str, lazy=True, fontNumber=0)
     return TTFont(path_str, lazy=True)
 
 
@@ -311,6 +314,22 @@ def _grad_fill(
         "nm": "grad",
         "hd": False,
     }
+
+
+def _offset_pos_prop(p_ks: dict[str, Any], dx: float, dy: float) -> dict[str, Any]:
+    """Shift a static OR keyframed Lottie position property by (dx, dy) so 3D backs stay locked in motion!"""
+    if p_ks.get("a") == 0:
+        sx, sy, sz = p_ks["k"]
+        return {"a": 0, "k": [sx + dx, sy + dy, sz]}
+    new_kfs = []
+    for kf in p_ks.get("k", []):
+        nk = dict(kf)
+        if "s" in nk and len(nk["s"]) >= 2:
+            nk["s"] = [nk["s"][0] + dx, nk["s"][1] + dy, nk["s"][2] if len(nk["s"]) > 2 else 0]
+        if "e" in nk and len(nk["e"]) >= 2:
+            nk["e"] = [nk["e"][0] + dx, nk["e"][1] + dy, nk["e"][2] if len(nk["e"]) > 2 else 0]
+        new_kfs.append(nk)
+    return {"a": 1, "k": new_kfs}
 
 
 def _transform(
@@ -757,7 +776,7 @@ def _build_tgs_bytes(
                 "ty": 4,
                 "nm": "ext",
                 "sr": 1,
-                "ks": _transform(pos=[268, 274, 0], scale=s_ks, rot=r_ks, opacity=o_ks),
+                "ks": _transform(pos=_offset_pos_prop(p_ks, 12, 18), scale=s_ks, rot=r_ks, opacity=o_ks),
                 "ao": 0,
                 "shapes": [
                     {
@@ -896,7 +915,7 @@ def _build_tgs_bytes(
                     "ty": 4,
                     "nm": "badge_3d_back",
                     "sr": 1,
-                    "ks": _transform(pos=[268, 272, 0], scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ks": _transform(pos=_offset_pos_prop(p_ks, 12, 16), scale=s_ks, rot=r_ks, opacity=o_ks),
                     "ao": 0,
                     "shapes": [_rounded_rect_group(rw, rh, rad, _solid_fill(outline_rgb, 100), None)],
                     "ip": 0,
@@ -948,14 +967,30 @@ def _build_tgs_bytes(
             bg_fill = _solid_fill(bg1, 0)
             bg_stroke = None
         elif style == "chatbubble":
-            # Speech bubble rounded pill + bottom-left pointer tail matching Preview!
+            # Speech bubble: pill FIRST (higher z-order), pointer tail BEHIND it so gradients never clash!
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
-            bg_stroke = None
             rad = 110.0
             rw, rh = 426, 276
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "badge_bg",
+                    "sr": 1,
+                    "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [_rounded_rect_group(rw, rh, rad, bg_fill, None)],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
+            ind += 1
             tail_poly = {
                 "c": True,
-                "v": [[-132, 118], [-64, 118], [-152, 178]],
+                "v": [[-132, 108], [-58, 108], [-152, 178]],
                 "i": [[0, 0]] * 3,
                 "o": [[0, 0]] * 3,
             }
@@ -986,6 +1021,8 @@ def _build_tgs_bytes(
                 }
             )
             ind += 1
+            has_bg = False
+            bg_stroke = None
         elif style == "ticket":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = _stroke(bg2, 8, 90)

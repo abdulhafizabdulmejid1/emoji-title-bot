@@ -20,8 +20,16 @@ import math
 from collections import deque
 from dataclasses import asdict, dataclass
 from pathlib import Path
+import warnings
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+
+# Hard safety limits against PNG/WebP decompression bombs on 256 MiB free containers
+MAX_IMAGE_BYTES = 5 * 1024 * 1024   # 5 MB max download size
+MAX_IMAGE_PIXELS = 16_000_000       # 4000 x 4000 max pixel area
+MAX_IMAGE_SIDE = 4096
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+warnings.simplefilter("error", Image.DecompressionBombWarning)
 
 from .bidi_text import shape_for_render
 from .config import BASE_DIR
@@ -160,7 +168,25 @@ def cleanup_old_image_drafts(max_age_sec: int = 900, max_files: int = 20) -> Non
         pass
 
 
+def validate_image_safety(raw_bytes: bytes) -> None:
+    """Reject oversized files and decompression bombs BEFORE decoding pixels into RAM."""
+    if not raw_bytes:
+        raise ValueError("Empty image data.")
+    if len(raw_bytes) > MAX_IMAGE_BYTES:
+        raise ValueError(f"Image is too large ({len(raw_bytes) // (1024 * 1024)} MB). Max allowed is 5 MB.")
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            w, h = im.size
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ValueError("Image resolution is dangerously large (max 4000×4000 px).") from exc
+    except Exception as exc:
+        raise ValueError(f"Invalid or unsupported image file: {exc}") from exc
+    if w <= 0 or h <= 0 or w > MAX_IMAGE_SIDE or h > MAX_IMAGE_SIDE or (w * h) > MAX_IMAGE_PIXELS:
+        raise ValueError(f"Image resolution {w}×{h} exceeds max allowed 4000×4000 px.")
+
+
 def save_user_image_bytes(user_id: int, raw_bytes: bytes) -> Path:
+    validate_image_safety(raw_bytes)
     DRAFT_DIR.mkdir(parents=True, exist_ok=True)
     with Image.open(io.BytesIO(raw_bytes)) as im:
         im = ImageOps.exif_transpose(im).convert("RGBA")
