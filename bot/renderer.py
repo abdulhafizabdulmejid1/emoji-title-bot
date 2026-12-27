@@ -731,22 +731,22 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
     t = frame_idx / float(total_frames)
     w, h = base_rgba.size
     if anim == "breathe":
-        # Ultra-low-movement serene 1.6% scale breath
-        s = 0.992 + 0.016 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        # Smooth medium scale breath (±6%)
+        s = 0.94 + 0.12 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
         nw, nh = max(1, int(round(w * s))), max(1, int(round(h * s)))
         scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
         return out
     if anim == "glow":
-        # Zero movement — gentle ambient light halo + soft inner luminance pulse (visible on light & dark!)
+        # Smooth medium ambient halo + luminance pulse
         g_wave = 0.5 + 0.5 * math.sin(2.0 * math.pi * t)
         alpha = base_rgba.getchannel("A")
-        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda v: int(v * (0.18 + 0.42 * g_wave)))
+        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=11)).point(lambda v: int(v * (0.28 + 0.56 * g_wave)))
         halo = Image.new("RGBA", (w, h), (125, 211, 252, 255))
         halo.putalpha(halo_a)
         lit = base_rgba.copy()
-        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(52 * g_wave))))
+        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(90 * g_wave))))
         lift.putalpha(ImageChops.darker(lift.getchannel("A"), alpha))
         lit.alpha_composite(lift)
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -754,63 +754,63 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         out.alpha_composite(lit)
         return out
     if anim == "drift":
-        # Micro whisper-soft vertical float (±2.5px)
-        dy = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        # Smooth medium vertical float (±10px)
+        dy = int(round(math.sin(2.0 * math.pi * t) * 10.0))
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.alpha_composite(base_rgba, (0, dy))
         return out
     if anim == "sheen":
-        # Zero movement — thin razor-clean mirror highlight sliding gently across
+        # Crisp medium diagonal mirror sweep
         out = base_rgba.copy()
-        cx = int((-0.20 + t * 1.40) * w)
+        cx = int((-0.25 + t * 1.50) * w)
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
-        bw = max(10, int(h * 0.13))
+        bw = max(16, int(h * 0.20))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 3, h), (cx - bw * 1.7, h)],
-            fill=(255, 255, 255, 110),
+            fill=(255, 255, 255, 175),
         )
-        band = band.filter(ImageFilter.GaussianBlur(5))
+        band = band.filter(ImageFilter.GaussianBlur(6))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
         out.alpha_composite(band)
         return out
     if anim == "fade":
-        # Zero movement — slow silky opacity pulse (78% <-> 100%)
-        fade = 0.78 + 0.22 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        # Smooth medium opacity wave (56% <-> 100%)
+        fade = 0.56 + 0.44 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
         out = base_rgba.copy()
         out.putalpha(out.getchannel("A").point(lambda v: int(v * fade)))
         return out
     if anim == "tilt":
-        # Ultra-gentle feather-light ±1.8° tilt
-        angle = math.sin(2.0 * math.pi * t) * 1.8
+        # Smooth medium ±6.5° pendulum tilt
+        angle = math.sin(2.0 * math.pi * t) * 6.5
         return base_rgba.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
     if anim == "sway":
-        # Calm slow ±2.5px horizontal glide
-        dx = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        # Smooth medium ±12px horizontal glide
+        dx = int(round(math.sin(2.0 * math.pi * t) * 12.0))
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.alpha_composite(base_rgba, (dx, 0))
         return out
     if anim == "pulse":
-        s = 1.0 + 0.035 * math.sin(2.0 * math.pi * t)
+        s = 1.0 + 0.075 * math.sin(2.0 * math.pi * t)
         nw, nh = max(1, int(w * s)), max(1, int(h * s))
         scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
         return out
     if anim == "wave":
-        # Super-slow gentle traveling horizontal sine ripple
+        # Smooth medium traveling horizontal sine ripple
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         slice_w = max(4, w // 48)
         for x in range(0, w, slice_w):
             sw = min(slice_w, w - x)
             phase = (x / max(1.0, w)) * 2.0 * math.pi - (2.0 * math.pi * t)
-            dy = int(round(math.sin(phase) * 4.5))
+            dy = int(round(math.sin(phase) * 10.0))
             strip = base_rgba.crop((x, 0, x + sw, h))
             out.paste(strip, (x, dy))
         return out
     if anim == "reveal":
         if t < 0.45:
-            p = 0.80 + 0.20 * (t / 0.45)
+            p = 0.72 + 0.28 * (t / 0.45)
             nw, nh = max(1, int(w * p)), max(1, int(h * p))
             scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
             out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -823,10 +823,10 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
             return out
         return base_rgba.copy()
     if anim == "glitch":
-        active = 0.46 <= t <= 0.54
+        active = 0.42 <= t <= 0.56
         if not active:
             return base_rgba.copy()
-        dx = 3 if frame_idx % 2 == 0 else -3
+        dx = 7 if frame_idx % 2 == 0 else -7
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.paste(base_rgba, (dx, 0))
         return out
@@ -835,10 +835,10 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         cx = int((-0.25 + t * 1.5) * w)
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
-        bw = max(20, int(h * 0.26))
+        bw = max(24, int(h * 0.30))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 2, h), (cx - bw * 2, h)],
-            fill=(255, 255, 255, 95),
+            fill=(255, 255, 255, 165),
         )
         band = band.filter(ImageFilter.GaussianBlur(10))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))

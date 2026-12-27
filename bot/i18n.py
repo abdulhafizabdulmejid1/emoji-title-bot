@@ -281,16 +281,12 @@ STRINGS: dict[str, dict[str, str]] = {
             "<i>Use <code>|</code> for 2 lines (up to {max_len} chars)</i>"
         ),
         "ask_import": (
-            "📥 <b>Send a Telegram Custom Emoji pack link:</b>\n"
-            "Example: <code>https://t.me/addemoji/New_ie3e31_by_EmojiTitleBot</code>\n\n"
-            "• Uses <code>getStickerSet</code> + <code>getCustomEmojiStickers</code> to import "
-            "real <code>custom_emoji_id</code> metadata."
+            "📥 <b>Send an emoji pack link to import:</b>\n"
+            "Example: <code>https://t.me/addemoji/pack_name</code>"
         ),
         "ask_merge_links": (
-            "🔀 <b>Select 2+ saved packs below or paste their links:</b>\n"
-            "Example:\n<code>https://t.me/addemoji/pack_one\nhttps://t.me/addemoji/pack_two</code>\n\n"
-            "<i>Exact original artwork (.tgs/.webm/.webp) & fallback emojis are preserved losslessly. "
-            "Telegram mints new custom_emoji_ids in the merged pack while keeping source packs intact.</i>"
+            "🔀 <b>Pick 2+ packs below, or paste their links:</b>\n"
+            "<i>We keep the original emojis and combine them into one new pack.</i>"
         ),
         "btn_cancel": "❌ Cancel",
         "btn_back": "⬅️ Back",
@@ -334,15 +330,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "rendering": "⏳ Rendering emojis…\n<code>{bar}</code> {done}/{total}",
         "downloading": "📥 Downloading original artwork…\n<code>{bar}</code> {done}/{total}",
         "uploading": "☁️ Uploading to Telegram Custom Emoji pack…\n<code>{bar}</code> {done}/{total}",
-        "confirming": "🔍 Verifying via <code>getStickerSet</code> + <code>getCustomEmojiStickers</code>…",
-        "flood_wait": "⏳ Telegram rate limit — waiting {sec}s automatically…",
+        "confirming": "🔍 Checking pack on Telegram…",
+        "flood_wait": "⏳ Telegram asked us to wait {sec}s…",
         "created_ok": (
-            "✅ <b>Custom Emoji pack confirmed by Telegram!</b>\n\n"
-            "🏷 Title: <b>{title}</b>\n"
-            "🧩 Emojis: <b>{count}</b>\n"
-            "🎞 Format: <b>{fmt}</b>{repaint_tag}\n"
-            "🔗 Link: {link}\n\n"
-            "💡 <i>Tap «Add Emoji Pack» to install, or «Emoji IDs» to copy real custom_emoji_ids.</i>"
+            "✅ <b>Your pack is ready!</b>\n\n"
+            "🏷 Name: <b>{title}</b>\n"
+            "🧩 Count: <b>{count}</b> | 🎞 Type: <b>{fmt}</b>{repaint_tag}\n"
+            "🔗 {link}\n\n"
+            "💡 <i>Tap <b>Add Emoji Pack</b> below to use it right away!</i>"
         ),
         "imported_ok": (
             "📥 <b>Pack imported successfully!</b>\n\n"
@@ -352,14 +347,13 @@ STRINGS: dict[str, dict[str, str]] = {
             "🔗 Link: {link}"
         ),
         "merged_ok": (
-            "🔀 <b>Packs merged & confirmed by Telegram!</b>\n\n"
-            "🏷 New Pack: <b>{title}</b>\n"
-            "🧩 Confirmed Count: <b>{count}</b> ({fmt})\n"
-            "📚 Sources: {sources}\n"
+            "🔀 <b>Packs merged!</b>\n\n"
+            "🏷 New Name: <b>{title}</b>\n"
+            "🧩 Total: <b>{count}</b> ({fmt})\n"
+            "📚 From: {sources}\n"
             "{notes}"
-            "🔗 Link: {link}\n\n"
-            "<i>Original artwork & fallback emojis preserved 100%. "
-            "Telegram assigns new custom_emoji_ids in the merged pack; original packs stay untouched.</i>"
+            "🔗 {link}\n\n"
+            "<i>Your original packs stay safe and unchanged.</i>"
         ),
         "appended_ok": (
             "✅ <b>Added {added} emojis & confirmed by Telegram!</b>\n\n"
@@ -409,30 +403,28 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "btn_toggle_lang": "🌐 Language (AM/EN)",
         "help_text": (
-            "ℹ️ <b>EmojiTitle Studio Pro Guide</b>\n"
-            "<blockquote expandable><b>Commands:</b>\n"
-            "/start — Main menu\n"
-            "/create — Create animated custom emoji\n"
-            "/import — Import a <code>t.me/addemoji/</code> pack\n"
-            "/merge (or /join) — Merge 2+ packs losslessly\n"
-            "/my_emoji — Manage packs, Emoji IDs & Share\n"
-            "/styles — Styles, colors (💎 Diamond) & animations\n"
-            "/settings — Language & defaults\n\n"
-            "• <b>Message Effects:</b> Free 🎉 🔥 ❤️ 👍 full-screen bursts\n"
-            "• Supports <b>UPPER, lower, 123, symbols & Amharic</b>\n"
-            "• <b>TGS (60fps Vector)</b>, <b>Static PNG</b> & <b>WEBM</b>\n"
-            "• Adaptive Color (<code>needs_repainting</code>)\n"
-            "• Send any <b>photo/image</b> to restyle it (circle, rounded, Diamond Glow, cutout, filters, BG remove) into a <b>Sticker</b> or <b>Custom Emoji</b>!</blockquote>"
+            "ℹ️ <b>Quick Guide</b>\n"
+            "<blockquote expandable><b>Send any text</b> → animated emoji pack\n"
+            "<b>Send any photo</b> → sticker or emoji pack\n\n"
+            "<b>Commands:</b>\n"
+            "/create — Make emoji from text\n"
+            "/templates — Ready signature designs\n"
+            "/import — Add an existing pack by link\n"
+            "/merge — Combine 2+ packs into one\n"
+            "/my_emoji — Your saved packs\n"
+            "/invite — Invite friends &amp; unlock rewards\n"
+            "/support — Ask AI help in any language\n"
+            "/settings — Language &amp; defaults</blockquote>"
         ),
         "styles_overview": (
-            "💎 <b>Styles, Colors & Animations</b>\n\n"
-            "<b>Styles:</b> {styles}\n"
-            "<b>Colors (+ custom Hex):</b> {colors}\n"
-            "<b>Animations (incl. low-movement):</b> {anims}\n"
-            "<b>Fonts (English + Amharic):</b> {fonts}\n\n"
-            "<i>Send any text to preview live!</i>"
+            "💎 <b>Styles, Colors &amp; Motion</b>\n\n"
+            "<b>Shapes:</b> {styles}\n"
+            "<b>Colors:</b> {colors}\n"
+            "<b>Motion:</b> {anims}\n"
+            "<b>Fonts:</b> {fonts}\n\n"
+            "<i>Send any word or photo to try it live!</i>"
         ),
-        "photo_menu": "🖼 <b>Photo-to-Emoji Grid Splitter</b>\nPick a grid size (cols × rows):",
+        "photo_menu": "🖼 <b>Split Photo into Emoji Grid</b>\nPick size (columns × rows):",
         "photo_splitting": "⏳ Slicing photo into {cols}×{rows} custom emojis…",
         "pack_full_new": "ℹ️ Selected pack reached 200 emojis — creating a new pack instead.",
         "entity_note": (

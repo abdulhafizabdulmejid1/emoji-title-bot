@@ -77,6 +77,9 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
     else:
         create_txt = "✅ Create Pack"
         edit_txt = tr(lang, "btn_edit_text")
+    mode_lbl = tr(lang, "mode_letters" if opts.mode == "letters" else ("mode_badge" if opts.mode == "badge" else "mode_banner"))
+    lines_lbl = f"{opts.lines}L"
+    title_lbl = tr(lang, "btn_pack_name")
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -98,6 +101,11 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                 InlineKeyboardButton(text="👈", callback_data="step:anim:prev"),
                 InlineKeyboardButton(text=anim.emoji, callback_data="pick:anim"),
                 InlineKeyboardButton(text="👉", callback_data="step:anim:next"),
+            ],
+            [
+                InlineKeyboardButton(text=f"📐 {mode_lbl}", callback_data="pick:mode"),
+                InlineKeyboardButton(text=f"↩️ {lines_lbl}", callback_data="tog:lines"),
+                InlineKeyboardButton(text=title_lbl, callback_data="ask:title"),
             ],
             [
                 InlineKeyboardButton(text=edit_txt, callback_data="ask:text"),

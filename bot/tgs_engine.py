@@ -356,98 +356,113 @@ def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict
     o: dict[str, Any] = {"a": 0, "k": 100}
 
     if animation == "breathe":
-        # Ultra-low-movement serene 1.8% breath over full 3.0s loop
+        # Smooth medium scale breath (94% <-> 106%)
         s = {
             "a": 1,
             "k": [
-                _kf(0, [99, 99, 100], [101.8, 101.8, 100]),
-                _kf(90, [101.8, 101.8, 100], [99, 99, 100]),
-                {"t": TGS_FRAMES, "s": [99, 99, 100]},
+                _kf(0, [94, 94, 100], [106, 106, 100]),
+                _kf(90, [106, 106, 100], [94, 94, 100]),
+                {"t": TGS_FRAMES, "s": [94, 94, 100]},
             ],
         }
     elif animation == "drift":
-        # Whisper-soft ±6px vertical glide (no bounce, zero rotation)
+        # Smooth medium ±22px vertical float
         p = {
             "a": 1,
             "k": [
-                _kf(0, [256, 256, 0], [256, 250, 0]),
-                _kf(45, [256, 250, 0], [256, 262, 0]),
-                _kf(135, [256, 262, 0], [256, 256, 0]),
+                _kf(0, [256, 256, 0], [256, 234, 0]),
+                _kf(45, [256, 234, 0], [256, 278, 0]),
+                _kf(135, [256, 278, 0], [256, 256, 0]),
                 {"t": TGS_FRAMES, "s": [256, 256, 0]},
             ],
         }
     elif animation == "sway":
-        # Calm ±7px horizontal glide over full 3.0s
+        # Smooth medium ±26px horizontal glide
         p = {
             "a": 1,
             "k": [
-                _kf(0, [256, 256, 0], [249, 256, 0]),
-                _kf(45, [249, 256, 0], [263, 256, 0]),
-                _kf(135, [263, 256, 0], [256, 256, 0]),
+                _kf(0, [256, 256, 0], [230, 256, 0]),
+                _kf(45, [230, 256, 0], [282, 256, 0]),
+                _kf(135, [282, 256, 0], [256, 256, 0]),
                 {"t": TGS_FRAMES, "s": [256, 256, 0]},
             ],
         }
     elif animation == "tilt":
-        # Feather-light ±2° slow pendulum tilt
+        # Smooth medium ±6° pendulum tilt
         r = {
             "a": 1,
             "k": [
-                _kf(0, [0], [-2]),
-                _kf(45, [-2], [2]),
-                _kf(135, [2], [0]),
+                _kf(0, [0], [-6]),
+                _kf(45, [-6], [6]),
+                _kf(135, [6], [0]),
                 {"t": TGS_FRAMES, "s": [0]},
             ],
         }
     elif animation == "fade":
-        # Zero displacement — slow silky 78% <-> 100% opacity wave
+        # Smooth medium 55% <-> 100% opacity wave
         o = {
             "a": 1,
             "k": [
-                _kf(0, [100], [78]),
-                _kf(90, [78], [100]),
+                _kf(0, [100], [55]),
+                _kf(90, [55], [100]),
                 {"t": TGS_FRAMES, "s": [100]},
             ],
         }
     elif animation == "glow":
-        # Zero movement — tiny ambient shimmer via gentle gradient shift only
+        # Smooth medium luminance pulse + subtle lift
         o = {
             "a": 1,
             "k": [
-                _kf(0, [94], [100]),
-                _kf(90, [100], [94]),
-                {"t": TGS_FRAMES, "s": [94]},
+                _kf(0, [78], [100]),
+                _kf(90, [100], [78]),
+                {"t": TGS_FRAMES, "s": [78]},
             ],
         }
-    elif animation == "sheen":
-        # Zero movement — crisp diagonal shimmer gradient handles the sweep
-        pass
-    elif animation == "pulse":
-        # One ultra-slow, gentle breath over the full 3.0s loop
         s = {
             "a": 1,
             "k": [
-                _kf(0, [98, 98, 100], [105, 105, 100]),
-                _kf(90, [105, 105, 100], [98, 98, 100]),
+                _kf(0, [97, 97, 100], [103, 103, 100]),
+                _kf(90, [103, 103, 100], [97, 97, 100]),
+                {"t": TGS_FRAMES, "s": [97, 97, 100]},
+            ],
+        }
+    elif animation == "sheen":
+        # Subtle medium sheen drift
+        s = {
+            "a": 1,
+            "k": [
+                _kf(0, [98, 98, 100], [103, 103, 100]),
+                _kf(90, [103, 103, 100], [98, 98, 100]),
                 {"t": TGS_FRAMES, "s": [98, 98, 100]},
             ],
         }
+    elif animation == "pulse":
+        # Smooth medium breath pulse
+        s = {
+            "a": 1,
+            "k": [
+                _kf(0, [93, 93, 100], [108, 108, 100]),
+                _kf(90, [108, 108, 100], [93, 93, 100]),
+                {"t": TGS_FRAMES, "s": [93, 93, 100]},
+            ],
+        }
     elif animation == "wave":
-        # One calm slow floating drift & tiny tilt over full 3.0s
+        # Smooth medium float & tilt over full 3.0s
         p = {
             "a": 1,
             "k": [
-                _kf(0, [256, 256, 0], [256, 242, 0]),
-                _kf(45, [256, 242, 0], [256, 270, 0]),
-                _kf(135, [256, 270, 0], [256, 256, 0]),
+                _kf(0, [256, 256, 0], [256, 228, 0]),
+                _kf(45, [256, 228, 0], [256, 284, 0]),
+                _kf(135, [256, 284, 0], [256, 256, 0]),
                 {"t": TGS_FRAMES, "s": [256, 256, 0]},
             ],
         }
         r = {
             "a": 1,
             "k": [
-                _kf(0, [0], [-3]),
-                _kf(45, [-3], [3]),
-                _kf(135, [3], [0]),
+                _kf(0, [0], [-6]),
+                _kf(45, [-6], [6]),
+                _kf(135, [6], [0]),
                 {"t": TGS_FRAMES, "s": [0]},
             ],
         }
@@ -471,14 +486,14 @@ def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict
             ],
         }
     elif animation == "glitch":
-        # Slow calm micro-shift once per 3.0s loop
+        # Medium glitch shift once per 3.0s loop
         p = {
             "a": 1,
             "k": [
                 _kf(0, [256, 256, 0], [256, 256, 0]),
-                _kf(70, [256, 256, 0], [248, 254, 0]),
-                _kf(90, [248, 254, 0], [264, 258, 0]),
-                _kf(110, [264, 258, 0], [256, 256, 0]),
+                _kf(68, [256, 256, 0], [240, 252, 0]),
+                _kf(90, [240, 252, 0], [272, 260, 0]),
+                _kf(112, [272, 260, 0], [256, 256, 0]),
                 {"t": TGS_FRAMES, "s": [256, 256, 0]},
             ],
         }
@@ -486,9 +501,9 @@ def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict
         s = {
             "a": 1,
             "k": [
-                _kf(0, [100, 100, 100], [102, 102, 100]),
-                _kf(90, [102, 102, 100], [100, 100, 100]),
-                {"t": TGS_FRAMES, "s": [100, 100, 100]},
+                _kf(0, [97, 97, 100], [104, 104, 100]),
+                _kf(90, [104, 104, 100], [97, 97, 100]),
+                {"t": TGS_FRAMES, "s": [97, 97, 100]},
             ],
         }
     return p, s, r, o
@@ -737,7 +752,9 @@ def _build_tgs_bytes(
         glyph_items.append(_grad_fill(bg2, glow_rgb, [-160, -160], [160, 160], shimmer=(animation == "shimmer")))
         glyph_items.append(_stroke((255, 255, 255), 14, 100))
     elif style == "luxury":
-        glyph_items.append(_grad_fill((255, 251, 235), (245, 158, 11), [0, -150], [0, 150], shimmer=(animation == "shimmer")))
+        lux_top = tuple(min(255, int(c + (255 - c) * 0.78)) for c in glow_rgb)
+        lux_bot = bg2 if palette.key != "black" else (148, 163, 184)
+        glyph_items.append(_grad_fill(lux_top, lux_bot, [0, -150], [0, 150], shimmer=(animation == "shimmer")))
     elif style == "text":
         glyph_items.append(_grad_fill(fg1, glow_rgb, [0, -170], [0, 170], shimmer=(animation == "shimmer")))
         glyph_items.append(_stroke(outline_rgb, 14, 100))

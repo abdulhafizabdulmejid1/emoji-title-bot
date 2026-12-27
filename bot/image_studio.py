@@ -799,8 +799,8 @@ def _render_anim_frame(base: Image.Image, anim: str, phase: float, size: int) ->
         return out
 
     if anim == "breathe":
-        # Ultra-low-movement serene scale breath (1.8%)
-        s = 0.991 + 0.018 * (0.5 + 0.5 * math.sin(t))
+        # Smooth medium scale breath (±6%)
+        s = 0.94 + 0.12 * (0.5 + 0.5 * math.sin(t))
         ns = max(1, int(size * s))
         resized = base.resize((ns, ns), Image.Resampling.LANCZOS)
         out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -808,11 +808,11 @@ def _render_anim_frame(base: Image.Image, anim: str, phase: float, size: int) ->
         return out
 
     if anim == "glow":
-        # Zero displacement — gentle pulsing ambient halo behind the sticker
-        glow_strength = 0.18 + 0.62 * (0.5 + 0.5 * math.sin(t))
+        # Smooth medium pulsing ambient halo behind the sticker
+        glow_strength = 0.25 + 0.70 * (0.5 + 0.5 * math.sin(t))
         alpha = base.getchannel("A")
-        aura_a = alpha.filter(ImageFilter.GaussianBlur(radius=11))
-        aura_a = aura_a.point(lambda v: int(v * glow_strength * 0.72))
+        aura_a = alpha.filter(ImageFilter.GaussianBlur(radius=13))
+        aura_a = aura_a.point(lambda v: int(v * glow_strength * 0.85))
         aura = Image.new("RGBA", (size, size), (125, 211, 252, 255))
         aura.putalpha(aura_a)
         out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -821,20 +821,20 @@ def _render_anim_frame(base: Image.Image, anim: str, phase: float, size: int) ->
         return out
 
     if anim == "drift":
-        # Micro 1.5% vertical float — whisper-soft motion
-        dy = int(round(math.sin(t) * (size * 0.015)))
+        # Smooth medium 4% vertical float
+        dy = int(round(math.sin(t) * (size * 0.04)))
         out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         out.alpha_composite(base, (0, dy))
         return out
 
     if anim == "tilt":
-        # Feather-light ±2° slow pendulum tilt
-        angle = math.sin(t) * 2.0
+        # Smooth medium ±6.5° pendulum tilt
+        angle = math.sin(t) * 6.5
         return base.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
 
     if anim == "fade":
-        # Zero movement — silky soft 80% <-> 100% opacity wave
-        factor = 0.80 + 0.20 * (0.5 + 0.5 * math.sin(t))
+        # Smooth medium 58% <-> 100% opacity wave
+        factor = 0.58 + 0.42 * (0.5 + 0.5 * math.sin(t))
         out = base.copy()
         out.putalpha(out.getchannel("A").point(lambda v: int(v * factor)))
         return out
@@ -872,7 +872,7 @@ def _render_anim_frame(base: Image.Image, anim: str, phase: float, size: int) ->
         return out
 
     if anim == "sway":
-        angle = math.sin(t) * 4.5
+        angle = math.sin(t) * 8.0
         return base.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
 
     if anim == "shimmer":

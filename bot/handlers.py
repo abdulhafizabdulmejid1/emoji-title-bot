@@ -133,14 +133,22 @@ def _fmt_display(lang: str, fmt_key: str) -> str:
 def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
     from .languages import EXTRA_STRINGS
 
-    fx_tag = ""
+    shown = html.escape(opts.text[:26] + ("…" if len(opts.text) > 26 else ""))
     if opts.template_fx:
-        fx_tag = "\n✨ <i>Signature Template — tap <b>Edit Text</b> to customize!</i>" if lang != "am" else "\n✨ <i>ልዩ ዲዛይን — <b>ጽሁፍ ቀይር</b> የሚለውን ነክተው የራስዎን ቃል ያስገቡ!</i>"
+        if lang == "am":
+            return (
+                f"✨ <b>{shown}</b> (ልዩ ዲዛይን)\n"
+                "ቃሉን ለመቀየር <b>ጽሁፍ ይላኩ</b> ወይም <b>✏️ ጽሁፍ ቀይር</b> ይንኩ!"
+            )
+        return (
+            f"✨ <b>{shown}</b> (Signature Design)\n"
+            "Send any word or tap <b>✏️ Edit Text</b> to customize!"
+        )
     if lang == "am":
-        return "ለጽሁፍዎ <b>የፊደል አይነት፣ ቀለም፣ ቅርጽ እና እንቅስቃሴ</b> ይምረጡ" + fx_tag
+        return "ለጽሁፍዎ <b>ፊደል፣ ቀለም፣ ቅርጽ እና እንቅስቃሴ</b> ይምረጡ"
     if lang in EXTRA_STRINGS and "preview_prompt" in EXTRA_STRINGS[lang]:
-        return EXTRA_STRINGS[lang]["preview_prompt"] + fx_tag
-    return "Pick your <b>font, color, shape &amp; motion</b>" + fx_tag
+        return EXTRA_STRINGS[lang]["preview_prompt"]
+    return "Pick your <b>font, color, shape &amp; motion</b>"
 
 
 def _format_settings_text(lang: str, prefs) -> str:
@@ -687,6 +695,8 @@ def build_router(
         await callback.answer(f"{tpl.emoji} {tpl.label_for(prefs.lang)}")
         opts = tpl.to_options(prefs.lang)
         await db.save_draft(uid, opts)
+        # Keep edit_text active so typing any word right away updates THIS template (keeps its FX)!
+        await db.set_pending_action(uid, "edit_text")
         await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
 
     @router.message(Command("invite", "ref", "referral"))
@@ -1182,6 +1192,16 @@ def build_router(
                 await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
             return
 
+        # Auto-detect pasted t.me/addemoji/ link(s) anytime (even while editing a template)!
+        if "t.me/addemoji/" in raw.lower() or "t.me/addstickers/" in raw.lower() or "tg://addemoji" in raw.lower():
+            names = parse_multiple_pack_short_names(raw)
+            await db.set_pending_action(uid, None)
+            if len(names) >= 2:
+                await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
+            elif len(names) == 1:
+                await _run_import_pack(message, bot, db, uid, prefs.lang, names[0], bot_username)
+            return
+
         if pending == "edit_text":
             if not is_text_allowed(raw):
                 await message.answer(tr(prefs.lang, "moderation_blocked"), reply_markup=cancel_kb(prefs.lang))
@@ -1190,8 +1210,8 @@ def build_router(
                 await message.answer(tr(prefs.lang, "text_too_long", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
                 return
             draft = await db.get_draft(uid)
-            await db.set_pending_action(uid, None)
             if not draft:
+                await db.set_pending_action(uid, None)
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=reply_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(
@@ -1203,6 +1223,8 @@ def build_router(
                 }
             )
             await db.save_draft(uid, updated)
+            # Stay ready for quick re-edits if user is customizing a template!
+            await db.set_pending_action(uid, "edit_text" if updated.template_fx else None)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
@@ -1218,16 +1240,6 @@ def build_router(
             updated = RenderOptions(**{**draft.__dict__, "pack_title": raw[:50], "append_pack_name": ""})
             await db.save_draft(uid, updated)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
-            return
-
-        # Auto-detect pasted t.me/addemoji/ link(s) anytime!
-        if "t.me/addemoji/" in raw.lower() or "t.me/addstickers/" in raw.lower() or "tg://addemoji" in raw.lower():
-            names = parse_multiple_pack_short_names(raw)
-            await db.set_pending_action(uid, None)
-            if len(names) >= 2:
-                await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
-            elif len(names) == 1:
-                await _run_import_pack(message, bot, db, uid, prefs.lang, names[0], bot_username)
             return
 
         if not is_text_allowed(raw):
@@ -1667,7 +1679,7 @@ def build_router(
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
-        if _limiter.check_cooldown("txt_step", uid, 0.8) > 0:
+        if _limiter.check_cooldown("txt_step", uid, 0.45) > 0:
             await callback.answer("⏳", show_alert=False)
             return
         _, field, direction = callback.data.split(":", 2)
