@@ -1,9 +1,10 @@
 """Telegram free Message Effects (`message_effect_id`) helper."""
 from __future__ import annotations
 
+import asyncio
 import logging
 
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import Message
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,28 @@ EFFECT_OPTIONS: dict[str, tuple[str, str]] = {
 }
 
 
+async def _answer_with_retry(
+    target_message: Message,
+    text: str,
+    *,
+    reply_markup=None,
+    disable_web_page_preview: bool = True,
+    message_effect_id: str | None = None,
+) -> Message:
+    kwargs = {
+        "reply_markup": reply_markup,
+        "disable_web_page_preview": disable_web_page_preview,
+    }
+    if message_effect_id:
+        kwargs["message_effect_id"] = message_effect_id
+    try:
+        return await target_message.answer(text, **kwargs)
+    except TelegramNetworkError as exc:
+        logger.warning("sendMessage network error (%s); retrying once", exc)
+        await asyncio.sleep(1.0)
+        return await target_message.answer(text, **kwargs)
+
+
 async def send_with_effect(
     target_message: Message,
     text: str,
@@ -40,7 +63,8 @@ async def send_with_effect(
     use_effect = bool(effect_id and target_message.chat and target_message.chat.type == "private")
     if use_effect:
         try:
-            sent = await target_message.answer(
+            sent = await _answer_with_retry(
+                target_message,
                 text,
                 reply_markup=reply_markup,
                 disable_web_page_preview=disable_web_page_preview,
@@ -52,7 +76,8 @@ async def send_with_effect(
             logger.warning("message_effect_id rejected (%s): %s", effect_id, exc)
     else:
         logger.info("Skipping effect_id=%s (chat_type=%s)", effect_id, target_message.chat.type if target_message.chat else None)
-    return await target_message.answer(
+    return await _answer_with_retry(
+        target_message,
         text,
         reply_markup=reply_markup,
         disable_web_page_preview=disable_web_page_preview,

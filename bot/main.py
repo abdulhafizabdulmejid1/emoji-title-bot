@@ -3,11 +3,18 @@ from __future__ import annotations
 import asyncio
 import html
 import logging
+import re
+import socket
+from typing import Any
 
+import aiohttp
 from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import TelegramMethod
 from aiogram.types import BotCommand
 
 from .config import load_settings
@@ -21,6 +28,105 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+_FAST_TG_METHODS = frozenset(
+    {
+        "getMe",
+        "sendMessage",
+        "editMessageText",
+        "editMessageCaption",
+        "editMessageReplyMarkup",
+        "answerCallbackQuery",
+        "deleteMessage",
+        "setMyCommands",
+        "deleteWebhook",
+    }
+)
+_TOKEN_RE = re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")
+
+
+def _safe_err(exc: BaseException, token: str) -> str:
+    msg = f"{type(exc).__name__}: {exc}"
+    if token:
+        msg = msg.replace(token, "***")
+    return _TOKEN_RE.sub("***", msg)
+
+
+class ResilientAiohttpSession(AiohttpSession):
+    """AiohttpSession tuned for container networks with intermittent IPv6/NAT hangs."""
+
+    def __init__(self, timeout: float = 45.0, **kwargs: Any) -> None:
+        super().__init__(timeout=timeout, **kwargs)
+        self._connector_init.update(
+            {
+                "family": socket.AF_INET,
+                "ttl_dns_cache": 60,
+                "keepalive_timeout": 10,
+                "enable_cleanup_closed": True,
+            }
+        )
+
+    async def make_request(
+        self,
+        bot: Bot,
+        method: TelegramMethod[Any],
+        timeout: int | None = None,
+    ) -> Any:
+        api_method = method.__api_method__
+        base_total = float(self.timeout if timeout is None else timeout)
+        if timeout is None and api_method in _FAST_TG_METHODS:
+            base_total = min(base_total, 18.0)
+        req_timeout = aiohttp.ClientTimeout(
+            total=base_total,
+            connect=10.0,
+            sock_connect=10.0,
+            sock_read=base_total,
+        )
+        url = self.api.api_url(token=bot.token, method=api_method)
+
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            session = await self.create_session()
+            form = self.build_form_data(bot=bot, method=method)
+            try:
+                async with session.post(url, data=form, timeout=req_timeout) as resp:
+                    raw_result = await resp.text()
+                response = self.check_response(
+                    bot=bot,
+                    method=method,
+                    status_code=resp.status,
+                    content=raw_result,
+                )
+                return response.result
+            except (
+                aiohttp.ClientConnectorError,
+                aiohttp.ConnectionTimeoutError,
+                aiohttp.ServerDisconnectedError,
+            ) as exc:
+                last_exc = exc
+                if attempt == 0:
+                    logger.warning(
+                        "Telegram %s transient error (%s); retrying once",
+                        api_method,
+                        _safe_err(exc, bot.token),
+                    )
+                    await asyncio.sleep(0.6)
+                    continue
+                break
+            except (TimeoutError, aiohttp.ClientError) as exc:
+                last_exc = exc
+                break
+
+        message = (
+            "Request timeout error"
+            if isinstance(last_exc, TimeoutError)
+            else _safe_err(last_exc, bot.token)
+            if last_exc is not None
+            else "Unknown network error"
+        )
+        error = TelegramNetworkError(method=method, message=message)
+        error.original = last_exc
+        raise error from None
 
 
 async def _start_health_server(port: int, bot_info: dict[str, str]) -> web.AppRunner:
@@ -95,6 +201,7 @@ async def run_bot() -> None:
 
     bot = Bot(
         token=settings.bot_token,
+        session=ResilientAiohttpSession(timeout=45.0),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
 
@@ -139,6 +246,7 @@ async def run_bot() -> None:
 
         admin_bot = Bot(
             token=settings.admin_bot_token,
+            session=ResilientAiohttpSession(timeout=45.0),
             default=DefaultBotProperties(parse_mode=ParseMode.HTML),
         )
         admin_dp = Dispatcher()
