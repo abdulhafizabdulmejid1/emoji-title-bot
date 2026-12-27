@@ -93,7 +93,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "downloading": "📥 ኢሞጂዎቹን እያወረድኩ ነው…\n<code>{bar}</code> {done}/{total}",
         "uploading": "☁️ ወደ ቴሌግራም እየጫንኩ ነው…\n<code>{bar}</code> {done}/{total}",
         "confirming": "🔍 ፓኩን ከቴሌግራም ላይ እያረጋገጥኩ ነው…",
-        "flood_wait": "⏳ ቴሌግራም ትንሽ እንድንጠብቅ ጠይቋል — {sec} ሰከንድ እንታገስ…",
+        "flood_wait": "⏳ ትንሽ ጠብቀው… ፓክዎ በ{sec} ሰከንድ ውስጥ ይዘጋጃል",
         "created_ok": (
             "✅ <b>የኢሞጂ ፓክዎ በስኬት ተዘጋጅቷል!</b>\n\n"
             "🏷 ስም፦ <b>{title}</b>\n"
@@ -295,7 +295,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "downloading": "📥 Downloading original artwork…\n<code>{bar}</code> {done}/{total}",
         "uploading": "☁️ Uploading to Telegram Custom Emoji pack…\n<code>{bar}</code> {done}/{total}",
         "confirming": "🔍 Checking pack on Telegram…",
-        "flood_wait": "⏳ Telegram asked us to wait {sec}s…",
+        "flood_wait": "⏳ High traffic — preparing your pack, ready in {sec}s…",
         "created_ok": (
             "✅ <b>Your pack is ready!</b>\n\n"
             "🏷 Name: <b>{title}</b>\n"

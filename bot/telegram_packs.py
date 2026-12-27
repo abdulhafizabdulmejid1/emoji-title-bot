@@ -5,6 +5,7 @@ import io
 import logging
 import re
 import secrets
+import time
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
@@ -18,6 +19,40 @@ logger = logging.getLogger(__name__)
 
 TELEGRAM_MAX_PACK_SIZE = 200
 TELEGRAM_INITIAL_BATCH = 50
+_MIN_CREATE_GAP_SEC = 5.0
+_MAX_AUTO_WAIT_SEC = 25
+_ADD_TILE_GAP_SEC = 0.15
+
+# Bot-wide FloodWait coordinator — prevents thundering herds from extending Telegram's 300s ban!
+_create_pack_lock = asyncio.Lock()
+_create_cooldown_until: float = 0.0
+_last_create_ts: float = 0.0
+_add_cooldown_until: float = 0.0
+
+
+class PackRateLimitError(RuntimeError):
+    """Raised when Telegram enforces a long (>25s) FloodWait so callers respond cleanly without hanging."""
+
+    def __init__(self, retry_after: int, phase: str = "create") -> None:
+        self.retry_after = max(1, int(retry_after))
+        self.phase = phase
+        super().__init__(f"Rate limited ({phase}): retry in {self.retry_after}s")
+
+
+def get_create_cooldown_remaining() -> int:
+    return max(0, int(round(_create_cooldown_until - time.monotonic())))
+
+
+def get_add_cooldown_remaining() -> int:
+    return max(0, int(round(_add_cooldown_until - time.monotonic())))
+
+
+def reset_rate_limit_state() -> None:
+    """Clear in-memory cooldowns (for tests)."""
+    global _create_cooldown_until, _last_create_ts, _add_cooldown_until
+    _create_cooldown_until = 0.0
+    _last_create_ts = 0.0
+    _add_cooldown_until = 0.0
 LINK_RE = re.compile(
     r"(?:https?://)?(?:t\.me/(?:addemoji|addstickers)/|tg://addemoji\?set=)([a-zA-Z0-9_]{1,64})",
     re.IGNORECASE,
@@ -205,18 +240,46 @@ def _ext_for_format(fmt: str) -> str:
 async def _retry_on_flood(
     coro_factory: Callable[[], Awaitable[object]],
     on_flood: Callable[[int], Awaitable[None]] | None = None,
-    max_retries: int = 5,
+    max_retries: int = 3,
+    *,
+    phase: str = "read",
+    max_auto_wait: int = _MAX_AUTO_WAIT_SEC,
 ) -> object:
+    global _create_cooldown_until, _add_cooldown_until
+    last_wait = max_auto_wait
     for attempt in range(max_retries):
+        if phase == "add":
+            add_rem = get_add_cooldown_remaining()
+            if add_rem > max_auto_wait:
+                raise PackRateLimitError(add_rem, "add")
+            if add_rem > 0:
+                if on_flood:
+                    await on_flood(add_rem)
+                await asyncio.sleep(add_rem)
         try:
             return await coro_factory()
         except TelegramRetryAfter as exc:
-            wait = int(exc.retry_after) + 1
-            logger.warning("Telegram FloodWait %ds (attempt %d/%d)", wait, attempt + 1, max_retries)
+            wait = max(1, int(exc.retry_after) + 1)
+            last_wait = wait
+            now = time.monotonic()
+            if phase == "create":
+                _create_cooldown_until = max(_create_cooldown_until, now + wait)
+            elif phase == "add":
+                _add_cooldown_until = max(_add_cooldown_until, now + wait)
+            logger.warning(
+                "Telegram FloodWait %ds (phase=%s attempt %d/%d)",
+                wait,
+                phase,
+                attempt + 1,
+                max_retries,
+            )
+            # Fail fast on long cooldowns so we NEVER hang 25 minutes or trigger cascading 300s bans!
+            if wait > max_auto_wait or attempt == max_retries - 1:
+                raise PackRateLimitError(wait, phase) from exc
             if on_flood:
                 await on_flood(wait)
             await asyncio.sleep(wait)
-    raise RuntimeError("Telegram rate limit persisted after multiple retries.")
+    raise PackRateLimitError(last_wait, phase)
 
 
 def _to_input_sticker(tile: RenderedEmoji) -> InputSticker:
@@ -310,28 +373,52 @@ async def upload_new_emoji_pack(
     on_created: Callable[[str], None] | None = None,
 ) -> tuple[str, int, list[CustomEmojiInfo]]:
     """Create a Telegram custom_emoji or regular sticker set, upload all tiles, and confirm via getStickerSet."""
+    global _last_create_ts
     if not tiles:
         raise ValueError("Cannot create an empty emoji/sticker pack.")
     max_cap = 120 if sticker_type == "regular" else TELEGRAM_MAX_PACK_SIZE
     if len(tiles) > max_cap:
         tiles = tiles[:max_cap]
 
+    # Fast-reject before waiting on lock if bot-wide create cooldown is long
+    pre_rem = get_create_cooldown_remaining()
+    if pre_rem > _MAX_AUTO_WAIT_SEC:
+        raise PackRateLimitError(pre_rem, "create")
+
     short_name = build_pack_short_name(title, bot_username)
     first_batch = [_to_input_sticker(t) for t in tiles[:TELEGRAM_INITIAL_BATCH]]
 
-    created = await _retry_on_flood(
-        lambda: bot.create_new_sticker_set(
-            user_id=user_id,
-            name=short_name,
-            title=title[:64],
-            stickers=first_batch,
-            sticker_type=sticker_type,
-            needs_repainting=True if (needs_repainting and sticker_type == "custom_emoji") else None,
-        ),
-        on_flood=on_flood,
-    )
-    if not created:
-        raise RuntimeError("Telegram did not confirm createNewStickerSet success.")
+    # Serialize createNewStickerSet calls FIFO with gentle spacing so concurrent users never collide!
+    async with _create_pack_lock:
+        rem = get_create_cooldown_remaining()
+        if rem > _MAX_AUTO_WAIT_SEC:
+            raise PackRateLimitError(rem, "create")
+        if rem > 0:
+            if on_flood:
+                await on_flood(rem)
+            await asyncio.sleep(rem)
+        if _last_create_ts > 0:
+            gap = _MIN_CREATE_GAP_SEC - (time.monotonic() - _last_create_ts)
+            if gap > 0:
+                await asyncio.sleep(gap)
+
+        created = await _retry_on_flood(
+            lambda: bot.create_new_sticker_set(
+                user_id=user_id,
+                name=short_name,
+                title=title[:64],
+                stickers=first_batch,
+                sticker_type=sticker_type,
+                needs_repainting=True if (needs_repainting and sticker_type == "custom_emoji") else None,
+            ),
+            on_flood=on_flood,
+            max_retries=2,
+            phase="create",
+        )
+        if not created:
+            raise RuntimeError("Telegram did not confirm createNewStickerSet success.")
+        _last_create_ts = time.monotonic()
+
     if on_created:
         on_created(short_name)
 
@@ -340,6 +427,8 @@ async def upload_new_emoji_pack(
         await on_progress(uploaded, len(tiles))
 
     for tile in tiles[TELEGRAM_INITIAL_BATCH:]:
+        if _ADD_TILE_GAP_SEC > 0:
+            await asyncio.sleep(_ADD_TILE_GAP_SEC)
         sticker = _to_input_sticker(tile)
         ok = await _retry_on_flood(
             lambda s=sticker: bot.add_sticker_to_set(
@@ -348,6 +437,8 @@ async def upload_new_emoji_pack(
                 sticker=s,
             ),
             on_flood=on_flood,
+            max_retries=2,
+            phase="add",
         )
         if not ok:
             raise RuntimeError(f"Telegram rejected item #{uploaded + 1} during addStickerToSet.")
@@ -392,23 +483,31 @@ async def append_tiles_to_pack(
     tiles: list[RenderedEmoji],
     on_progress: Callable[[int, int], Awaitable[None]] | None = None,
     on_flood: Callable[[int], Awaitable[None]] | None = None,
+    sticker_type: str = "custom_emoji",
 ) -> tuple[int, int, bool, list[CustomEmojiInfo]]:
     """
-    Append tiles to an existing custom emoji pack and confirm via getStickerSet.
+    Append tiles to an existing custom emoji or regular sticker pack and confirm via getStickerSet.
     Returns (added_count, confirmed_total_count, pack_full_or_missing, all_confirmed_items).
     """
+    add_rem = get_add_cooldown_remaining()
+    if add_rem > _MAX_AUTO_WAIT_SEC:
+        raise PackRateLimitError(add_rem, "add")
+
+    max_cap = 120 if sticker_type == "regular" else TELEGRAM_MAX_PACK_SIZE
     try:
-        ss = await bot.get_sticker_set(short_name)
+        ss = await _retry_on_flood(lambda: bot.get_sticker_set(short_name), on_flood=on_flood, max_retries=2, phase="read")
     except TelegramBadRequest:
         return 0, 0, True, []
 
     current_count = len(ss.stickers)
-    remaining = TELEGRAM_MAX_PACK_SIZE - current_count
+    remaining = max_cap - current_count
     if remaining < len(tiles):
         return 0, current_count, True, []
 
     added = 0
     for tile in tiles:
+        if _ADD_TILE_GAP_SEC > 0 and added > 0:
+            await asyncio.sleep(_ADD_TILE_GAP_SEC)
         sticker = _to_input_sticker(tile)
         await _retry_on_flood(
             lambda s=sticker: bot.add_sticker_to_set(
@@ -417,16 +516,38 @@ async def append_tiles_to_pack(
                 sticker=s,
             ),
             on_flood=on_flood,
+            max_retries=2,
+            phase="add",
         )
         added += 1
-        if on_progress and (added % 3 == 0 or added == len(tiles)):
+        if on_progress and (added % 5 == 0 or added == len(tiles)):
             await on_progress(added, len(tiles))
 
+    if sticker_type == "custom_emoji":
+        try:
+            confirmed = await fetch_custom_emoji_pack(bot, short_name)
+            return added, len(confirmed.items), False, confirmed.items
+        except Exception as exc:
+            logger.warning("Post-append confirmation failed for %s (keeping updated count): %s", short_name, exc)
+            return added, current_count + added, False, []
+
     try:
-        confirmed = await fetch_custom_emoji_pack(bot, short_name)
-        return added, len(confirmed.items), False, confirmed.items
+        ss2 = await _retry_on_flood(lambda: bot.get_sticker_set(short_name), max_retries=2, phase="read")
+        items = [
+            CustomEmojiInfo(
+                custom_emoji_id="",
+                file_id=str(getattr(st, "file_id", "")),
+                file_unique_id=str(getattr(st, "file_unique_id", "")),
+                emoji=str(getattr(st, "emoji", None) or "💎"),
+                sticker_format=_sticker_format_of(st),
+                needs_repainting=False,
+                source_pack=ss2.name,
+            )
+            for st in (getattr(ss2, "stickers", []) or [])
+        ]
+        return added, len(items), False, items
     except Exception as exc:
-        logger.warning("Post-append confirmation failed for %s (keeping updated count): %s", short_name, exc)
+        logger.warning("Post-append sticker confirmation failed for %s: %s", short_name, exc)
         return added, current_count + added, False, []
 
 
@@ -450,6 +571,10 @@ async def merge_emoji_packs(
     """
     if len(source_short_names) < 2:
         raise ValueError("Select or provide at least 2 custom emoji packs to merge.")
+
+    pre_rem = get_create_cooldown_remaining()
+    if pre_rem > _MAX_AUTO_WAIT_SEC:
+        raise PackRateLimitError(pre_rem, "create")
 
     fetched_packs: list[FetchedPackInfo] = []
     for name in source_short_names:

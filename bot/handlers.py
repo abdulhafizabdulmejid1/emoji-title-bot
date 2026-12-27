@@ -98,11 +98,14 @@ from .presets import (
 )
 from .renderer import EmojiRenderer, RenderResult
 from .telegram_packs import (
+    PackRateLimitError,
     append_tiles_to_pack,
     build_custom_emoji_entities,
     build_pack_title,
     delete_telegram_pack,
     fetch_custom_emoji_pack,
+    get_add_cooldown_remaining,
+    get_create_cooldown_remaining,
     merge_emoji_packs,
     parse_multiple_pack_short_names,
     parse_pack_short_name,
@@ -119,6 +122,92 @@ def _progress_bar(done: int, total: int, width: int = 8) -> str:
         return "░" * width
     filled = max(0, min(width, int(round((done / total) * width))))
     return "▓" * filled + "░" * (width - filled)
+
+
+def _fmt_wait_label(seconds: int, lang: str) -> str:
+    import math
+
+    sec = max(1, int(seconds))
+    if sec < 60:
+        return f"{sec} ሰከንድ" if lang == "am" else f"{sec}s"
+    mins = math.ceil(sec / 60)
+    return f"~{mins} ደቂቃ" if lang == "am" else f"~{mins} min"
+
+
+def _format_rate_limit_msg(seconds: int, lang: str, retry_cb: str = "") -> tuple[str, InlineKeyboardMarkup]:
+    wait_lbl = _fmt_wait_label(seconds, lang)
+    if lang == "am":
+        text = (
+            f"⏳ <b>በአሁኑ ሰዓት ብዙ ሰው ፓክ እየፈጠረ ነው።</b>\n\n"
+            f"እባክዎ <b>{wait_lbl}</b> ቆይተው ከታች ያለውን <b>እንደገና ሞክር</b> ይንኩ።\n"
+            f"<i>ዲዛይንዎ አልጠፋም — ቦቱ ሳይዘጋ ዝግጁ ሆኖ ይጠብቅዎታል!</i>"
+        )
+        retry_lbl = "🔄 እንደገና ሞክር"
+    else:
+        text = (
+            f"⏳ <b>High traffic right now!</b>\n\n"
+            f"Please wait <b>{wait_lbl}</b> and tap <b>Retry</b> below.\n"
+            f"<i>Your design is saved — no need to start over!</i>"
+        )
+        retry_lbl = "🔄 Retry Now"
+    rows: list[list[InlineKeyboardButton]] = []
+    if retry_cb:
+        rows.append([InlineKeyboardButton(text=retry_lbl, callback_data=retry_cb, style="primary")])
+    rows.append([InlineKeyboardButton(text=tr(lang, "btn_menu"), callback_data="nav:menu")])
+    return text, InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _make_throttled_progress(status_msg: Message, lang: str, key: str, min_interval: float = 2.0):
+    import time as _t
+
+    last_ts = [0.0]
+
+    async def _cb(done: int, total: int) -> None:
+        now = _t.monotonic()
+        if done < total and (now - last_ts[0]) < min_interval:
+            return
+        last_ts[0] = now
+        try:
+            await status_msg.edit_text(tr(lang, key, bar=_progress_bar(done, total), done=done, total=total))
+        except Exception:
+            pass
+
+    return _cb
+
+
+async def _find_fallback_pack(
+    db: Database,
+    uid: int,
+    *,
+    sticker_type: str,
+    needs_repainting: bool,
+    needed_slots: int,
+    preferred_format: str = "",
+):
+    """Find the user's most recent compatible bot-created pack with room to skip createNewStickerSet."""
+    max_cap = 120 if sticker_type == "regular" else 200
+    packs = await db.list_packs(uid, limit=30)
+    eligible = []
+    for p in packs:
+        if p.id <= 0:
+            continue
+        if sticker_type == "regular":
+            if p.source != "sticker":
+                continue
+        else:
+            if p.source not in ("created", "merged"):
+                continue
+            if bool(p.needs_repainting) != bool(needs_repainting):
+                continue
+        if p.emoji_count + needed_slots <= max_cap:
+            eligible.append(p)
+    if not eligible:
+        return None
+    if preferred_format:
+        for p in eligible:
+            if p.sticker_format == preferred_format:
+                return p
+    return eligible[0]
 
 
 def _cycle_key(keys: list[str], current: str) -> str:
@@ -451,14 +540,28 @@ async def _run_merge_packs(
             "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before merging again."
         )
         return
+    pre_rem = get_create_cooldown_remaining()
+    if pre_rem > 25:
+        txt, kb = _format_rate_limit_msg(pre_rem, lang)
+        await message.answer(txt, reply_markup=kb)
+        return
     status_msg = await message.answer(tr(lang, "confirming"))
     credit_reserved = False
     pack_created = False
-    def _mark_created(_name: str) -> None:
-        nonlocal pack_created
+    created_short_name = ""
+    def _mark_created(name: str) -> None:
+        nonlocal pack_created, created_short_name
         pack_created = True
+        created_short_name = name
     try:
+        import time as _t
+
+        last_prog = [0.0]
         async def on_prog(done: int, total: int, phase: str) -> None:
+            now = _t.monotonic()
+            if done < total and (now - last_prog[0]) < 2.0:
+                return
+            last_prog[0] = now
             key = "downloading" if phase == "downloading" else "uploading"
             try:
                 await status_msg.edit_text(tr(lang, key, bar=_progress_bar(done, total), done=done, total=total))
@@ -524,6 +627,27 @@ async def _run_merge_packs(
             reply_markup=pack_done_kb(lang, report.short_name, report.title, saved.id if saved else None, bot_username),
             disable_web_page_preview=True,
         )
+    except PackRateLimitError as exc:
+        if credit_reserved and not pack_created:
+            try:
+                await asyncio.shield(db.release_no_wm_credit(uid))
+            except Exception:
+                pass
+        if pack_created and created_short_name:
+            try:
+                await db.record_pack(uid, created_short_name, merge_title, "mixed", 50, "merged", False, [])
+            except Exception:
+                pass
+            partial_msg = (
+                f"✅ <b>ፓኩ በከፊል ተፈጥሯል!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                if lang == "am"
+                else f"✅ <b>Pack started!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+            )
+            rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+            await _report_error(status_msg, message, partial_msg + rl_txt, reply_markup=rl_kb)
+            return
+        rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+        await _report_error(status_msg, message, rl_txt, reply_markup=rl_kb)
     except BaseException as exc:
         if credit_reserved and not pack_created:
             try:
@@ -1465,7 +1589,7 @@ def build_router(
             return
 
         if action == "build":
-            if _limiter.check_cooldown("build", uid, 10.0) > 0:
+            if _limiter.check_cooldown("build", uid, 12.0) > 0:
                 await callback.answer(
                     "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before building another pack.",
                     show_alert=True,
@@ -1475,8 +1599,20 @@ def build_router(
             if not raw:
                 await callback.answer("Send an image first!" if lang == "en" else "መጀመሪያ ምስል ይላኩ!", show_alert=True)
                 return
-            await callback.answer("⏳")
             is_emoji = opts.output == "emoji"
+            stype = "custom_emoji" if is_emoji else "regular"
+            # For regular 1-sticker builds, reuse the user's existing sticker pack (saves 90%+ of createNewStickerSet calls!).
+            fb_pack = await _find_fallback_pack(
+                db, uid, sticker_type=stype, needs_repainting=False, needed_slots=1, preferred_format="static"
+            )
+            create_rem = get_create_cooldown_remaining()
+            if create_rem > 25 and not (fb_pack and get_add_cooldown_remaining() <= 25):
+                rl_txt, rl_kb = _format_rate_limit_msg(create_rem, lang, retry_cb="ist:build")
+                await callback.answer("⏳", show_alert=False)
+                await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                return
+
+            await callback.answer("⏳")
             status_msg = await callback.message.answer(
                 ("⏳ Creating Custom Emoji Pack…" if is_emoji else "⏳ Creating Sticker Pack…")
                 if lang == "en"
@@ -1484,38 +1620,100 @@ def build_router(
             )
             credit_reserved = False
             pack_created = False
-            def _mark_img_created(_name: str) -> None:
-                nonlocal pack_created
+            created_short_name = ""
+            reused_note = ""
+            def _mark_img_created(name: str) -> None:
+                nonlocal pack_created, created_short_name
                 pack_created = True
+                created_short_name = name
+            async def _on_img_flood(sec: int) -> None:
+                try:
+                    await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
+                except Exception:
+                    pass
             try:
                 async with _limiter.render_semaphore:
                     tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
-                stype = "custom_emoji" if is_emoji else "regular"
                 st_name = IMG_STYLES[opts.style][1]
-                pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
-                    db, settings, bot_username, uid, lang, f"{st_name} {'Emoji' if is_emoji else 'Sticker'}"
-                )
-                short_name, count, items = await upload_new_emoji_pack(
-                    bot=bot,
-                    user_id=uid,
-                    bot_username=bot_username,
-                    title=pack_title,
-                    tiles=[tile],
-                    needs_repainting=False,
-                    sticker_type=stype,
-                    on_created=_mark_img_created,
-                )
-                pack_created = True
-                await db.record_pack(
-                    uid,
-                    short_name,
-                    pack_title,
-                    "static",
-                    count,
-                    "created" if is_emoji else "sticker",
-                    False,
-                    [it.to_dict() for it in items],
-                )
+                used_existing = False
+                short_name = ""
+                count = 0
+                items = []
+                pack_title = ""
+                wm_note = ""
+
+                # Reuse existing regular sticker pack by default, or existing emoji pack when create is cooling down
+                should_try_reuse = bool(fb_pack and (not is_emoji or create_rem > 25) and get_add_cooldown_remaining() <= 25)
+                if should_try_reuse and fb_pack is not None:
+                    added, total_count, need_new, all_items = await append_tiles_to_pack(
+                        bot, uid, fb_pack.short_name, [tile], on_flood=_on_img_flood, sticker_type=stype
+                    )
+                    if not need_new:
+                        await db.update_pack_count(fb_pack.short_name, total_count, [it.to_dict() for it in all_items] if all_items else None)
+                        short_name = fb_pack.short_name
+                        count = total_count
+                        pack_title = fb_pack.title
+                        used_existing = True
+                        if is_emoji:
+                            reused_note = (
+                                "\nℹ️ <i>ሳይጠብቁ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                                if lang == "am"
+                                else "\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                            )
+
+                if not used_existing:
+                    pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
+                        db, settings, bot_username, uid, lang, f"{st_name} {'Emoji' if is_emoji else 'Sticker'}"
+                    )
+                    try:
+                        short_name, count, items = await upload_new_emoji_pack(
+                            bot=bot,
+                            user_id=uid,
+                            bot_username=bot_username,
+                            title=pack_title,
+                            tiles=[tile],
+                            needs_repainting=False,
+                            sticker_type=stype,
+                            on_flood=_on_img_flood,
+                            on_created=_mark_img_created,
+                        )
+                        pack_created = True
+                    except PackRateLimitError as rl_exc:
+                        if credit_reserved and not pack_created:
+                            await asyncio.shield(db.release_no_wm_credit(uid))
+                            credit_reserved = False
+                        if rl_exc.phase == "create" and fb_pack and get_add_cooldown_remaining() <= 25:
+                            added, total_count, need_new, all_items = await append_tiles_to_pack(
+                                bot, uid, fb_pack.short_name, [tile], on_flood=_on_img_flood, sticker_type=stype
+                            )
+                            if not need_new:
+                                await db.update_pack_count(fb_pack.short_name, total_count, [it.to_dict() for it in all_items] if all_items else None)
+                                short_name = fb_pack.short_name
+                                count = total_count
+                                pack_title = fb_pack.title
+                                wm_note = ""
+                                used_existing = True
+                                reused_note = (
+                                    "\nℹ️ <i>ሳይጠብቁ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                                    if lang == "am"
+                                    else "\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                                )
+                            else:
+                                raise
+                        else:
+                            raise
+                    if not used_existing:
+                        await db.record_pack(
+                            uid,
+                            short_name,
+                            pack_title,
+                            "static",
+                            count,
+                            "created" if is_emoji else "sticker",
+                            False,
+                            [it.to_dict() for it in items],
+                        )
+
                 saved = await db.get_pack_by_short_name(uid, short_name)
                 link_kind = "addemoji" if is_emoji else "addstickers"
                 link = f"https://t.me/{link_kind}/{short_name}"
@@ -1545,12 +1743,12 @@ def build_router(
                     f"✅ <b>{html.escape(pack_title)}</b> is ready!\n"
                     f"<blockquote>🎨 Style: <b>{st_name}</b> · {opts.emoji} "
                     f"({'Small Emoji' if is_emoji else 'Big Sticker'})\n"
-                    f"🔗 {link}</blockquote>{wm_note}"
+                    f"🔗 {link}</blockquote>{wm_note}{reused_note}"
                     if lang == "en"
                     else f"✅ <b>{html.escape(pack_title)}</b> በስኬት ተዘጋጅቷል!\n"
                     f"<blockquote>🎨 ቅርጽ፦ <b>{IMG_STYLES[opts.style][2]}</b> · {opts.emoji} "
                     f"({'ኢሞጂ' if is_emoji else 'ስቲከር'})\n"
-                    f"🔗 {link}</blockquote>{wm_note}"
+                    f"🔗 {link}</blockquote>{wm_note}{reused_note}"
                 )
                 await send_with_effect(
                     callback.message,
@@ -1559,6 +1757,14 @@ def build_router(
                     reply_markup=kb,
                     disable_web_page_preview=True,
                 )
+            except PackRateLimitError as exc:
+                if credit_reserved and not pack_created:
+                    try:
+                        await asyncio.shield(db.release_no_wm_credit(uid))
+                    except Exception:
+                        pass
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb="ist:build")
+                await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
             except BaseException as exc:
                 if credit_reserved and not pack_created:
                     try:
@@ -1984,7 +2190,7 @@ def build_router(
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return
 
-        wait_b = _limiter.check_cooldown("build", uid, 10.0)
+        wait_b = _limiter.check_cooldown("build", uid, 15.0)
         if wait_b > 0:
             await callback.answer(
                 f"⏳ እባክዎ {wait_b:.0f} ሰከንድ ይጠብቁ!" if lang == "am" else f"⏳ Please wait {wait_b:.0f}s before building another pack.",
@@ -1997,16 +2203,18 @@ def build_router(
 
         credit_reserved = False
         pack_created = False
+        created_short_name = ""
+        pack_title = draft.pack_title or draft.text
+        res_fmt = "static"
+        res_repaint = False
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(renderer.render_pack_assets, draft)
+            res_fmt = res.sticker_format
+            res_repaint = res.needs_repainting
             await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(0, res.tile_count), done=0, total=res.tile_count))
 
-            async def on_prog(done: int, total: int) -> None:
-                try:
-                    await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
-                except Exception:
-                    pass
+            on_prog = _make_throttled_progress(status_msg, lang, "uploading", min_interval=2.0)
 
             async def on_flood(sec: int) -> None:
                 try:
@@ -2016,58 +2224,107 @@ def build_router(
 
             fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
 
+            async def _finish_appended(target_short: str, added_n: int, total_n: int, all_items_list, extra_note: str = "") -> None:
+                await db.update_pack_count(target_short, total_n, [it.to_dict() for it in all_items_list] if all_items_list else None)
+                existing_pk = await db.get_pack_by_short_name(uid, target_short)
+                try:
+                    await status_msg.delete()
+                except TelegramBadRequest:
+                    pass
+                await send_with_effect(
+                    callback.message,
+                    tr(
+                        lang,
+                        "appended_ok",
+                        added=added_n,
+                        title=html.escape(existing_pk.title if existing_pk else target_short),
+                        count=total_n,
+                        link=f"https://t.me/addemoji/{target_short}",
+                    )
+                    + extra_note,
+                    effect_id=EFFECT_CONFETTI,
+                    reply_markup=pack_done_kb(
+                        lang,
+                        target_short,
+                        existing_pk.title if existing_pk else target_short,
+                        existing_pk.id if existing_pk else None,
+                        bot_username,
+                    ),
+                    disable_web_page_preview=True,
+                )
+
             if draft.append_pack_name:
                 added, total_count, need_new, all_items = await append_tiles_to_pack(
                     bot, uid, draft.append_pack_name, res.tiles, on_progress=on_prog, on_flood=on_flood
                 )
                 if not need_new:
-                    await db.update_pack_count(draft.append_pack_name, total_count, [it.to_dict() for it in all_items])
-                    existing = await db.get_pack_by_short_name(uid, draft.append_pack_name)
-                    try:
-                        await status_msg.delete()
-                    except TelegramBadRequest:
-                        pass
-                    await send_with_effect(
-                        callback.message,
-                        tr(
-                            lang,
-                            "appended_ok",
-                            added=added,
-                            title=html.escape(existing.title if existing else draft.append_pack_name),
-                            count=total_count,
-                            link=f"https://t.me/addemoji/{draft.append_pack_name}",
-                        ),
-                        effect_id=EFFECT_CONFETTI,
-                        reply_markup=pack_done_kb(
-                            lang,
-                            draft.append_pack_name,
-                            existing.title if existing else draft.append_pack_name,
-                            existing.id if existing else None,
-                            bot_username,
-                        ),
-                        disable_web_page_preview=True,
-                    )
+                    await _finish_appended(draft.append_pack_name, added, total_count, all_items)
                     return
                 await status_msg.edit_text(tr(lang, "pack_full_new"))
 
-            def _mark_build_created(_name: str) -> None:
-                nonlocal pack_created
+            # If createNewStickerSet is currently cooling down, skip waiting by auto-appending to user's own compatible pack!
+            create_rem = get_create_cooldown_remaining()
+            if create_rem > 25:
+                fb_pack = await _find_fallback_pack(
+                    db, uid, sticker_type="custom_emoji", needs_repainting=res.needs_repainting,
+                    needed_slots=len(res.tiles), preferred_format=res.sticker_format,
+                )
+                if fb_pack and get_add_cooldown_remaining() <= 25:
+                    added, total_count, need_new, all_items = await append_tiles_to_pack(
+                        bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
+                    )
+                    if not need_new:
+                        note = (
+                            "\n\nℹ️ <i>ሳይጠብቁ ወዲያውኑ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                            if lang == "am"
+                            else "\n\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                        )
+                        await _finish_appended(fb_pack.short_name, added, total_count, all_items, note)
+                        return
+                raise PackRateLimitError(create_rem, "create")
+
+            def _mark_build_created(name: str) -> None:
+                nonlocal pack_created, created_short_name
                 pack_created = True
+                created_short_name = name
 
             pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                 db, settings, bot_username, uid, lang, draft.pack_title or draft.text
             )
-            short_name, count, items = await upload_new_emoji_pack(
-                bot=bot,
-                user_id=uid,
-                bot_username=bot_username,
-                title=pack_title,
-                tiles=res.tiles,
-                needs_repainting=res.needs_repainting,
-                on_progress=on_prog,
-                on_flood=on_flood,
-                on_created=_mark_build_created,
-            )
+            try:
+                short_name, count, items = await upload_new_emoji_pack(
+                    bot=bot,
+                    user_id=uid,
+                    bot_username=bot_username,
+                    title=pack_title,
+                    tiles=res.tiles,
+                    needs_repainting=res.needs_repainting,
+                    on_progress=on_prog,
+                    on_flood=on_flood,
+                    on_created=_mark_build_created,
+                )
+            except PackRateLimitError as rl_exc:
+                if credit_reserved and not pack_created:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
+                if rl_exc.phase == "create" and get_add_cooldown_remaining() <= 25:
+                    fb_pack = await _find_fallback_pack(
+                        db, uid, sticker_type="custom_emoji", needs_repainting=res.needs_repainting,
+                        needed_slots=len(res.tiles), preferred_format=res.sticker_format,
+                    )
+                    if fb_pack:
+                        added, total_count, need_new, all_items = await append_tiles_to_pack(
+                            bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
+                        )
+                        if not need_new:
+                            note = (
+                                "\n\nℹ️ <i>ሳይጠብቁ ወዲያውኑ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                                if lang == "am"
+                                else "\n\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                            )
+                            await _finish_appended(fb_pack.short_name, added, total_count, all_items, note)
+                            return
+                raise
             pack_created = True
             await db.record_pack(
                 user_id=uid,
@@ -2101,6 +2358,27 @@ def build_router(
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
             )
+        except PackRateLimitError as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                except Exception:
+                    pass
+            if pack_created and created_short_name:
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, res_fmt, min(len(res.tiles), 50), "created", res_repaint, [])
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>ፓኩ በከፊል ተፈጥሯል!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>Pack started!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb="act:build")
+            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
@@ -2136,7 +2414,7 @@ def build_router(
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return
 
-        if _limiter.check_cooldown("build", uid, 10.0) > 0:
+        if _limiter.check_cooldown("build", uid, 15.0) > 0:
             await callback.answer(
                 "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before building another pack.",
                 show_alert=True,
@@ -2144,41 +2422,110 @@ def build_router(
             return
         _, cols_s, rows_s = callback.data.split(":")
         cols, rows = int(cols_s), int(rows_s)
-        await db.set_pending_action(uid, None)
+        retry_cb = f"img:{cols}:{rows}"
         await callback.answer("⏳")
 
         status_msg = await callback.message.answer(tr(lang, "photo_splitting", cols=cols, rows=rows))
         credit_reserved = False
         pack_created = False
+        created_short_name = ""
+        pack_title = f"Photo Grid {cols}x{rows}"
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(renderer.split_image_to_tiles, raw_bytes, cols, rows)
 
-            async def on_prog(done: int, total: int) -> None:
+            on_prog = _make_throttled_progress(status_msg, lang, "uploading", min_interval=2.0)
+
+            async def on_flood(sec: int) -> None:
                 try:
-                    await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
+                    await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
                 except Exception:
                     pass
 
-            def _mark_split_created(_name: str) -> None:
-                nonlocal pack_created
+            fb_pack = await _find_fallback_pack(
+                db, uid, sticker_type="custom_emoji", needs_repainting=False,
+                needed_slots=len(res.tiles), preferred_format="static",
+            )
+            create_rem = get_create_cooldown_remaining()
+            if create_rem > 25:
+                if fb_pack and get_add_cooldown_remaining() <= 25:
+                    added, total_count, need_new, all_items = await append_tiles_to_pack(
+                        bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
+                    )
+                    if not need_new:
+                        await db.update_pack_count(fb_pack.short_name, total_count, [it.to_dict() for it in all_items] if all_items else None)
+                        await db.set_pending_action(uid, None)
+                        try:
+                            await status_msg.delete()
+                        except TelegramBadRequest:
+                            pass
+                        note = (
+                            "\n\nℹ️ <i>ሳይጠብቁ ወዲያውኑ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                            if lang == "am"
+                            else "\n\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                        )
+                        await send_with_effect(
+                            callback.message,
+                            tr(lang, "appended_ok", added=added, title=html.escape(fb_pack.title), count=total_count, link=f"https://t.me/addemoji/{fb_pack.short_name}") + note,
+                            effect_id=EFFECT_CONFETTI,
+                            reply_markup=pack_done_kb(lang, fb_pack.short_name, fb_pack.title, fb_pack.id, bot_username),
+                            disable_web_page_preview=True,
+                        )
+                        return
+                raise PackRateLimitError(create_rem, "create")
+
+            def _mark_split_created(name: str) -> None:
+                nonlocal pack_created, created_short_name
                 pack_created = True
+                created_short_name = name
 
             pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                 db, settings, bot_username, uid, lang, f"Photo Grid {cols}x{rows}"
             )
-            short_name, count, items = await upload_new_emoji_pack(
-                bot=bot,
-                user_id=uid,
-                bot_username=bot_username,
-                title=pack_title,
-                tiles=res.tiles,
-                needs_repainting=False,
-                on_progress=on_prog,
-                on_created=_mark_split_created,
-            )
+            try:
+                short_name, count, items = await upload_new_emoji_pack(
+                    bot=bot,
+                    user_id=uid,
+                    bot_username=bot_username,
+                    title=pack_title,
+                    tiles=res.tiles,
+                    needs_repainting=False,
+                    on_progress=on_prog,
+                    on_flood=on_flood,
+                    on_created=_mark_split_created,
+                )
+            except PackRateLimitError as rl_exc:
+                if credit_reserved and not pack_created:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
+                if rl_exc.phase == "create" and fb_pack and get_add_cooldown_remaining() <= 25:
+                    added, total_count, need_new, all_items = await append_tiles_to_pack(
+                        bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
+                    )
+                    if not need_new:
+                        await db.update_pack_count(fb_pack.short_name, total_count, [it.to_dict() for it in all_items] if all_items else None)
+                        await db.set_pending_action(uid, None)
+                        try:
+                            await status_msg.delete()
+                        except TelegramBadRequest:
+                            pass
+                        note = (
+                            "\n\nℹ️ <i>ሳይጠብቁ ወዲያውኑ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                            if lang == "am"
+                            else "\n\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                        )
+                        await send_with_effect(
+                            callback.message,
+                            tr(lang, "appended_ok", added=added, title=html.escape(fb_pack.title), count=total_count, link=f"https://t.me/addemoji/{fb_pack.short_name}") + note,
+                            effect_id=EFFECT_CONFETTI,
+                            reply_markup=pack_done_kb(lang, fb_pack.short_name, fb_pack.title, fb_pack.id, bot_username),
+                            disable_web_page_preview=True,
+                        )
+                        return
+                raise
             pack_created = True
             await db.record_pack(uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items])
+            await db.set_pending_action(uid, None)
             saved = await db.get_pack_by_short_name(uid, short_name)
             try:
                 await status_msg.delete()
@@ -2191,6 +2538,27 @@ def build_router(
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
             )
+        except PackRateLimitError as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                except Exception:
+                    pass
+            if pack_created and created_short_name:
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, "static", min(len(res.tiles), 50), "created", False, [])
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>ፓኩ በከፊል ተፈጥሯል!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>Pack started!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
+            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
