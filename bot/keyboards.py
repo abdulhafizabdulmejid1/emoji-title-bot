@@ -404,26 +404,15 @@ def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
     fl_em, fl_en, fl_am = IMG_FILTERS.get(opts.flt, IMG_FILTERS["none"])
     an_em, an_en, an_am = IMG_ANIMS.get(opts.anim, IMG_ANIMS["shine"])
 
-    bg_lbl = (
-        ("BG: ON" if opts.bg_remove else "BG: OFF")
-        if lang == "en"
-        else ("ዳራ: ጠፍቷል" if opts.bg_remove else "ዳራ: አለ")
-    )
+    bg_lbl = tr(lang, "ist_bg_on" if opts.bg_remove else "ist_bg_off")
     bg_icon = "✂️" if opts.bg_remove else "⬜"
-    sh_lbl = "Shadow" if lang == "en" else "ጥላ"
+    sh_lbl = tr(lang, "ist_shadow")
     sh_icon = "🌗" if opts.shadow else "⬜"
-    cap_lbl = f"✍️ {opts.caption[:8]}" if opts.caption else ("✍️ Text" if lang == "en" else "✍️ ጽሁፍ")
-    out_lbl = (
-        ("🏷 512px" if opts.output == "sticker" else "💎 100px")
-        if lang == "en"
-        else ("🏷 ስቲከር" if opts.output == "sticker" else "💎 ኢሞጂ")
-    )
-    build_lbl = (
-        ("✅ Create Sticker" if opts.output == "sticker" else "✅ Create Emoji Pack")
-        if lang == "en"
-        else ("✅ ስቲከር ፍጠር" if opts.output == "sticker" else "✅ ኢሞጂ ፓክ ፍጠር")
-    )
-    em_lbl = f"{opts.emoji} Emoji" if lang == "en" else f"{opts.emoji} ምልክት"
+    cap_lbl = f"✍️ {opts.caption[:8]}" if opts.caption else f"✍️ {tr(lang, 'ist_text')}"
+    out_lbl = f"🏷 {tr(lang, 'ist_sticker')}" if opts.output == "sticker" else f"💎 {tr(lang, 'ist_emoji')}"
+    build_lbl = tr(lang, "ist_build_sticker" if opts.output == "sticker" else "ist_build_emoji")
+    em_lbl = f"{opts.emoji} {tr(lang, 'ist_icon')}"
+    grid_lbl = f"🧩 {tr(lang, 'ist_grid')}"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -454,7 +443,7 @@ def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(text=em_lbl, callback_data="ist:em:pick"),
                 InlineKeyboardButton(text=out_lbl, callback_data="ist:out:tog"),
-                InlineKeyboardButton(text="🧩 Grid" if lang == "en" else "🧩 መከፋፈል", callback_data="ist:grid"),
+                InlineKeyboardButton(text=grid_lbl, callback_data="ist:grid"),
             ],
             [
                 InlineKeyboardButton(text=build_lbl, callback_data="ist:build"),
@@ -477,7 +466,7 @@ def image_emoji_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
                 for em in EMOJI_CHOICES[i : i + 5]
             ]
         )
-    rows.append([InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ ተመለስ", callback_data="ist:back")])
+    rows.append([InlineKeyboardButton(text=tr(lang, "btn_back"), callback_data="ist:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -507,7 +496,7 @@ def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarku
                 for code in PRIMARY_LANGS[i : i + 2]
             ]
         )
-    rows.append([InlineKeyboardButton(text="🌍 More Languages…", callback_data="lang:more")])
+    rows.append([InlineKeyboardButton(text="🌍 More · ተጨማሪ · المزيد · 更多", callback_data="lang:more")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -571,7 +560,7 @@ def lang_more_kb(current: str = "") -> InlineKeyboardMarkup:
                 for code in MORE_LANGS[i : i + 2]
             ]
         )
-    rows.append([InlineKeyboardButton(text="⬅️ Back", callback_data="lang:back")])
+    rows.append([InlineKeyboardButton(text=tr(current or "en", "btn_back"), callback_data="lang:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
