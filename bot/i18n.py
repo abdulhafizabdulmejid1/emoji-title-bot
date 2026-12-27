@@ -19,6 +19,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_styles": "💎 ቅርጾችና ቀለሞች",
         "btn_settings": "⚙️ ቅንብሮች",
         "btn_help": "ℹ️ እርዳታ",
+        "btn_support": "💬 ድጋፍ",
+        "support_intro": (
+            "💬 <b>ሰላም! የድጋፍ ማእከል ነኝ።</b>\n\n"
+            "ማንኛውንም ጥያቄ በሚፈልጉት ቋንቋ ይጻፉልኝ — "
+            "በደስታና በፍጥነት እረዳዎታለሁ!\n\n"
+            "<i>ወደ መደበኛ ስቱዲዮ ለመመለስ ከታች «ዝጋ» የሚለውን ይጫኑ።</i>"
+        ),
+        "btn_support_exit": "❌ ድጋፍን ዝጋ",
         "ask_text": (
             "✍️ <b>ወደ ኢሞጂ መቀየር የሚፈልጉትን ጽሁፍ ይላኩ፦</b>\n"
             "• <b>አማርኛ፣ እንግሊዝኛ፣ ቁጥሮችና ምልክቶች</b> ሁሉም ይሰራሉ\n"
@@ -203,6 +211,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_styles": "💎 Styles & Colors",
         "btn_settings": "⚙️ Settings",
         "btn_help": "ℹ️ Help",
+        "btn_support": "💬 Support",
+        "support_intro": (
+            "💬 <b>Hi! I'm your AI Support assistant.</b>\n\n"
+            "Ask me anything in any language — I'm happy to help you kindly and quickly!\n\n"
+            "<i>Tap the button below anytime to exit support mode.</i>"
+        ),
+        "btn_support_exit": "❌ Exit Support",
         "ask_text": (
             "✍️ <b>Send the text to turn into custom emoji:</b>\n"
             "• Supports <b>UPPERCASE, lowercase, numbers & symbols</b>\n"

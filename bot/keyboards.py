@@ -518,6 +518,8 @@ _MENU_BUTTON_KEYS: tuple[tuple[str, str], ...] = (
     ("packs", "btn_packs"),
     ("import", "btn_import"),
     ("merge", "btn_merge"),
+    ("support", "btn_support"),
+    # Keep legacy labels matched gracefully if a client still has an older keyboard cached
     ("styles", "btn_styles"),
     ("settings", "btn_settings"),
     ("help", "btn_help"),
@@ -525,21 +527,28 @@ _MENU_BUTTON_KEYS: tuple[tuple[str, str], ...] = (
 
 
 def reply_menu_kb(lang: str) -> ReplyKeyboardMarkup:
-    """Persistent bottom reply keyboard shown in Telegram's 4-dots (::) button slot."""
+    """Collapsible bottom reply keyboard (shows Telegram's v hide button & :: toggle).
+
+    Excludes Settings/Styles per user request and renders a full-width blue Support button.
+    """
     placeholder = "ጽሁፍ ወይም ፎቶ ይላኩ…" if lang == "am" else "Send text or a photo…"
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text=tr(lang, "btn_create")), KeyboardButton(text=tr(lang, "btn_packs"))],
             [KeyboardButton(text=tr(lang, "btn_import")), KeyboardButton(text=tr(lang, "btn_merge"))],
-            [
-                KeyboardButton(text=tr(lang, "btn_styles")),
-                KeyboardButton(text=tr(lang, "btn_settings")),
-                KeyboardButton(text=tr(lang, "btn_help")),
-            ],
+            [KeyboardButton(text=tr(lang, "btn_support"), style="primary")],
         ],
         resize_keyboard=True,
-        is_persistent=True,
+        is_persistent=False,
         input_field_placeholder=placeholder,
+    )
+
+
+def support_exit_kb(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=tr(lang, "btn_support_exit"), callback_data="sup:exit")]
+        ]
     )
 
 

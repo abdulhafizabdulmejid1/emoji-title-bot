@@ -34,6 +34,7 @@ class Settings:
     watermark_suffix: str
     supabase_url: str = ""
     supabase_service_key: str = ""
+    gemini_api_key: str = ""
 
 
 def load_settings(require_token: bool = True) -> Settings:
@@ -77,5 +78,9 @@ def load_settings(require_token: bool = True) -> Settings:
         supabase_service_key=(
             os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
             or os.getenv("SUPABASE_SECRET_KEY", "").strip()
+        ),
+        gemini_api_key=(
+            os.getenv("GEMINI_API_KEY", "").strip()
+            or os.getenv("SUPPORT_AI_KEY", "").strip()
         ),
     )

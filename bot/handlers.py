@@ -65,8 +65,10 @@ from .keyboards import (
     settings_kb,
     studio_kb,
     style_picker_kb,
+    support_exit_kb,
     tiles_picker_kb,
 )
+from .support_ai import ask_support_ai, clear_support_history
 from .loader import get_image_loader_media, get_text_loader_media
 from .presets import (
     ANIMATIONS,
@@ -488,6 +490,35 @@ def build_router(
                 reply_markup=reply_menu_kb(code),
             )
 
+    @router.callback_query(F.data == "sup:exit")
+    async def cb_support_exit(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        clear_support_history(uid)
+        await db.set_pending_action(uid, None)
+        await callback.answer()
+        done_txt = (
+            "✅ ከድጋፍ ማእከል ወጥተዋል። ጽሁፍ ወይም ፎቶ ይላኩ!"
+            if prefs.lang == "am"
+            else "✅ Exited support mode. Send any text or photo anytime!"
+        )
+        await _safe_edit_text(callback.message, done_txt, reply_markup=None)
+
+    @router.message(Command("support"))
+    async def cmd_support(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        clear_support_history(uid)
+        await db.set_pending_action(uid, "support")
+        await message.answer(
+            tr(prefs.lang, "support_intro"),
+            reply_markup=support_exit_kb(prefs.lang),
+        )
+
     @router.message(Command("help"))
     async def cmd_help(message: Message) -> None:
         if not await guard_message(message):
@@ -738,12 +769,39 @@ def build_router(
                     tr(prefs.lang, "ask_merge_links"),
                     reply_markup=merge_picker_kb(prefs.lang, packs, set()),
                 )
+            elif menu_action == "support":
+                clear_support_history(uid)
+                await db.set_pending_action(uid, "support")
+                await message.answer(
+                    tr(prefs.lang, "support_intro"),
+                    reply_markup=support_exit_kb(prefs.lang),
+                )
             elif menu_action == "styles":
                 await cmd_styles(message)
             elif menu_action == "settings":
                 await cmd_settings(message)
             elif menu_action == "help":
                 await cmd_help(message)
+            return
+
+        if pending == "support":
+            try:
+                await bot.send_chat_action(message.chat.id, "typing")
+            except Exception:
+                pass
+            reply = await ask_support_ai(
+                api_key=settings.gemini_api_key,
+                user_id=uid,
+                user_text=raw,
+                bot_username=bot_username,
+                user_lang=prefs.lang,
+            )
+            await message.answer(
+                reply,
+                parse_mode=None,
+                reply_markup=support_exit_kb(prefs.lang),
+                disable_web_page_preview=True,
+            )
             return
 
         if pending == "import":
