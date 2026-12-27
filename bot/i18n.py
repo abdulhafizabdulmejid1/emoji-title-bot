@@ -32,18 +32,20 @@ STRINGS: dict[str, dict[str, str]] = {
         "ist_build_sticker": "✅ ስቲከር ፍጠር",
         "ist_build_emoji": "✅ ኢሞጂ ፓክ ፍጠር",
         "ref_joined": "🎉 <b>አዲስ ጓደኛ በሊንክዎ ተቀላቅሏል!</b>\n👥 ጠቅላላ ግብዣ፦ <b>{count}</b>\n🏅 ደረጃዎ፦ <b>{badge}</b>{bonus}",
-        "ref_vip_unlocked": "\n👑 <i>እንኳን ደስ አለዎት! ልዩ የ VIP ዲዛይኖች ተከፍተውልዎታል (/templates)።</i>",
+        "ref_vip_unlocked": "\n👑 <i>እንኳን ደስ አለዎት! ሁሉም ልዩ የ VIP ዲዛይኖች (Templates) ተከፍተውልዎታል (/templates)።</i>",
+        "ref_gold_unlocked": "\n✨ <i>እንኳን ደስ አለዎት! ልዩ ቀለሞችና ቅርጾች + የNo-Watermark ፓኮች (በግብዣዎ ብዛት ልክ!) ተከፍተውልዎታል!</i>",
+        "ref_legend_unlocked": "\n🚀 <i>እንኳን ደስ አለዎት! Legend ደረጃ ደርሰዋል — AI Support 100/ቀን + የራስ @channel ስም (/brand @channel) + ቅድሚያ ድጋፍ!</i>",
         "moderation_blocked": "⚠️ ይቅርታ፣ ይህ ጽሁፍ የቦቱን የደህንነት ህግ ስለሚጥስ ፓክ መፍጠር አይቻልም።",
         "btn_templates": "⚡ ዝግጁ ዲዛይኖች",
         "templates_title": "⚡ <b>በ1 ንኪ ዝግጁ ዲዛይኖች</b>\nአንዱን ይምረጡና ወዲያውኑ ያስተካክሉ ወይም ይፍጠሩ፦",
         "invite_text": (
-            "🎁 <b>ጓደኞችዎን ይጋብዙና VIP ይክፈቱ!</b>\n\n"
+            "🎁 <b>ጓደኞችዎን ይጋብዙና ልዩ ሽልማቶችን ይክፈቱ!</b>\n\n"
             "🔗 የእርስዎ መጋበዣ ሊንክ፦\n<code>{link}</code>\n\n"
             "👥 የጋበዟቸው፦ <b>{count}</b>\n"
             "🏅 ደረጃዎ፦ <b>{badge}</b>\n\n"
-            "• <b>1 ግብዣ፦</b> ልዩ የ VIP ዲዛይኖችን መክፈት 👑\n"
-            "• <b>3 ግብዣዎች፦</b> የወርቅ ፈጣሪ ባጅ (Gold Creator) ✨\n"
-            "• <b>10 ግብዣዎች፦</b> Legend ባጅ + ቅድሚያ ድጋፍ 🚀"
+            "• <b>3 ግብዣ፦</b> 4ቱ ልዩ የ VIP ቴምፕሌቶች 👑\n"
+            "• <b>5 ግብዣ፦</b> ልዩ ቀለሞችና ቅርጾች + <b>No-Watermark</b> (በግብዣዎ ብዛት ልክ!) ✨\n"
+            "• <b>10 ግብዣ፦</b> AI Support 100/ቀን + የራስ <code>/brand @channel</code> + ቅድሚያ ድጋፍ 🚀"
         ),
         "support_intro": (
             "💬 <b>ሰላም! የድጋፍ ማእከል ነኝ።</b>\n\n"
@@ -250,17 +252,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "ist_build_emoji": "✅ Create Emoji Pack",
         "ref_joined": "🎉 <b>A friend joined using your invite link!</b>\n👥 Total invites: <b>{count}</b>\n🏅 Your tier: <b>{badge}</b>{bonus}",
         "ref_vip_unlocked": "\n👑 <i>Congrats! Exclusive VIP templates are now unlocked (/templates).</i>",
+        "ref_gold_unlocked": "\n✨ <i>Congrats! Exclusive designs/colors + No-Watermark credits (matching your invite count!) are now unlocked!</i>",
+        "ref_legend_unlocked": "\n🚀 <i>Congrats! Legend Creator unlocked — 100 AI Support msgs/day + custom /brand @channel + Priority Support!</i>",
         "moderation_blocked": "⚠️ Sorry, this text violates our safety policy and cannot be turned into a public pack.",
         "btn_templates": "⚡ Templates",
         "templates_title": "⚡ <b>1-Tap Ready-Made Templates</b>\nPick any preset to preview & customize instantly:",
         "invite_text": (
-            "🎁 <b>Invite Friends & Unlock VIP Rewards!</b>\n\n"
+            "🎁 <b>Invite Friends & Unlock Rewards!</b>\n\n"
             "🔗 Your personal invite link:\n<code>{link}</code>\n\n"
             "👥 Friends invited: <b>{count}</b>\n"
             "🏅 Your tier: <b>{badge}</b>\n\n"
-            "• <b>1 Invite:</b> Unlock exclusive VIP Luxury Templates 👑\n"
-            "• <b>3 Invites:</b> Gold Creator badge on the leaderboard ✨\n"
-            "• <b>10 Invites:</b> Legend Creator status + priority Support 🚀"
+            "• <b>3 Invites:</b> Exclusive VIP Templates 👑\n"
+            "• <b>5 Invites:</b> Exclusive Designs & Colors + <b>No-Watermark</b> (= your invite count!) ✨\n"
+            "• <b>10 Invites:</b> 100 AI Support/day + custom <code>/brand @channel</code> + Priority Support 🚀"
         ),
         "support_intro": (
             "💬 <b>Hi! I'm your AI Support assistant.</b>\n\n"

@@ -121,14 +121,19 @@ def fmt_picker_kb(lang: str, current: str, video_available: bool = True) -> Inli
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def style_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
+def style_picker_kb(lang: str, current: str, has_gold: bool = True) -> InlineKeyboardMarkup:
+    from .templates import GOLD_STYLE_KEYS
+
     items = list(STYLES.values())
     rows: list[list[InlineKeyboardButton]] = []
     for i in range(0, len(items), 2):
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=("✓ " if st.key == current else "") + f"{st.emoji} {st.label_am if lang == 'am' else st.label_en}",
+                    text=(
+                        ("🔒 " if (st.key in GOLD_STYLE_KEYS and not has_gold) else ("✓ " if st.key == current else ""))
+                        + f"{st.emoji} {st.label_am if lang == 'am' else st.label_en}"
+                    ),
                     callback_data=f"set:style:{st.key}",
                 )
                 for st in items[i : i + 2]
@@ -138,7 +143,9 @@ def style_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def color_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
+def color_picker_kb(lang: str, current: str, has_gold: bool = True) -> InlineKeyboardMarkup:
+    from .templates import GOLD_COLOR_KEYS
+
     items = list(PALETTES.values())
     rows: list[list[InlineKeyboardButton]] = []
     # Highlight Diamond Ice full-width on top!
@@ -156,7 +163,10 @@ def color_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=("✓ " if p.key == current else "") + f"{p.emoji} {p.label_am if lang == 'am' else p.label_en}",
+                    text=(
+                        ("🔒 " if (p.key in GOLD_COLOR_KEYS and not has_gold) else ("✓ " if p.key == current else ""))
+                        + f"{p.emoji} {p.label_am if lang == 'am' else p.label_en}"
+                    ),
                     callback_data=f"set:color:{p.key}",
                 )
                 for p in rest[i : i + 2]

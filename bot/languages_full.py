@@ -59,7 +59,7 @@ FULL_STRINGS: dict[str, dict[str, str]] = {
         "photo_splitting": "⏳ أقطّع الصورة {cols}×{rows}…",
         "help_text": "ℹ️ <b>طريقة الاستخدام</b>\n<blockquote expandable>/start — البداية واختيار اللغة\n/create — إيموجي جديد من نص\n/templates — قوالب جاهزة بضغطة\n/import — استيراد حزمة برابط\n/merge — دمج حزمتين أو أكثر\n/my_emoji — حزمي وأرقامها\n/invite — رابط الدعوة والمكافآت\n/settings — اللغة والإعدادات\n\n• أرسل أي <b>صورة</b> وتتحول لستيكر أو إيموجي احترافي!</blockquote>",
         "templates_title": "⚡ <b>قوالب جاهزة بضغطة واحدة</b>\nاختر أي قالب وعدّله أو جهّزه فوراً:",
-        "invite_text": "🎁 <b>ادعُ أصدقاءك وافتح مزايا VIP!</b>\n\n🔗 رابطك الخاص:\n<code>{link}</code>\n\n👥 عدد الدعوات: <b>{count}</b>\n🏅 مستواك: <b>{badge}</b>\n\n• <b>دعوة 1:</b> فتح قوالب VIP الحصرية 👑\n• <b>3 دعوات:</b> شارة صانع ذهبي ✨\n• <b>10 دعوات:</b> لقب Legend + أولوية في الدعم 🚀",
+        "invite_text": "🎁 <b>ادعُ أصدقاءك وافتح مزايا حصرية!</b>\n\n🔗 رابطك الخاص:\n<code>{link}</code>\n\n👥 عدد الدعوات: <b>{count}</b>\n🏅 مستواك: <b>{badge}</b>\n\n• <b>3 دعوات:</b> قوالب VIP الحصرية 👑\n• <b>5 دعوات:</b> ألوان وتصاميم حصرية + <b>بدون علامة مائية</b> (بعدد دعواتك!) ✨\n• <b>10 دعوات:</b> دعم ذكي 100/يوم + <code>/brand @channel</code> + أولوية في الدعم 🚀",
     },
     "zh": {
         "btn_create": "✨ 生成表情",
@@ -114,7 +114,7 @@ FULL_STRINGS: dict[str, dict[str, str]] = {
         "photo_splitting": "⏳ 正在把图片切成 {cols}×{rows}…",
         "help_text": "ℹ️ <b>使用说明</b>\n<blockquote expandable>/start — 开始 & 选语言\n/create — 文字生成表情\n/templates — 一键现成模板\n/import — 导入表情包\n/merge — 合并多个合集\n/my_emoji — 管理我的合集\n/invite — 邀请好友赢 VIP\n/settings — 语言和默认样式\n\n• 直接发<b>照片</b>就能做成精致贴纸或表情！</blockquote>",
         "templates_title": "⚡ <b>一键现成模板</b>\n选一个直接预览或生成：",
-        "invite_text": "🎁 <b>邀请好友解锁 VIP 权益！</b>\n\n🔗 你的专属链接：\n<code>{link}</code>\n\n👥 已邀请：<b>{count}</b> 人\n🏅 当前等级：<b>{badge}</b>\n\n• <b>邀请 1 人：</b>解锁专属 VIP 模板 👑\n• <b>邀请 3 人：</b>金色创作者徽章 ✨\n• <b>邀请 10 人：</b>Legend 称号 + 优先客服 🚀",
+        "invite_text": "🎁 <b>邀请好友解锁专属权益！</b>\n\n🔗 你的专属链接：\n<code>{link}</code>\n\n👥 已邀请：<b>{count}</b> 人\n🏅 当前等级：<b>{badge}</b>\n\n• <b>邀请 3 人：</b>专属 VIP 模板 👑\n• <b>邀请 5 人：</b>限定配色造型 + <b>去水印</b>（次数=邀请人数！）✨\n• <b>邀请 10 人：</b>AI 客服 100次/天 + 自定义 <code>/brand @channel</code> + 优先客服 🚀",
     },
     "om": {
         "btn_create": "✨ Imoogi uumi",

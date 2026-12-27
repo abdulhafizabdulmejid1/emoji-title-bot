@@ -5,6 +5,7 @@ import html
 import io
 import json
 import logging
+import re
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -72,7 +73,15 @@ from .keyboards import (
     tiles_picker_kb,
 )
 from .support_ai import ADMIN_HANDLE, ask_support_ai, clear_support_history
-from .templates import TEMPLATE_MAP, referral_badge
+from .templates import (
+    GOLD_COLOR_KEYS,
+    GOLD_INVITES,
+    GOLD_STYLE_KEYS,
+    LEGEND_INVITES,
+    TEMPLATE_MAP,
+    VIP_INVITES,
+    referral_badge,
+)
 from .loader import get_image_loader_media, get_text_loader_media
 from .moderation import is_text_allowed
 from .presets import (
@@ -314,6 +323,79 @@ async def _run_import_pack(
         )
 
 
+async def _tier_info(
+    db: Database, settings: Settings, uid: int
+) -> tuple[int, bool, bool, bool, int, str]:
+    """Return (invites, is_vip, has_gold, is_legend, no_wm_left, custom_brand)."""
+    is_admin = uid in settings.admin_ids
+    count, _, _ = await db.get_referral_info(uid)
+    no_wm_used, custom_brand = await db.get_reward_state(uid)
+    is_vip = is_admin or (count >= VIP_INVITES)
+    has_gold = is_admin or (count >= GOLD_INVITES)
+    is_legend = is_admin or (count >= LEGEND_INVITES)
+    no_wm_left = max(0, count - no_wm_used) if count >= GOLD_INVITES else 0
+    return count, is_vip, has_gold, is_legend, no_wm_left, custom_brand
+
+
+async def _build_rewarded_pack_title(
+    db: Database,
+    settings: Settings,
+    bot_username: str,
+    uid: int,
+    lang: str,
+    label: str,
+) -> tuple[str, str]:
+    """Build pack title, spending 1 No-Watermark credit (=invite count) once 5+ invites reached."""
+    is_admin = uid in settings.admin_ids
+    count, _, _, is_legend, no_wm_left, custom_brand = await _tier_info(db, settings, uid)
+    if is_admin and custom_brand:
+        return build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True), ""
+    if not is_admin and count >= GOLD_INVITES and no_wm_left > 0:
+        new_used = await db.consume_no_wm_credit(uid)
+        rem = max(0, count - new_used)
+        if is_legend and custom_brand:
+            title = build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True)
+            note = (
+                f"\n🚀 የራስዎ ብራንድ ተጨምሯል ({html.escape(custom_brand)}) · ቀሪ: <b>{rem}</b>"
+                if lang == "am"
+                else f"\n🚀 Custom brand applied ({html.escape(custom_brand)}) · Credits left: <b>{rem}</b>"
+            )
+            return title, note
+        title = build_pack_title(label, "", bot_username, allow_empty=True)
+        note = (
+            f"\n✨ <b>No-Watermark</b> ተጠቅመዋል · ቀሪ: <b>{rem}</b>"
+            if lang == "am"
+            else f"\n✨ <b>No-Watermark</b> credit used · Left: <b>{rem}</b>"
+        )
+        return title, note
+    return build_pack_title(label, settings.watermark_suffix, bot_username), ""
+
+
+async def _format_invite_card(
+    db: Database, settings: Settings, bot_username: str, uid: int, lang: str
+) -> tuple[str, str]:
+    count, _, _, is_legend, no_wm_left, custom_brand = await _tier_info(db, settings, uid)
+    invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+    text = tr(lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, lang))
+    extras: list[str] = []
+    if count >= GOLD_INVITES:
+        extras.append(
+            f"✨ No-Watermark ቀሪ: <b>{no_wm_left}</b> / {count}"
+            if lang == "am"
+            else f"✨ No-Watermark credits left: <b>{no_wm_left}</b> / {count}"
+        )
+    if is_legend:
+        b_lbl = html.escape(custom_brand) if custom_brand else ("አልተዘጋጀም" if lang == "am" else "not set")
+        extras.append(
+            f"🚀 ብራንድዎ: <b>{b_lbl}</b> (<code>/brand @channel</code> · <code>/brand off</code>)"
+            if lang == "am"
+            else f"🚀 Custom brand: <b>{b_lbl}</b> (<code>/brand @channel</code> · <code>/brand off</code>)"
+        )
+    if extras:
+        text += "\n\n" + "\n".join(extras)
+    return text, invite_url
+
+
 async def _run_merge_packs(
     message: Message,
     bot: Bot,
@@ -345,10 +427,8 @@ async def _run_merge_packs(
             except Exception:
                 pass
 
-        merge_title = build_pack_title(
-            title or f"Merged {len(source_names)} Packs",
-            settings.watermark_suffix,
-            bot_username,
+        merge_title, wm_note = await _build_rewarded_pack_title(
+            db, settings, bot_username, uid, lang, title or f"Merged {len(source_names)} Packs"
         )
         report = await merge_emoji_packs(
             bot=bot,
@@ -376,6 +456,8 @@ async def _run_merge_packs(
             notes += f"♻️ Duplicates skipped: <b>{report.skipped_duplicates}</b>\n"
         if report.truncated_over_200:
             notes += f"⚠️ Truncated over 200 cap: <b>{report.truncated_over_200}</b>\n"
+        if wm_note:
+            notes += wm_note.lstrip("\n") + "\n"
         try:
             await status_msg.delete()
         except TelegramBadRequest:
@@ -464,7 +546,14 @@ def build_router(
                     if is_new:
                         ref_prefs = await db.ensure_user(ref_id)
                         badge = referral_badge(ref_cnt, ref_prefs.lang)
-                        bonus = tr(ref_prefs.lang, "ref_vip_unlocked") if ref_cnt == 1 else ""
+                        if ref_cnt == VIP_INVITES:
+                            bonus = tr(ref_prefs.lang, "ref_vip_unlocked")
+                        elif ref_cnt == GOLD_INVITES:
+                            bonus = tr(ref_prefs.lang, "ref_gold_unlocked")
+                        elif ref_cnt == LEGEND_INVITES:
+                            bonus = tr(ref_prefs.lang, "ref_legend_unlocked")
+                        else:
+                            bonus = ""
                         note = tr(ref_prefs.lang, "ref_joined", count=ref_cnt, badge=badge, bonus=bonus)
                         try:
                             await bot.send_message(ref_id, note)
@@ -586,9 +675,9 @@ def build_router(
         _, _, is_vip = await db.get_referral_info(uid)
         if tpl.vip_only and not (is_vip or uid in settings.admin_ids):
             msg = (
-                "🔒 1 ጓደኛ ይጋብዙና ሁሉንም የ VIP ዲዛይኖች ይክፈቱ! (/invite)"
+                f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙና ሁሉንም ልዩ የ VIP ዲዛይኖች ይክፈቱ! (/invite)"
                 if prefs.lang == "am"
-                else "🔒 Invite just 1 friend to unlock all exclusive VIP templates! (/invite)"
+                else f"🔒 Invite {VIP_INVITES} friends to unlock all exclusive VIP templates! (/invite)"
             )
             await callback.answer(msg, show_alert=True)
             return
@@ -603,12 +692,55 @@ def build_router(
             return
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
-        count, _, _ = await db.get_referral_info(uid)
-        invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+        text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
         await message.answer(
-            tr(prefs.lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, prefs.lang)),
+            text,
             reply_markup=invite_kb(prefs.lang, invite_url),
             disable_web_page_preview=True,
+        )
+
+    @router.message(Command("brand"))
+    async def cmd_brand(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        _, _, _, is_legend, _, custom_brand = await _tier_info(db, settings, uid)
+        if not is_legend:
+            await message.answer(
+                f"🔒 የራስ @channel ስም በፓኩ ርዕስ ላይ ለማስገባት {LEGEND_INVITES} ጓደኞችን ይጋብዙ! (/invite)"
+                if prefs.lang == "am"
+                else f"🔒 Invite {LEGEND_INVITES} friends to set a custom @channel pack brand! (/invite)"
+            )
+            return
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) < 2:
+            cur = f"<b>{html.escape(custom_brand)}</b>" if custom_brand else ("አልተዘጋጀም" if prefs.lang == "am" else "none")
+            await message.answer(
+                f"🚀 የአሁኑ ብራንድ: {cur}\nምሳሌ: <code>/brand @YourChannel</code> ወይም <code>/brand off</code>"
+                if prefs.lang == "am"
+                else f"🚀 Current brand: {cur}\nUsage: <code>/brand @YourChannel</code> or <code>/brand off</code>"
+            )
+            return
+        arg = parts[1].strip()
+        if arg.lower() in ("off", "clear", "none", "reset"):
+            await db.set_custom_brand(uid, "")
+            await message.answer("✅ ብራንድ ተነስቷል።" if prefs.lang == "am" else "✅ Custom brand cleared.")
+            return
+        if not arg.startswith("@"):
+            arg = "@" + arg
+        if not re.fullmatch(r"@[A-Za-z][A-Za-z0-9_]{3,31}", arg) or not is_text_allowed(arg):
+            await message.answer(
+                "⚠️ እባክዎ ትክክለኛ @username ያስገቡ (ለምሳሌ <code>/brand @MyChannel</code>)።"
+                if prefs.lang == "am"
+                else "⚠️ Please enter a valid @username (e.g., <code>/brand @MyChannel</code>)."
+            )
+            return
+        await db.set_custom_brand(uid, arg)
+        await message.answer(
+            f"✅ ተቀምጧል! No-Watermark ክሬዲትዎን ሲጠቀሙ ፓኩ በ <b>{html.escape(arg)}</b> ይታተማል።"
+            if prefs.lang == "am"
+            else f"✅ Saved! Your next No-Watermark packs will carry <b>{html.escape(arg)}</b>."
         )
 
     @router.callback_query(F.data == "nav:invite")
@@ -617,11 +749,10 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        count, _, _ = await db.get_referral_info(uid)
-        invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+        text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
         await callback.answer()
         await callback.message.answer(
-            tr(prefs.lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, prefs.lang)),
+            text,
             reply_markup=invite_kb(prefs.lang, invite_url),
             disable_web_page_preview=True,
         )
@@ -928,10 +1059,9 @@ def build_router(
                     reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
                 )
             elif menu_action == "invite":
-                count, _, _ = await db.get_referral_info(uid)
-                invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+                text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
                 await message.answer(
-                    tr(prefs.lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, prefs.lang)),
+                    text,
                     reply_markup=invite_kb(prefs.lang, invite_url),
                     disable_web_page_preview=True,
                 )
@@ -959,11 +1089,13 @@ def build_router(
                     else f"⏳ Please wait {wait_s:.0f}s before sending another message."
                 )
                 return
-            if not _limiter.check_daily("ai_day", uid, 40):
+            _, _, _, is_legend, _, _ = await _tier_info(db, settings, uid)
+            ai_limit = 100 if is_legend else 40
+            if not _limiter.check_daily("ai_day", uid, ai_limit):
                 await message.answer(
-                    "⚠️ የዛሬው የAI ድጋፍ ገደብ (40 መልዕክቶች) አልቋል። ነገ እንደገና ይሞክሩ!"
+                    f"⚠️ የዛሬው የAI ድጋፍ ገደብ ({ai_limit} መልዕክቶች) አልቋል። ነገ እንደገና ይሞክሩ!"
                     if prefs.lang == "am"
-                    else "⚠️ You reached today's AI Support limit (40 messages). Please try again tomorrow!"
+                    else f"⚠️ You reached today's AI Support limit ({ai_limit} messages). Please try again tomorrow!"
                 )
                 return
             try:
@@ -998,6 +1130,7 @@ def build_router(
                         lang=prefs.lang,
                         user_message=raw,
                         ai_reply=reply,
+                        priority=is_legend,
                     )
                 )
             return
@@ -1247,10 +1380,8 @@ def build_router(
                     tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
                 stype = "custom_emoji" if is_emoji else "regular"
                 st_name = IMG_STYLES[opts.style][1]
-                pack_title = build_pack_title(
-                    f"{st_name} {'Emoji' if is_emoji else 'Sticker'}",
-                    settings.watermark_suffix,
-                    bot_username,
+                pack_title, wm_note = await _build_rewarded_pack_title(
+                    db, settings, bot_username, uid, lang, f"{st_name} {'Emoji' if is_emoji else 'Sticker'}"
                 )
                 short_name, count, items = await upload_new_emoji_pack(
                     bot=bot,
@@ -1300,12 +1431,12 @@ def build_router(
                     f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
                     f"<blockquote>🎨 Style: <b>{st_name}</b> · {opts.emoji} "
                     f"({'100×100 Custom Emoji' if is_emoji else '512×512 Sticker'})\n"
-                    f"🔗 {link}</blockquote>"
+                    f"🔗 {link}</blockquote>{wm_note}"
                     if lang == "en"
                     else f"✅ <b>{html.escape(pack_title)}</b> በስኬት ተዘጋጅቷል!\n"
                     f"<blockquote>🎨 ቅርጽ፦ <b>{IMG_STYLES[opts.style][2]}</b> · {opts.emoji} "
                     f"({'ኢሞጂ' if is_emoji else 'ስቲከር'})\n"
-                    f"🔗 {link}</blockquote>"
+                    f"🔗 {link}</blockquote>{wm_note}"
                 )
                 await send_with_effect(
                     callback.message,
@@ -1442,9 +1573,13 @@ def build_router(
             fmts = ["tgs", "static", "video"] if renderer.video_available else ["tgs", "static"]
             await db.update_pref(uid, "default_fmt", _cycle_key(fmts, prefs.default_fmt))
         elif what == "style":
-            await db.update_pref(uid, "default_style", _cycle_key(list(STYLES.keys()), prefs.default_style))
+            _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+            allowed_styles = list(STYLES.keys()) if has_gold else [k for k in STYLES if k not in GOLD_STYLE_KEYS]
+            await db.update_pref(uid, "default_style", _cycle_key(allowed_styles, prefs.default_style))
         elif what == "color":
-            await db.update_pref(uid, "default_color", _cycle_key(list(PALETTES.keys()), prefs.default_color))
+            _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+            allowed_colors = list(PALETTES.keys()) if has_gold else [k for k in PALETTES if k not in GOLD_COLOR_KEYS]
+            await db.update_pref(uid, "default_color", _cycle_key(allowed_colors, prefs.default_color))
         elif what == "font":
             await db.update_pref(uid, "default_font", _cycle_key(list(FONTS.keys()), prefs.default_font))
         elif what == "anim":
@@ -1476,9 +1611,11 @@ def build_router(
         await callback.answer()
 
         if kind == "style":
-            await _safe_edit_markup(callback.message, tr(lang, "pick_style"), style_picker_kb(lang, draft.style))
+            _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+            await _safe_edit_markup(callback.message, tr(lang, "pick_style"), style_picker_kb(lang, draft.style, has_gold=has_gold))
         elif kind == "color":
-            await _safe_edit_markup(callback.message, tr(lang, "pick_color"), color_picker_kb(lang, draft.color))
+            _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+            await _safe_edit_markup(callback.message, tr(lang, "pick_color"), color_picker_kb(lang, draft.color, has_gold=has_gold))
         elif kind == "font":
             await _safe_edit_markup(callback.message, tr(lang, "pick_font"), font_picker_kb(lang, draft.font, draft.text))
         elif kind == "fmt":
@@ -1517,9 +1654,13 @@ def build_router(
         if field == "font":
             d["font"] = _shift(font_keys_for_text(draft.text), draft.font)
         elif field == "color":
-            d["color"] = _shift(list(PALETTES.keys()), draft.color)
+            _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+            c_keys = list(PALETTES.keys()) if has_gold else [k for k in PALETTES if k not in GOLD_COLOR_KEYS]
+            d["color"] = _shift(c_keys, draft.color)
         elif field == "style":
-            d["style"] = _shift(list(STYLES.keys()), draft.style)
+            _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+            s_keys = list(STYLES.keys()) if has_gold else [k for k in STYLES if k not in GOLD_STYLE_KEYS]
+            d["style"] = _shift(s_keys, draft.style)
         elif field == "anim":
             new_anim = _shift(list(ANIMATIONS.keys()), draft.animation)
             d["animation"] = new_anim
@@ -1552,8 +1693,28 @@ def build_router(
 
         d = dict(draft.__dict__)
         if field == "style" and value in STYLES:
+            if value in GOLD_STYLE_KEYS:
+                _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+                if not has_gold:
+                    await callback.answer(
+                        f"🔒 {GOLD_INVITES} ጓደኞችን ይጋብዙና ይህን ልዩ ቅርጽ ይክፈቱ! (/invite)"
+                        if prefs.lang == "am"
+                        else f"🔒 Invite {GOLD_INVITES} friends to unlock this exclusive style! (/invite)",
+                        show_alert=True,
+                    )
+                    return
             d["style"] = value
         elif field == "color" and value in PALETTES:
+            if value in GOLD_COLOR_KEYS:
+                _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+                if not has_gold:
+                    await callback.answer(
+                        f"🔒 {GOLD_INVITES} ጓደኞችን ይጋብዙና ይህን ልዩ ቀለም ይክፈቱ! (/invite)"
+                        if prefs.lang == "am"
+                        else f"🔒 Invite {GOLD_INVITES} friends to unlock this exclusive color! (/invite)",
+                        show_alert=True,
+                    )
+                    return
             d["color"] = value
         elif field == "font" and value in FONTS:
             d["font"] = value
@@ -1684,7 +1845,6 @@ def build_router(
                     pass
 
             fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
-            pack_title = build_pack_title(draft.pack_title or draft.text, settings.watermark_suffix, bot_username)
 
             if draft.append_pack_name:
                 added, total_count, need_new, all_items = await append_tiles_to_pack(
@@ -1720,6 +1880,9 @@ def build_router(
                     return
                 await status_msg.edit_text(tr(lang, "pack_full_new"))
 
+            pack_title, wm_note = await _build_rewarded_pack_title(
+                db, settings, bot_username, uid, lang, draft.pack_title or draft.text
+            )
             short_name, count, items = await upload_new_emoji_pack(
                 bot=bot,
                 user_id=uid,
@@ -1756,7 +1919,8 @@ def build_router(
                     fmt=fmt_label,
                     repaint_tag=repaint_tag,
                     link=f"https://t.me/addemoji/{short_name}",
-                ),
+                )
+                + wm_note,
                 effect_id=EFFECT_CONFETTI,
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
@@ -1802,7 +1966,9 @@ def build_router(
                 except Exception:
                     pass
 
-            pack_title = build_pack_title(f"Photo Grid {cols}x{rows}", settings.watermark_suffix, bot_username)
+            pack_title, wm_note = await _build_rewarded_pack_title(
+                db, settings, bot_username, uid, lang, f"Photo Grid {cols}x{rows}"
+            )
             short_name, count, items = await upload_new_emoji_pack(
                 bot=bot,
                 user_id=uid,
@@ -1820,7 +1986,7 @@ def build_router(
                 pass
             await send_with_effect(
                 callback.message,
-                tr(lang, "created_ok", title=html.escape(pack_title), count=count, fmt=tr(lang, "fmt_static"), repaint_tag="", link=f"https://t.me/addemoji/{short_name}"),
+                tr(lang, "created_ok", title=html.escape(pack_title), count=count, fmt=tr(lang, "fmt_static"), repaint_tag="", link=f"https://t.me/addemoji/{short_name}") + wm_note,
                 effect_id=EFFECT_CONFETTI,
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,

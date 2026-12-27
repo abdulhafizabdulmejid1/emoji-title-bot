@@ -63,6 +63,7 @@ async def forward_escalation_to_admins(
     lang: str,
     user_message: str,
     ai_reply: str,
+    priority: bool = False,
 ) -> None:
     """Push a clean alert card to every admin via the Admin Bot when AI Support escalates."""
     if admin_bot is None:
@@ -76,8 +77,9 @@ async def forward_escalation_to_admins(
         return
 
     uname = f"@{html.escape(username)}" if username else "—"
+    prio = "🚀 <b>[LEGEND PRIORITY]</b>\n" if priority else ""
     alert = (
-        "🚨 <b>AI Support Escalation</b>\n\n"
+        f"{prio}🚨 <b>AI Support Escalation</b>\n\n"
         f"👤 User: <b>{html.escape(full_name or 'Unknown')}</b> ({uname})\n"
         f"🆔 ID: <code>{user_id}</code> | 🌐 Lang: <b>{lang_label(lang)}</b>\n\n"
         f"💬 <b>Message:</b>\n<blockquote>{html.escape(user_message[:900])}</blockquote>\n\n"

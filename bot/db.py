@@ -318,7 +318,32 @@ class Database:
         uid = int(user_id)
         count = sum(1 for v in refs.values() if int(v) == uid)
         referred_by = refs.get(str(uid))
-        return count, (int(referred_by) if referred_by is not None else None), count >= 1
+        return count, (int(referred_by) if referred_by is not None else None), count >= 3
+
+    async def get_reward_state(self, user_id: int) -> tuple[int, str]:
+        meta = await self._load_meta()
+        st = (meta.get("rewards") or {}).get(str(int(user_id))) or {}
+        return max(0, int(st.get("no_wm_used") or 0)), str(st.get("custom_brand") or "")
+
+    async def consume_no_wm_credit(self, user_id: int) -> int:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.setdefault(k, {})
+            used = max(0, int(st.get("no_wm_used") or 0)) + 1
+            st["no_wm_used"] = used
+            await self._save_meta(meta)
+            return used
+
+    async def set_custom_brand(self, user_id: int, brand: str) -> None:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.setdefault(k, {})
+            st["custom_brand"] = brand
+            await self._save_meta(meta)
 
     async def top_referrers(self, limit: int = 10) -> list[tuple[int, int]]:
         meta = await self._load_meta()
@@ -765,13 +790,38 @@ class SupabaseDatabase:
                 params={"new_user_id": f"eq.{int(user_id)}", "select": "referrer_id", "limit": "1"},
             )
             referred_by = int(r_rows[0]["referrer_id"]) if r_rows else None
-            return count, referred_by, count >= 1
+            return count, referred_by, count >= 3
         meta = await self._load_meta()
         refs: dict[str, int] = meta.get("refs", {})
         uid = int(user_id)
         count = sum(1 for v in refs.values() if int(v) == uid)
         referred_by = refs.get(str(uid))
-        return count, (int(referred_by) if referred_by is not None else None), count >= 1
+        return count, (int(referred_by) if referred_by is not None else None), count >= 3
+
+    async def get_reward_state(self, user_id: int) -> tuple[int, str]:
+        meta = await self._load_meta()
+        st = (meta.get("rewards") or {}).get(str(int(user_id))) or {}
+        return max(0, int(st.get("no_wm_used") or 0)), str(st.get("custom_brand") or "")
+
+    async def consume_no_wm_credit(self, user_id: int) -> int:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.setdefault(k, {})
+            used = max(0, int(st.get("no_wm_used") or 0)) + 1
+            st["no_wm_used"] = used
+            await self._save_meta(meta)
+            return used
+
+    async def set_custom_brand(self, user_id: int, brand: str) -> None:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.setdefault(k, {})
+            st["custom_brand"] = brand
+            await self._save_meta(meta)
 
     async def top_referrers(self, limit: int = 10) -> list[tuple[int, int]]:
         if self._has_referrals_table:
