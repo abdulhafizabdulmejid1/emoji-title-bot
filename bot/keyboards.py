@@ -70,10 +70,13 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
     color_txt = color.emoji if opts.color in PALETTES else "🎨"
     if lang == "am":
         create_txt = "✅ ፓኩን ፍጠር"
+        edit_txt = "✏️ ጽሁፍ ቀይር"
     elif lang in EXTRA_STRINGS and "btn_create_set" in EXTRA_STRINGS[lang]:
         create_txt = EXTRA_STRINGS[lang]["btn_create_set"]
+        edit_txt = tr(lang, "btn_edit_text")
     else:
-        create_txt = "✅ Create Sticker Set"
+        create_txt = "✅ Create Pack"
+        edit_txt = tr(lang, "btn_edit_text")
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -97,10 +100,8 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                 InlineKeyboardButton(text="👉", callback_data="step:anim:next"),
             ],
             [
-                InlineKeyboardButton(
-                    text=create_txt,
-                    callback_data="act:build",
-                )
+                InlineKeyboardButton(text=edit_txt, callback_data="ask:text"),
+                InlineKeyboardButton(text=create_txt, callback_data="act:build"),
             ],
         ]
     )
@@ -498,16 +499,30 @@ def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarku
 
 
 def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
-    """1-tap ready-made templates grid (locks exclusive VIP ones until 1+ invite!)."""
+    """Signature templates grid: BLUE full-width VIP row 1 + localized 16-language labels."""
     from .templates import TEMPLATES
 
     rows: list[list[InlineKeyboardButton]] = []
-    free_t = [t for t in TEMPLATES if not t.vip_only]
+    featured = [t for t in TEMPLATES if t.featured_blue]
+    free_t = [t for t in TEMPLATES if not t.vip_only and not t.featured_blue]
     vip_t = [t for t in TEMPLATES if t.vip_only]
+
+    # Row 1: VIP button BLUE (`style="primary"`) full-width alone!
+    for t in featured:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=f"{t.emoji} {t.label_for(lang)}",
+                    callback_data=f"tpl:{t.key}",
+                    style="primary",
+                )
+            ]
+        )
+
     for i in range(0, len(free_t), 2):
         rows.append(
             [
-                InlineKeyboardButton(text=f"{t.emoji} {t.label}", callback_data=f"tpl:{t.key}")
+                InlineKeyboardButton(text=f"{t.emoji} {t.label_for(lang)}", callback_data=f"tpl:{t.key}")
                 for t in free_t[i : i + 2]
             ]
         )
@@ -515,7 +530,7 @@ def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=(f"{t.emoji} {t.label} 👑" if is_vip else f"🔒 {t.label} (VIP)"),
+                    text=(f"{t.emoji} {t.label_for(lang)} 👑" if is_vip else f"🔒 {t.label_for(lang)} (VIP)"),
                     callback_data=f"tpl:{t.key}",
                 )
                 for t in vip_t[i : i + 2]

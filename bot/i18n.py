@@ -21,6 +21,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_help": "ℹ️ እርዳታ",
         "btn_support": "💬 ድጋፍ",
         "btn_invite": "🎁 ጓደኛ ይጋብዙ",
+        "btn_edit_text": "✏️ ጽሁፍ ቀይር",
+        "ask_edit_text": "✏️ <b>አዲሱን ጽሁፍ ይላኩ፦</b>\nአሁን የመረጡት ልዩ ዲዛይን፣ ቀለምና እንቅስቃሴ አይቀየርም! (እስከ {max_len} ፊደል)",
         "ist_bg_on": "ዳራ: ጠፍቷል",
         "ist_bg_off": "ዳራ: አለ",
         "ist_shadow": "ጥላ",
@@ -37,7 +39,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ref_legend_unlocked": "\n🚀 <i>እንኳን ደስ አለዎት! Legend ደረጃ ደርሰዋል — AI Support 100/ቀን + የራስ @channel ስም (/brand @channel) + ቅድሚያ ድጋፍ!</i>",
         "moderation_blocked": "⚠️ ይቅርታ፣ ይህ ጽሁፍ የቦቱን የደህንነት ህግ ስለሚጥስ ፓክ መፍጠር አይቻልም።",
         "btn_templates": "⚡ ዝግጁ ዲዛይኖች",
-        "templates_title": "⚡ <b>በ1 ንኪ ዝግጁ ዲዛይኖች</b>\nአንዱን ይምረጡና ወዲያውኑ ያስተካክሉ ወይም ይፍጠሩ፦",
+        "templates_title": "⚡ <b>ልዩ ዝግጁ ዲዛይኖች</b>\nአንዱን ይምረጡ — ጽሁፉን፣ ቀለሙንና ቅርጹን ወዲያውኑ መቀየር ይችላሉ!",
         "invite_text": (
             "🎁 <b>ጓደኞችዎን ይጋብዙና ልዩ ሽልማቶችን ይክፈቱ!</b>\n\n"
             "🔗 የእርስዎ መጋበዣ ሊንክ፦\n<code>{link}</code>\n\n"
@@ -55,10 +57,9 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "btn_support_exit": "❌ ድጋፍን ዝጋ",
         "ask_text": (
-            "✍️ <b>ወደ ኢሞጂ መቀየር የሚፈልጉትን ጽሁፍ ይላኩ፦</b>\n"
-            "• <b>አማርኛ፣ እንግሊዝኛ፣ ቁጥሮችና ምልክቶች</b> ሁሉም ይሰራሉ\n"
-            "• ምሳሌ፦ <code>ሰላም ኢትዮጵያ</code>፣ <code>Diamond 2026!</code>\n"
-            "• በሁለት መስመር ለማድረግ <code>|</code> ወይም አዲስ መስመር ይጠቀሙ (እስከ {max_len} ፊደል)"
+            "✍️ <b>ወደ ኢሞጂ የሚቀየር ጽሁፍ ይላኩ፦</b>\n"
+            "ምሳሌ፦ <code>ሰላም ኢትዮጵያ</code> ወይም <code>Diamond 2026!</code>\n"
+            "<i>ለ2 መስመር <code>|</code> ይጠቀሙ (እስከ {max_len} ፊደል)</i>"
         ),
         "ask_import": (
             "📥 <b>ማስገባት የሚፈልጉትን የኢሞጂ ፓክ ሊንክ ይላኩ፦</b>\n"
@@ -240,6 +241,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_help": "ℹ️ Help",
         "btn_support": "💬 Support",
         "btn_invite": "🎁 Invite Friends",
+        "btn_edit_text": "✏️ Edit Text",
+        "ask_edit_text": "✏️ <b>Send your new text:</b>\nYour design, FX, color &amp; motion stay the same! (up to {max_len} chars)",
         "ist_bg_on": "BG: OFF",
         "ist_bg_off": "BG: ON",
         "ist_shadow": "Shadow",
@@ -256,7 +259,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "ref_legend_unlocked": "\n🚀 <i>Congrats! Legend Creator unlocked — 100 AI Support msgs/day + custom /brand @channel + Priority Support!</i>",
         "moderation_blocked": "⚠️ Sorry, this text violates our safety policy and cannot be turned into a public pack.",
         "btn_templates": "⚡ Templates",
-        "templates_title": "⚡ <b>1-Tap Ready-Made Templates</b>\nPick any preset to preview & customize instantly:",
+        "templates_title": "⚡ <b>Signature Templates</b>\nPick any design — customize text, color, shape &amp; motion anytime!",
         "invite_text": (
             "🎁 <b>Invite Friends & Unlock Rewards!</b>\n\n"
             "🔗 Your personal invite link:\n<code>{link}</code>\n\n"
@@ -273,10 +276,9 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "btn_support_exit": "❌ Exit Support",
         "ask_text": (
-            "✍️ <b>Send the text to turn into custom emoji:</b>\n"
-            "• Supports <b>UPPERCASE, lowercase, numbers & symbols</b>\n"
-            "• Examples: <code>Diamond 2026!</code>, <code>AbCd#1</code>, <code>ሰላም ኢትዮጵያ</code>\n"
-            "• Use <code>|</code> or Enter for 2 lines (up to {max_len} chars)"
+            "✍️ <b>Send any text to turn into animated emoji:</b>\n"
+            "Examples: <code>Diamond 2026!</code> or <code>HELLO</code>\n"
+            "<i>Use <code>|</code> for 2 lines (up to {max_len} chars)</i>"
         ),
         "ask_import": (
             "📥 <b>Send a Telegram Custom Emoji pack link:</b>\n"

@@ -582,11 +582,12 @@ def render_tgs_emoji(
     font_key: str,
     animation: str = "shimmer",
     needs_repainting: bool = False,
+    template_fx: str = "",
 ) -> bytes:
     """Render a Telegram-compliant 512x512 60fps gzipped Lottie (.tgs) custom emoji for text/glyph."""
     for decimals, include_sparkles in ((1, True), (1, False), (0, False)):
         raw_bytes = _build_tgs_bytes(
-            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles
+            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles, template_fx
         )
         if len(raw_bytes) <= MAX_TGS_BYTES:
             try:
@@ -595,7 +596,7 @@ def render_tgs_emoji(
             except ValueError:
                 continue
     # Final safety net: minimal single-layer fallback guarantees Telegram never rejects an oversized .tgs
-    safe = _build_tgs_bytes(fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False)
+    safe = _build_tgs_bytes(fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False, "")
     if len(safe) <= MAX_TGS_BYTES:
         return safe
     return raw_bytes
@@ -611,6 +612,7 @@ def _build_tgs_bytes(
     needs_repainting: bool,
     decimals: int,
     include_sparkles: bool,
+    template_fx: str = "",
 ) -> bytes:
     has_bg = style in (
         "pill", "rounded", "square", "ticket", "ribbon",
@@ -836,8 +838,10 @@ def _build_tgs_bytes(
     # Rounded badge/pill background layer
     if not needs_repainting and has_bg:
         if style == "luxury":
-            bg_fill = _grad_fill((18, 18, 22), (38, 30, 14), [0, -210], [0, 210])
-            bg_stroke = _stroke((245, 158, 11), 16, 100)
+            d1 = tuple(max(8, int(c * 0.16)) for c in outline_rgb)
+            d2 = tuple(max(12, int(c * 0.38)) for c in bg1)
+            bg_fill = _grad_fill(d1, d2, [0, -210], [0, 210])
+            bg_stroke = _stroke(glow_rgb, 16, 100)
             rad = 115.0
             rw, rh = 420, 420
         elif style == "glass":
@@ -1058,6 +1062,15 @@ def _build_tgs_bytes(
                     "bm": 0,
                 }
             )
+
+    if template_fx and include_sparkles and not needs_repainting:
+        from .template_fx import build_tgs_fx_layers
+
+        fx_layers = build_tgs_fx_layers(template_fx, palette, 100, p_ks, s_ks, r_ks, o_ks, TGS_FRAMES)
+        # Put FX layers right in front of badge_bg (lower index in Lottie = higher z-order)
+        for i_fx, lay in enumerate(fx_layers):
+            lay["ind"] = 200 + i_fx
+        layers = fx_layers + layers
 
     doc: dict[str, Any] = {
         "v": "5.5.2",

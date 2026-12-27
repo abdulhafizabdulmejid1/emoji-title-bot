@@ -368,6 +368,7 @@ def _render_styled_canvas(
     style: str,
     palette: ColorPalette,
     font_key: str,
+    template_fx: str = "",
 ) -> Image.Image:
     w, h = width_px, height_px
     canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -577,18 +578,19 @@ def _render_styled_canvas(
     elif style == "luxury":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(72, (h - 2 * margin_y) // 3)
-        glow_c = (125, 211, 252) if palette.key == "diamond" else (251, 191, 36)
-        frame_c1 = (240, 249, 255) if palette.key == "diamond" else (254, 243, 199)
-        frame_c2 = (14, 165, 233) if palette.key == "diamond" else (217, 119, 6)
+        glow_c = glow_rgb
+        frame_c1 = tuple(min(255, int(c + (255 - c) * 0.58)) for c in glow_rgb)
+        frame_c2 = bg1
+        dark_start = tuple(max(8, int(c * 0.16)) for c in outline_rgb)
+        dark_end = tuple(max(12, int(c * 0.38)) for c in bg1)
 
         glow_mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(glow_mask).rounded_rectangle(box, radius=radius, fill=140)
-        canvas.alpha_composite(_add_alpha_glow(glow_mask, glow_c, radius=12, intensity=0.55))
+        ImageDraw.Draw(glow_mask).rounded_rectangle(box, radius=radius, fill=145)
+        canvas.alpha_composite(_add_alpha_glow(glow_mask, glow_c, radius=13, intensity=0.58))
 
         inner_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(inner_mask).rounded_rectangle(box, radius=radius, fill=248)
-        dark_end = (12, 32, 54) if palette.key == "diamond" else (38, 30, 14)
-        dark_grad = _linear_gradient(w, h, (12, 16, 26), dark_end, horizontal=False)
+        dark_grad = _linear_gradient(w, h, dark_start, dark_end, horizontal=False)
         canvas.alpha_composite(_colorize_mask(inner_mask, dark_grad))
 
         frame_mask = Image.new("L", (w, h), 0)
@@ -642,6 +644,10 @@ def _render_styled_canvas(
         # Pure razor-sharp text centered cleanly on flat modern shape (exact match to recording!)
         core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
         canvas.alpha_composite(_colorize_mask(core_m, (*fg1, 255)))
+        if template_fx:
+            from .template_fx import apply_template_fx_pillow
+
+            canvas = apply_template_fx_pillow(canvas, template_fx, palette)
         return canvas
 
     if style == "adaptive":
@@ -687,14 +693,13 @@ def _render_styled_canvas(
         canvas.alpha_composite(_add_alpha_glow(shadow_m, (0, 0, 0), radius=8, intensity=0.65))
         if stroke_w > 0:
             out_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w)
-            out_color = outline_rgb if (style != "luxury" or palette.key == "diamond") else (35, 24, 5)
+            out_color = outline_rgb
             canvas.alpha_composite(_colorize_mask(out_m, (*out_color, 255)))
         core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
         if style == "luxury":
-            if palette.key == "diamond":
-                canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, (240, 249, 255), (56, 189, 248), horizontal=False)))
-            else:
-                canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, (255, 251, 235), (245, 158, 11), horizontal=False)))
+            lux_top = tuple(min(255, int(c + (255 - c) * 0.78)) for c in glow_rgb)
+            lux_bot = bg2 if palette.key != "black" else (148, 163, 184)
+            canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, lux_top, lux_bot, horizontal=False)))
         elif style == "text":
             canvas.alpha_composite(_colorize_mask(core_m, _linear_gradient(w, h, fg1, glow_rgb, horizontal=False)))
         else:
@@ -707,6 +712,11 @@ def _render_styled_canvas(
         _draw_sparkle(spd, w - 50, h - 56, 15, (186, 230, 253, 230))
         _draw_sparkle(spd, w - 76, 48, 11, (224, 242, 254, 210))
         canvas.alpha_composite(sp)
+
+    if template_fx and style != "adaptive":
+        from .template_fx import apply_template_fx_pillow
+
+        canvas = apply_template_fx_pillow(canvas, template_fx, palette)
 
     return canvas
 
@@ -1188,7 +1198,7 @@ class EmojiRenderer:
         palette = resolve_palette(opts.color)
 
         if opts.mode == "badge":
-            hi = _render_styled_canvas(self.fonts, lines, TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font)
+            hi = _render_styled_canvas(self.fonts, lines, TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font, template_fx=opts.template_fx)
             tile = hi.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
             return [tile], [" ".join(lines)], tile, 1, 1
 
@@ -1196,7 +1206,7 @@ class EmojiRenderer:
             chars = _extract_letter_chars(" ".join(lines), opts.unique_letters) or ["?"]
             tiles_img: list[Image.Image] = []
             for ch in chars:
-                hi = _render_styled_canvas(self.fonts, [ch], TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font)
+                hi = _render_styled_canvas(self.fonts, [ch], TILE_SIZE * SCALE, TILE_SIZE * SCALE, opts.style, palette, opts.font, template_fx=opts.template_fx)
                 tiles_img.append(hi.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS))
             sheet = _compose_letters_preview(tiles_img)
             cols = min(8, len(tiles_img))
@@ -1206,7 +1216,7 @@ class EmojiRenderer:
         n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
         # Keep peak RAM safe on 256 MiB free containers when rendering very wide banners
         eff_scale = 2 if n_tiles >= 10 else SCALE
-        hi = _render_styled_canvas(self.fonts, lines, n_tiles * TILE_SIZE * eff_scale, TILE_SIZE * eff_scale, opts.style, palette, opts.font)
+        hi = _render_styled_canvas(self.fonts, lines, n_tiles * TILE_SIZE * eff_scale, TILE_SIZE * eff_scale, opts.style, palette, opts.font, template_fx=opts.template_fx)
         full = hi.resize((n_tiles * TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
         tiles_img = [full.crop((i * TILE_SIZE, 0, (i + 1) * TILE_SIZE, TILE_SIZE)) for i in range(n_tiles)]
         labels = [f"tile_{i + 1}" for i in range(n_tiles)]
@@ -1216,7 +1226,7 @@ class EmojiRenderer:
         needs_repaint = opts.style == "adaptive"
         sticker_fmt = self.resolve_format(opts)
         tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
-        dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury")
+        dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury") or bool(opts.template_fx)
 
         if opts.animation != "none" and not needs_repaint:
             n_prev = 16
@@ -1318,6 +1328,7 @@ class EmojiRenderer:
                     font_key=opts.font,
                     animation=opts.animation,
                     needs_repainting=needs_repaint,
+                    template_fx=opts.template_fx,
                 )
                 rendered.append(RenderedEmoji(f"anim_{idx + 1:03d}.tgs", tgs_bytes, "animated", opts.emoji_alt, tok))
                 if on_progress:

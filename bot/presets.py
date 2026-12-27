@@ -63,6 +63,7 @@ class RenderOptions:
     emoji_alt: str = "💎"
     pack_title: str = ""
     append_pack_name: str = ""
+    template_fx: str = ""
 
 
 # Curated order matching the exact stepper sequence (💎 Diamond Blue #1, 🔴 Red #2!)

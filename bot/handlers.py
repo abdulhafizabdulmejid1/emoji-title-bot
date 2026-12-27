@@ -133,11 +133,14 @@ def _fmt_display(lang: str, fmt_key: str) -> str:
 def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
     from .languages import EXTRA_STRINGS
 
+    fx_tag = ""
+    if opts.template_fx:
+        fx_tag = "\n✨ <i>Signature Template — tap <b>Edit Text</b> to customize!</i>" if lang != "am" else "\n✨ <i>ልዩ ዲዛይን — <b>ጽሁፍ ቀይር</b> የሚለውን ነክተው የራስዎን ቃል ያስገቡ!</i>"
     if lang == "am":
-        return "ለጽሁፍዎ <b>የፊደል አይነት፣ ቀለም፣ ቅርጽ እና እንቅስቃሴ</b> ይምረጡ"
+        return "ለጽሁፍዎ <b>የፊደል አይነት፣ ቀለም፣ ቅርጽ እና እንቅስቃሴ</b> ይምረጡ" + fx_tag
     if lang in EXTRA_STRINGS and "preview_prompt" in EXTRA_STRINGS[lang]:
-        return EXTRA_STRINGS[lang]["preview_prompt"]
-    return "Choose the <b>font, color, shape, and animation</b> for your text"
+        return EXTRA_STRINGS[lang]["preview_prompt"] + fx_tag
+    return "Pick your <b>font, color, shape &amp; motion</b>" + fx_tag
 
 
 def _format_settings_text(lang: str, prefs) -> str:
@@ -681,8 +684,8 @@ def build_router(
             )
             await callback.answer(msg, show_alert=True)
             return
-        await callback.answer(f"{tpl.emoji} {tpl.label}")
-        opts = tpl.to_options()
+        await callback.answer(f"{tpl.emoji} {tpl.label_for(prefs.lang)}")
+        opts = tpl.to_options(prefs.lang)
         await db.save_draft(uid, opts)
         await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
 
@@ -1177,6 +1180,30 @@ def build_router(
                 await wait_msg.delete()
             except Exception as exc:
                 await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+            return
+
+        if pending == "edit_text":
+            if not is_text_allowed(raw):
+                await message.answer(tr(prefs.lang, "moderation_blocked"), reply_markup=cancel_kb(prefs.lang))
+                return
+            if len(raw) > settings.max_text_len:
+                await message.answer(tr(prefs.lang, "text_too_long", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
+                return
+            draft = await db.get_draft(uid)
+            await db.set_pending_action(uid, None)
+            if not draft:
+                await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=reply_menu_kb(prefs.lang))
+                return
+            updated = RenderOptions(
+                **{
+                    **draft.__dict__,
+                    "text": raw,
+                    "font": default_font_for_text(raw, draft.font),
+                    "lines": 2 if ("\n" in raw or "|" in raw) else 1,
+                }
+            )
+            await db.save_draft(uid, updated)
+            await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
         if pending == "title":
@@ -1782,6 +1809,9 @@ def build_router(
         if what == "hex":
             await db.set_pending_action(uid, "hex")
             await callback.message.answer(tr(prefs.lang, "ask_hex"), reply_markup=cancel_kb(prefs.lang))
+        elif what == "text":
+            await db.set_pending_action(uid, "edit_text")
+            await callback.message.answer(tr(prefs.lang, "ask_edit_text", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
         elif what == "title":
             await db.set_pending_action(uid, "title")
             await callback.message.answer(tr(prefs.lang, "ask_pack_title"), reply_markup=cancel_kb(prefs.lang))
