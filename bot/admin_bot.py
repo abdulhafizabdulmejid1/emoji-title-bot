@@ -118,6 +118,18 @@ def build_admin_router(
     router = Router(name="admin_panel_bot")
     # admin_id -> "raw" | "ai"
     bc_state: dict[int, str] = {}
+    # admin_id -> {"mode": str, "text": str, "photo_id": str | None}
+    bc_pending: dict[int, dict[str, object]] = {}
+
+    def _bc_confirm_kb() -> InlineKeyboardMarkup:
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(text="✅ Send Now", callback_data="adm:bcsend"),
+                    InlineKeyboardButton(text="❌ Cancel", callback_data="adm:menu"),
+                ]
+            ]
+        )
 
     async def guard(uid: int, reply_fn) -> bool:
         if not _is_admin(settings, uid):
@@ -134,6 +146,7 @@ def build_admin_router(
         if not await guard(uid, lambda t: message.answer(t)):
             return
         bc_state.pop(uid, None)
+        bc_pending.pop(uid, None)
         try:
             await db.add_admin_chat_id(uid)
         except Exception:
@@ -146,6 +159,7 @@ def build_admin_router(
         if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
             return
         bc_state.pop(callback.from_user.id, None)
+        bc_pending.pop(callback.from_user.id, None)
         await callback.answer()
         txt = await _format_stats_text(db, main_bot_username)
         try:
@@ -189,11 +203,13 @@ def build_admin_router(
             return
         mode = callback.data.split(":")[2]
         bc_state[callback.from_user.id] = mode
+        bc_pending.pop(callback.from_user.id, None)
         await callback.answer()
         mode_lbl = "🌍 AI Auto-Translate per User Language" if mode == "ai" else "📢 Original Text As-Is"
         await callback.message.answer(
             f"<b>Broadcast Mode:</b> {mode_lbl}\n\n"
-            "Send the text message you want to broadcast to all users.\n"
+            "Send a <b>text message</b> or a <b>photo with caption</b> to broadcast.\n"
+            "You'll get a confirmation button before anything is sent!\n"
             "<i>Send /cancel to abort.</i>",
             reply_markup=_back_admin_kb(),
         )
@@ -202,7 +218,41 @@ def build_admin_router(
     async def cmd_cancel(message: Message) -> None:
         if message.from_user:
             bc_state.pop(message.from_user.id, None)
+            bc_pending.pop(message.from_user.id, None)
         await message.answer("Cancelled.", reply_markup=_admin_menu_kb())
+
+    async def _stage_broadcast(message: Message, uid: int, text: str, photo_id: str | None) -> None:
+        mode = bc_state.pop(uid, None)
+        if not mode:
+            await message.answer("Use /admin to open the control panel.", reply_markup=_admin_menu_kb())
+            return
+        users = await db.list_all_users()
+        bc_pending[uid] = {"mode": mode, "text": text, "photo_id": photo_id}
+        mode_lbl = "🌍 AI Auto-Translate" if mode == "ai" else "📢 Original"
+        kind_lbl = "🖼 Photo + Caption" if photo_id else "📝 Text"
+        preview = html.escape(text[:500]) if text else "<i>(no caption)</i>"
+        await message.answer(
+            f"⚠️ <b>Confirm Broadcast</b>\n\n"
+            f"• Type: <b>{kind_lbl}</b>\n"
+            f"• Mode: <b>{mode_lbl}</b>\n"
+            f"• Recipients: <b>{len(users)}</b> users\n\n"
+            f"<blockquote>{preview}</blockquote>\n\n"
+            "Are you sure you want to send this now?",
+            reply_markup=_bc_confirm_kb(),
+        )
+
+    @router.message(F.photo)
+    async def on_bc_photo(message: Message) -> None:
+        if not message.from_user:
+            return
+        uid = message.from_user.id
+        if not await guard(uid, lambda t: message.answer(t)):
+            return
+        if uid not in bc_state:
+            await message.answer("Tap Broadcast first in /admin.", reply_markup=_admin_menu_kb())
+            return
+        caption = (message.caption or "").strip()
+        await _stage_broadcast(message, uid, caption, message.photo[-1].file_id)
 
     @router.message(F.text & ~F.text.startswith("/"))
     async def on_bc_text(message: Message) -> None:
@@ -211,38 +261,80 @@ def build_admin_router(
         uid = message.from_user.id
         if not await guard(uid, lambda t: message.answer(t)):
             return
-        mode = bc_state.pop(uid, None)
-        if not mode:
-            await message.answer("Use /admin to open the control panel.", reply_markup=_admin_menu_kb())
-            return
-
         raw_text = (message.text or "").strip()
         if not raw_text:
             await message.answer("Empty message — cancelled.", reply_markup=_admin_menu_kb())
             return
+        await _stage_broadcast(message, uid, raw_text, None)
+
+    @router.callback_query(F.data == "adm:bcsend")
+    async def cb_bc_confirm(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        uid = callback.from_user.id
+        staged = bc_pending.pop(uid, None)
+        if not staged:
+            await callback.answer("Nothing staged to send.", show_alert=True)
+            return
+        mode = str(staged["mode"])
+        raw_text = str(staged["text"])
+        photo_id = staged["photo_id"]
+        await callback.answer("🚀 Sending…")
 
         users = await db.list_all_users()
-        status = await message.answer(f"⏳ Broadcasting to <b>{len(users)}</b> users ({mode})…")
+        status = await callback.message.edit_text(f"⏳ Broadcasting to <b>{len(users)}</b> users ({mode})…")
 
-        # Cache 1 AI translation per language so broadcasts stay fast & cheap!
+        # Download photo bytes once if sending a photo from admin_bot -> main_bot!
+        photo_bytes: bytes | None = None
+        if photo_id:
+            try:
+                import io
+                from aiogram.types import BufferedInputFile  # noqa: F401
+
+                adm_file = await callback.bot.get_file(str(photo_id))
+                buf = io.BytesIO()
+                await callback.bot.download_file(adm_file.file_path, destination=buf)
+                photo_bytes = buf.getvalue()
+            except Exception as exc:
+                await status.edit_text(f"❌ Could not read broadcast photo: <code>{html.escape(str(exc)[:180])}</code>", reply_markup=_admin_menu_kb())
+                return
+
         translations: dict[str, str] = {"en": raw_text}
-        if mode == "ai" and settings.gemini_api_key:
+        if mode == "ai" and settings.gemini_api_key and raw_text:
             unique_langs = {lg for _, lg in users if lg not in translations}
             for lg in unique_langs:
                 _, native_name = LANG_META.get(lg, ("", lg))
                 translations[lg] = await translate_text_ai(settings.gemini_api_key, raw_text, native_name)
+
+        from aiogram.types import BufferedInputFile
 
         sent = 0
         failed = 0
         for target_uid, lg in users:
             body = translations.get(lg, raw_text) if mode == "ai" else raw_text
             try:
-                await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
+                if photo_bytes is not None:
+                    await main_bot.send_photo(
+                        target_uid,
+                        BufferedInputFile(photo_bytes, filename="broadcast.jpg"),
+                        caption=body or None,
+                        parse_mode=None,
+                    )
+                else:
+                    await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
                 sent += 1
             except TelegramRetryAfter as exc:
                 await asyncio.sleep(float(exc.retry_after) + 0.5)
                 try:
-                    await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
+                    if photo_bytes is not None:
+                        await main_bot.send_photo(
+                            target_uid,
+                            BufferedInputFile(photo_bytes, filename="broadcast.jpg"),
+                            caption=body or None,
+                            parse_mode=None,
+                        )
+                    else:
+                        await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
                     sent += 1
                 except Exception:
                     failed += 1
@@ -251,13 +343,13 @@ def build_admin_router(
             except Exception as exc:
                 logger.debug("Broadcast error to %d: %s", target_uid, exc)
                 failed += 1
-            await asyncio.sleep(0.05)  # ~20 msgs/sec, well under Telegram broadcast limits
+            await asyncio.sleep(0.05)
 
         await status.edit_text(
             f"✅ <b>Broadcast Finished!</b>\n\n"
             f"📨 Delivered: <b>{sent}</b>\n"
             f"⚠️ Failed / Blocked: <b>{failed}</b>\n"
-            f"🌍 Languages translated: <b>{len(translations) if mode == 'ai' else 0}</b>",
+            f"🌍 Languages translated: <b>{len(translations) if (mode == 'ai' and raw_text) else 0}</b>",
             reply_markup=_admin_menu_kb(),
         )
 

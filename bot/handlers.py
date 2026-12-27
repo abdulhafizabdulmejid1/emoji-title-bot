@@ -74,6 +74,7 @@ from .keyboards import (
 from .support_ai import ADMIN_HANDLE, ask_support_ai, clear_support_history
 from .templates import TEMPLATE_MAP, referral_badge
 from .loader import get_image_loader_media, get_text_loader_media
+from .moderation import is_text_allowed
 from .presets import (
     ANIMATIONS,
     FONTS,
@@ -443,22 +444,8 @@ def build_router(
                     if is_new:
                         ref_prefs = await db.ensure_user(ref_id)
                         badge = referral_badge(ref_cnt, ref_prefs.lang)
-                        if ref_prefs.lang == "am":
-                            note = (
-                                f"🎉 <b>አዲስ ጓደኛ በሊንክዎ ተቀላቅሏል!</b>\n"
-                                f"👥 ጠቅላላ ግብዣ፦ <b>{ref_cnt}</b>\n"
-                                f"🏅 ደረጃዎ፦ <b>{badge}</b>"
-                            )
-                            if ref_cnt == 1:
-                                note += "\n👑 <i>እንኳን ደስ አለዎት! ልዩ የ VIP ዲዛይኖች ተከፍተውልዎታል (/templates)።</i>"
-                        else:
-                            note = (
-                                f"🎉 <b>A friend joined using your invite link!</b>\n"
-                                f"👥 Total invites: <b>{ref_cnt}</b>\n"
-                                f"🏅 Your tier: <b>{badge}</b>"
-                            )
-                            if ref_cnt == 1:
-                                note += "\n👑 <i>Congrats! Exclusive VIP templates are now unlocked (/templates).</i>"
+                        bonus = tr(ref_prefs.lang, "ref_vip_unlocked") if ref_cnt == 1 else ""
+                        note = tr(ref_prefs.lang, "ref_joined", count=ref_cnt, badge=badge, bonus=bonus)
                         try:
                             await bot.send_message(ref_id, note)
                         except Exception:
@@ -656,7 +643,10 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, "text")
-        await message.answer(tr(prefs.lang, "ask_text", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
+        await message.answer(
+            tr(prefs.lang, "ask_text", max_len=settings.max_text_len),
+            reply_markup=reply_menu_kb(prefs.lang),
+        )
 
     @router.message(Command("import"))
     async def cmd_import(message: Message, bot: Bot) -> None:
@@ -1036,6 +1026,10 @@ def build_router(
                 await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
             elif len(names) == 1:
                 await _run_import_pack(message, bot, db, uid, prefs.lang, names[0])
+            return
+
+        if not is_text_allowed(raw):
+            await message.answer(tr(prefs.lang, "moderation_blocked"), reply_markup=reply_menu_kb(prefs.lang))
             return
 
         if len(raw) > settings.max_text_len:

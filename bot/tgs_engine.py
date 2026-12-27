@@ -841,24 +841,151 @@ def _build_tgs_bytes(
             rw, rh = 420, 310
         elif style == "dashed":
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
-            bg_stroke = _stroke((255, 255, 255), 8, 88)
+            dash_st = _stroke((255, 255, 255), 7, 92)
+            dash_st["d"] = [
+                {"n": "d", "nm": "dash", "v": {"a": 0, "k": 28}},
+                {"n": "g", "nm": "gap", "v": {"a": 0, "k": 18}},
+            ]
             rad = 56.0
             rw, rh = 420, 310
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "dash_rim",
+                    "sr": 1,
+                    "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [_rounded_rect_group(rw - 28, rh - 28, max(24.0, rad - 14), None, dash_st)],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
+            ind += 1
+            bg_stroke = None
         elif style == "banner3d":
+            # Front pill first (higher z-order in Lottie), then offset extruded rear 3D pill behind it!
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
-            bg_stroke = _stroke(outline_rgb, 16, 100)
+            bg_stroke = None
             rad = 155.0
-            rw, rh = 430, 300
+            rw, rh = 416, 286
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "badge_bg",
+                    "sr": 1,
+                    "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [_rounded_rect_group(rw, rh, rad, bg_fill, None)],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
+            ind += 1
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "badge_3d_back",
+                    "sr": 1,
+                    "ks": _transform(pos=[268, 272, 0], scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [_rounded_rect_group(rw, rh, rad, _solid_fill(outline_rgb, 100), None)],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
+            ind += 1
+            has_bg = False
         elif style == "shield":
-            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
-            bg_stroke = _stroke((255, 255, 255), 10, 82)
-            rad = 28.0
-            rw, rh = 420, 310
+            # True pointed hexagon/chevron shield crest polygon matching Preview!
+            sh_poly = {
+                "c": True,
+                "v": [[-165, -145], [165, -145], [220, 0], [165, 145], [-165, 145], [-220, 0]],
+                "i": [[0, 0]] * 6,
+                "o": [[0, 0]] * 6,
+            }
+            sh_fill = _grad_fill(bg1, bg2, [-220, -145], [220, 145], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "shield_bg",
+                    "sr": 1,
+                    "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [
+                        {
+                            "ty": "gr",
+                            "nm": "shield",
+                            "it": [
+                                _shape_path_item(sh_poly, 0),
+                                sh_fill,
+                                _stroke((255, 255, 255), 8, 86),
+                                {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                            ],
+                        }
+                    ],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
+            ind += 1
+            has_bg = False
+            bg_fill = _solid_fill(bg1, 0)
+            bg_stroke = None
         elif style == "chatbubble":
+            # Speech bubble rounded pill + bottom-left pointer tail matching Preview!
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             bg_stroke = None
             rad = 110.0
-            rw, rh = 430, 300
+            rw, rh = 426, 276
+            tail_poly = {
+                "c": True,
+                "v": [[-132, 118], [-64, 118], [-152, 178]],
+                "i": [[0, 0]] * 3,
+                "o": [[0, 0]] * 3,
+            }
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "bubble_tail",
+                    "sr": 1,
+                    "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [
+                        {
+                            "ty": "gr",
+                            "nm": "tail",
+                            "it": [
+                                _shape_path_item(tail_poly, 0),
+                                _solid_fill(bg1, 100),
+                                {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                            ],
+                        }
+                    ],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
+            ind += 1
         elif style == "ticket":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = _stroke(bg2, 8, 90)
@@ -869,22 +996,23 @@ def _build_tgs_bytes(
             bg_stroke = None
             rad = 160.0
             rw, rh = 440, 300
-        layers.append(
-            {
-                "ddd": 0,
-                "ind": ind,
-                "ty": 4,
-                "nm": "badge_bg",
-                "sr": 1,
-                "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
-                "ao": 0,
-                "shapes": [_rounded_rect_group(rw, rh, rad, bg_fill, bg_stroke)],
-                "ip": 0,
-                "op": TGS_FRAMES,
-                "st": 0,
-                "bm": 0,
-            }
-        )
+        if has_bg:
+            layers.append(
+                {
+                    "ddd": 0,
+                    "ind": ind,
+                    "ty": 4,
+                    "nm": "badge_bg",
+                    "sr": 1,
+                    "ks": _transform(pos=p_ks, scale=s_ks, rot=r_ks, opacity=o_ks),
+                    "ao": 0,
+                    "shapes": [_rounded_rect_group(rw, rh, rad, bg_fill, bg_stroke)],
+                    "ip": 0,
+                    "op": TGS_FRAMES,
+                    "st": 0,
+                    "bm": 0,
+                }
+            )
 
     doc: dict[str, Any] = {
         "v": "5.5.2",

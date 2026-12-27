@@ -162,10 +162,22 @@ async def run_bot() -> None:
         except Exception as exc:
             logger.warning("delete_webhook warning (continuing): %s", exc)
         if admin_dp is not None and admin_bot is not None:
-            await asyncio.gather(
-                dp.start_polling(bot, handle_signals=True),
-                admin_dp.start_polling(admin_bot, handle_signals=False),
-            )
+            async def _run_both() -> None:
+                adm_task = asyncio.create_task(admin_dp.start_polling(admin_bot, handle_signals=False))
+                try:
+                    await dp.start_polling(bot, handle_signals=True)
+                finally:
+                    try:
+                        await admin_dp.stop_polling()
+                    except Exception:
+                        pass
+                    adm_task.cancel()
+                    try:
+                        await adm_task
+                    except asyncio.CancelledError:
+                        pass
+
+            await _run_both()
         else:
             await dp.start_polling(bot)
     finally:

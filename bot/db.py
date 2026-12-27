@@ -369,6 +369,9 @@ class SupabaseDatabase:
         self._session: aiohttp.ClientSession | None = None
         self._meta_lock = asyncio.Lock()
         self._has_referrals_table = False
+        # Fast 30s TTL UserPrefs cache cuts Supabase round-trips in half!
+        self._prefs_cache: dict[int, tuple[float, UserPrefs]] = {}
+        self._prefs_ttl = 30.0
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {
@@ -467,10 +470,15 @@ class SupabaseDatabase:
         )
 
     async def ensure_user(self, user_id: int) -> UserPrefs:
+        uid = int(user_id)
+        now_m = time.monotonic()
+        cached = self._prefs_cache.get(uid)
+        if cached and (now_m - cached[0]) < self._prefs_ttl:
+            return cached[1]
         rows, _ = await self._req(
             "GET",
             "users",
-            params={"user_id": f"eq.{int(user_id)}", "select": "*", "limit": "1"},
+            params={"user_id": f"eq.{uid}", "select": "*", "limit": "1"},
         )
         if not rows:
             now = int(time.time())
@@ -479,7 +487,7 @@ class SupabaseDatabase:
                 "users",
                 params={"on_conflict": "user_id"},
                 json_body={
-                    "user_id": int(user_id),
+                    "user_id": uid,
                     "lang": self.default_lang,
                     "created_at": now,
                 },
@@ -488,10 +496,10 @@ class SupabaseDatabase:
             rows, _ = await self._req(
                 "GET",
                 "users",
-                params={"user_id": f"eq.{int(user_id)}", "select": "*", "limit": "1"},
+                params={"user_id": f"eq.{uid}", "select": "*", "limit": "1"},
             )
         row = rows[0]
-        return UserPrefs(
+        prefs = UserPrefs(
             user_id=int(row["user_id"]),
             lang=str(row["lang"]),
             default_style=str(row["default_style"]),
@@ -500,6 +508,10 @@ class SupabaseDatabase:
             default_fmt=str(row["default_fmt"]),
             default_anim=str(row["default_anim"]),
         )
+        if len(self._prefs_cache) > 500:
+            self._prefs_cache.clear()
+        self._prefs_cache[uid] = (now_m, prefs)
+        return prefs
 
     async def update_pref(self, user_id: int, field: str, value: str) -> None:
         allowed = {"lang", "default_style", "default_color", "default_font", "default_fmt", "default_anim"}
@@ -513,6 +525,7 @@ class SupabaseDatabase:
             json_body={field: value},
             extra_headers={"Prefer": "return=minimal"},
         )
+        self._prefs_cache.pop(int(user_id), None)
 
     async def set_pending_action(self, user_id: int, action: str | None) -> None:
         await self.ensure_user(user_id)
@@ -780,12 +793,28 @@ class SupabaseDatabase:
         return sorted(counts.items(), key=lambda x: x[1], reverse=True)[:limit]
 
     async def list_all_users(self) -> list[tuple[int, str]]:
-        rows, _ = await self._req(
-            "GET",
-            "users",
-            params={"user_id": "gt.0", "select": "user_id,lang", "limit": "5000"},
-        )
-        return [(int(r["user_id"]), str(r.get("lang") or "en")) for r in (rows or [])]
+        """Paginate past PostgREST's 1000/5000 row caps so broadcasts & stats scale effortlessly."""
+        out: list[tuple[int, str]] = []
+        page_size = 1000
+        offset = 0
+        while True:
+            rows, _ = await self._req(
+                "GET",
+                "users",
+                params={
+                    "user_id": "gt.0",
+                    "select": "user_id,lang",
+                    "order": "user_id.asc",
+                    "limit": str(page_size),
+                    "offset": str(offset),
+                },
+            )
+            batch = rows or []
+            out.extend((int(r["user_id"]), str(r.get("lang") or "en")) for r in batch)
+            if len(batch) < page_size:
+                break
+            offset += page_size
+        return out
 
     async def lang_breakdown(self) -> list[tuple[str, int]]:
         users = await self.list_all_users()

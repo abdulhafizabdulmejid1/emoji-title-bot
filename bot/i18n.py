@@ -21,6 +21,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_help": "ℹ️ እርዳታ",
         "btn_support": "💬 ድጋፍ",
         "btn_invite": "🎁 ጓደኛ ይጋብዙ",
+        "ref_joined": "🎉 <b>አዲስ ጓደኛ በሊንክዎ ተቀላቅሏል!</b>\n👥 ጠቅላላ ግብዣ፦ <b>{count}</b>\n🏅 ደረጃዎ፦ <b>{badge}</b>{bonus}",
+        "ref_vip_unlocked": "\n👑 <i>እንኳን ደስ አለዎት! ልዩ የ VIP ዲዛይኖች ተከፍተውልዎታል (/templates)።</i>",
+        "moderation_blocked": "⚠️ ይቅርታ፣ ይህ ጽሁፍ የቦቱን የደህንነት ህግ ስለሚጥስ ፓክ መፍጠር አይቻልም።",
         "btn_templates": "⚡ ዝግጁ ዲዛይኖች",
         "templates_title": "⚡ <b>በ1 ንኪ ዝግጁ ዲዛይኖች</b>\nአንዱን ይምረጡና ወዲያውኑ ያስተካክሉ ወይም ይፍጠሩ፦",
         "invite_text": (
@@ -225,6 +228,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_help": "ℹ️ Help",
         "btn_support": "💬 Support",
         "btn_invite": "🎁 Invite Friends",
+        "ref_joined": "🎉 <b>A friend joined using your invite link!</b>\n👥 Total invites: <b>{count}</b>\n🏅 Your tier: <b>{badge}</b>{bonus}",
+        "ref_vip_unlocked": "\n👑 <i>Congrats! Exclusive VIP templates are now unlocked (/templates).</i>",
+        "moderation_blocked": "⚠️ Sorry, this text violates our safety policy and cannot be turned into a public pack.",
         "btn_templates": "⚡ Templates",
         "templates_title": "⚡ <b>1-Tap Ready-Made Templates</b>\nPick any preset to preview & customize instantly:",
         "invite_text": (
