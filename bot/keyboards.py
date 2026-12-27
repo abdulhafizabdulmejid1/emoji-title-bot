@@ -231,9 +231,16 @@ def append_picker_kb(lang: str, packs: list[PackRecord], current_short: str) -> 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def pack_done_kb(lang: str, short_name: str, title: str = "", pack_id: int | None = None) -> InlineKeyboardMarkup:
+def pack_done_kb(
+    lang: str,
+    short_name: str,
+    title: str = "",
+    pack_id: int | None = None,
+    bot_username: str = "",
+) -> InlineKeyboardMarkup:
     url = f"https://t.me/addemoji/{short_name}"
-    share_url = f"https://t.me/share/url?url={quote(url, safe='')}&text={quote(f'💎 {title or short_name} Custom Emoji Pack', safe='')}"
+    via = f" • made with @{bot_username}" if bot_username else ""
+    share_url = f"https://t.me/share/url?url={quote(url, safe='')}&text={quote(f'💎 {title or short_name}{via}', safe='')}"
     rows: list[list[InlineKeyboardButton]] = [
         [
             InlineKeyboardButton(text=tr(lang, "btn_add_emoji"), url=url),
@@ -245,6 +252,15 @@ def pack_done_kb(lang: str, short_name: str, title: str = "", pack_id: int | Non
             [
                 InlineKeyboardButton(text=tr(lang, "btn_ids"), callback_data=f"pk:ids:{pack_id}"),
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack_id}"),
+            ]
+        )
+    if bot_username:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=f"🤖 @{bot_username}",
+                    url=f"https://t.me/{bot_username}",
+                )
             ]
         )
     rows.append(

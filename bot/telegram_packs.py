@@ -121,12 +121,17 @@ def build_pack_short_name(label: str, bot_username: str) -> str:
     return name
 
 
-def build_pack_title(label: str, suffix: str = "") -> str:
+def build_pack_title(label: str, suffix: str = "", bot_username: str = "") -> str:
+    """Build a Telegram pack title (<= 64 chars) ALWAYS carrying the bot branding suffix."""
     title = " ".join(label.replace("|", " ").split()).strip() or "Emoji Title"
-    if suffix:
-        joined = f"{title} {suffix}".strip()
-        if len(joined) <= 64:
-            return joined
+    brand = (suffix or (f"• @{bot_username}" if bot_username else "")).strip()
+    if brand:
+        # Reserve space so @bot_username ALWAYS stays visible when people open the pack!
+        max_label = max(8, 64 - len(brand) - 1)
+        trimmed = title[:max_label].rstrip()
+        if not trimmed:
+            return brand[:64]
+        return f"{trimmed} {brand}"[:64]
     return title[:64]
 
 

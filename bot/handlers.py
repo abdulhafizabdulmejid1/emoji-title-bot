@@ -307,7 +307,11 @@ async def _run_merge_packs(
             except TelegramBadRequest:
                 pass
 
-        merge_title = build_pack_title(title or f"Merged {len(source_names)} Packs", settings.watermark_suffix)
+        merge_title = build_pack_title(
+            title or f"Merged {len(source_names)} Packs",
+            settings.watermark_suffix,
+            bot_username,
+        )
         report = await merge_emoji_packs(
             bot=bot,
             user_id=uid,
@@ -351,7 +355,7 @@ async def _run_merge_packs(
                 link=f"https://t.me/addemoji/{report.short_name}",
             ),
             effect_id=EFFECT_CONFETTI,
-            reply_markup=pack_done_kb(lang, report.short_name, report.title, saved.id if saved else None),
+            reply_markup=pack_done_kb(lang, report.short_name, report.title, saved.id if saved else None, bot_username),
             disable_web_page_preview=True,
         )
     except Exception as exc:
@@ -943,6 +947,7 @@ def build_router(
                 pack_title = build_pack_title(
                     f"{st_name} {'Emoji' if is_emoji else 'Sticker'}",
                     settings.watermark_suffix,
+                    bot_username,
                 )
                 short_name, count, items = await upload_new_emoji_pack(
                     bot=bot,
@@ -964,7 +969,7 @@ def build_router(
                 except TelegramBadRequest:
                     pass
                 kb = (
-                    pack_done_kb(lang, short_name, pack_title, saved.id if saved else None)
+                    pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username)
                     if is_emoji
                     else InlineKeyboardMarkup(
                         inline_keyboard=[
@@ -972,7 +977,11 @@ def build_router(
                                 InlineKeyboardButton(
                                     text="➕ Add Sticker Pack" if lang == "en" else "➕ ወደ ቴሌግራም ጨምር",
                                     url=link,
-                                )
+                                ),
+                                InlineKeyboardButton(
+                                    text=f"🤖 @{bot_username}",
+                                    url=f"https://t.me/{bot_username}",
+                                ),
                             ]
                         ]
                     )
@@ -1341,7 +1350,7 @@ def build_router(
                     pass
 
             fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
-            pack_title = build_pack_title(draft.pack_title or draft.text, settings.watermark_suffix)
+            pack_title = build_pack_title(draft.pack_title or draft.text, settings.watermark_suffix, bot_username)
 
             if draft.append_pack_name:
                 added, total_count, need_new, all_items = await append_tiles_to_pack(
@@ -1370,6 +1379,7 @@ def build_router(
                             draft.append_pack_name,
                             existing.title if existing else draft.append_pack_name,
                             existing.id if existing else None,
+                            bot_username,
                         ),
                         disable_web_page_preview=True,
                     )
@@ -1414,7 +1424,7 @@ def build_router(
                     link=f"https://t.me/addemoji/{short_name}",
                 ),
                 effect_id=EFFECT_CONFETTI,
-                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None),
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
             )
         except Exception as exc:
@@ -1449,7 +1459,7 @@ def build_router(
                 except TelegramBadRequest:
                     pass
 
-            pack_title = build_pack_title(f"Photo Grid {cols}x{rows}", settings.watermark_suffix)
+            pack_title = build_pack_title(f"Photo Grid {cols}x{rows}", settings.watermark_suffix, bot_username)
             short_name, count, items = await upload_new_emoji_pack(
                 bot=bot,
                 user_id=uid,
@@ -1469,7 +1479,7 @@ def build_router(
                 callback.message,
                 tr(lang, "created_ok", title=html.escape(pack_title), count=count, fmt=tr(lang, "fmt_static"), repaint_tag="", link=f"https://t.me/addemoji/{short_name}"),
                 effect_id=EFFECT_CONFETTI,
-                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None),
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
             )
         except Exception as exc:

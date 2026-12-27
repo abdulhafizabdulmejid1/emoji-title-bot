@@ -79,6 +79,43 @@ FONT_CANDIDATES: dict[str, list[str]] = {
         "NotoSans-Bold.ttf",
         "DejaVuSans-Bold.ttf",
     ],
+    "akira": [
+        "AkiraExpanded.otf",
+        "Anton-Regular.ttf",
+        "NotoSans-Bold.ttf",
+        "DejaVuSans-Bold.ttf",
+    ],
+    "inkfree": [
+        "InkFree.ttf",
+        "comicbd.ttf",
+        "NotoSans-Bold.ttf",
+        "DejaVuSans-Bold.ttf",
+    ],
+    "geez_futura": [
+        "GeezFutura.ttf",
+        "NotoSansEthiopic-Bold.ttf",
+        "ebrimabd.ttf",
+    ],
+    "nokia_bold": [
+        "NokiaPureBold.ttf",
+        "NotoSansEthiopic-Bold.ttf",
+        "ebrimabd.ttf",
+    ],
+    "habesha_stencil": [
+        "HabeshaStencil.ttf",
+        "NotoSansEthiopic-Bold.ttf",
+        "ebrimabd.ttf",
+    ],
+    "yeshuah": [
+        "Yeshuah.otf",
+        "NotoSansEthiopic-Bold.ttf",
+        "ebrimabd.ttf",
+    ],
+    "benaiah": [
+        "Benaiah.ttf",
+        "NotoSerifEthiopic-Bold.ttf",
+        "nyala.ttf",
+    ],
     "ebrima": [
         "NotoSansEthiopic-Bold.ttf",
         "ebrimabd.ttf",
@@ -219,6 +256,15 @@ class FontManager:
         return self._find_first(FONT_CANDIDATES["bold"] + ETHIOPIC_FALLBACKS)
 
     def resolve_ethiopic_path(self, font_key: str) -> Path | None:
+        custom_eth = {
+            "geez_futura": "GeezFutura.ttf",
+            "nokia_bold": "NokiaPureBold.ttf",
+            "habesha_stencil": "HabeshaStencil.ttf",
+            "yeshuah": "Yeshuah.otf",
+            "benaiah": "Benaiah.ttf",
+        }
+        if font_key in custom_eth:
+            return self._find_first([custom_eth[font_key], *ETHIOPIC_FALLBACKS])
         if font_key == "nyala":
             return self._find_first(["NotoSerifEthiopic-Bold.ttf", "nyala.ttf", "NotoSerifEthiopic-Regular.ttf", *ETHIOPIC_FALLBACKS])
         if font_key == "abyssinica":
@@ -232,6 +278,8 @@ class FontManager:
 
     def resolve_latin_path(self, font_key: str) -> Path | None:
         # Never let an Ethiopic-only font render English/Latin characters!
+        # Our 5 custom Ethiopian display fonts (GeezFutura, NokiaPureBold, HabeshaStencil, Yeshuah, Benaiah)
+        # all include matching display Latin glyphs, so keep them cohesive on mixed text!
         if font_key in ("nyala", "abyssinica"):
             return self.resolve_preset_path("serif")
         if font_key in ("ebrima", "ethiopic_light"):

@@ -140,13 +140,20 @@ ANIMATIONS: dict[str, AnimationPreset] = {
 FONTS: dict[str, FontPreset] = {
     # English / Latin fonts
     "bold": FontPreset("bold", "Arial", "Arial", "🅰", "latin"),
-    "rounded": FontPreset("rounded", "Comic Sans", "Comic Sans", "🎈", "latin"),
+    "akira": FontPreset("akira", "Akira", "Akira", "🔥", "latin"),
     "impact": FontPreset("impact", "Impact", "Impact", "💥", "latin"),
+    "inkfree": FontPreset("inkfree", "Ink Free", "Ink Free", "✍️", "latin"),
+    "rounded": FontPreset("rounded", "Comic Sans", "Comic Sans", "🎈", "latin"),
     "geo": FontPreset("geo", "Geometric", "Geometric", "📐", "latin"),
     "serif": FontPreset("serif", "Georgia", "Georgia", "📜", "latin"),
     "mono": FontPreset("mono", "Mono", "Mono", "💻", "latin"),
-    # Amharic / Ethiopic fonts
-    "ebrima": FontPreset("ebrima", "Amharic Sans", "አማርኛ Sans", "🇪🇹", "ethiopic"),
+    # Amharic / Ethiopic fonts (featured custom Ethiopian display fonts first!)
+    "geez_futura": FontPreset("geez_futura", "Geez Futura", "ግዕዝ ፉቱራ", "🇪🇹", "ethiopic"),
+    "nokia_bold": FontPreset("nokia_bold", "Nokia Bold", "ኖኪያ ቦልድ", "💎", "ethiopic"),
+    "habesha_stencil": FontPreset("habesha_stencil", "Habesha Stencil", "ሀበሻ ስቴንስል", "⚡", "ethiopic"),
+    "yeshuah": FontPreset("yeshuah", "Yeshuah", "የሹዋ", "🔥", "ethiopic"),
+    "benaiah": FontPreset("benaiah", "Benaiah", "ቤናያህ", "👑", "ethiopic"),
+    "ebrima": FontPreset("ebrima", "Amharic Sans", "አማርኛ Sans", "🅰", "ethiopic"),
     "nyala": FontPreset("nyala", "Amharic Nyala", "አማርኛ Nyala", "✍️", "ethiopic"),
     "abyssinica": FontPreset("abyssinica", "Abyssinica", "አቢሲኒካ", "📜", "ethiopic"),
     "ethiopic_light": FontPreset("ethiopic_light", "Amharic Clean", "አማርኛ ቀላል", "✨", "ethiopic"),
@@ -192,7 +199,7 @@ def default_font_for_text(text: str, user_default: str = "bold") -> str:
     eth = has_ethiopic(text)
     lat = has_latin(text)
     if eth and not lat:
-        return user_default if user_default in ETHIOPIC_FONT_KEYS else "ebrima"
+        return user_default if user_default in ETHIOPIC_FONT_KEYS else "geez_futura"
     if lat and not eth:
         return user_default if user_default in LATIN_FONT_KEYS else "bold"
     return user_default if user_default in FONTS else "bold"
