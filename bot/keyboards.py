@@ -127,19 +127,19 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
 
 def fmt_picker_kb(lang: str, current: str, video_available: bool = True) -> InlineKeyboardMarkup:
     if lang == "am":
-        webm_lbl = "🎞 ቪዲዮ" if video_available else "🎞 ቪዲዮ (የለም)"
         options = [
             ("tgs", "⚡ ተንቀሳቃሽ"),
             ("static", "🖼 ቋሚ ምስል"),
-            ("video", webm_lbl),
         ]
+        if video_available:
+            options.append(("video", "🎞 ቪዲዮ"))
     else:
-        webm_lbl = "🎞 Video" if video_available else "🎞 Video (Unavailable)"
         options = [
             ("tgs", "⚡ Animated"),
             ("static", "🖼 Still Image"),
-            ("video", webm_lbl),
         ]
+        if video_available:
+            options.append(("video", "🎞 Video"))
     rows = [
         [InlineKeyboardButton(text=("✓ " if k == current else "") + lbl, callback_data=f"set:fmt:{k}")]
         for k, lbl in options
