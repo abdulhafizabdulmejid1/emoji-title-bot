@@ -379,6 +379,12 @@ STRINGS: dict[str, dict[str, str]] = {
 
 
 def tr(lang: str, key: str, **kwargs: object) -> str:
-    bucket = STRINGS.get(lang, STRINGS["en"])
-    text = bucket.get(key) or STRINGS["en"].get(key) or key
+    from .languages import EXTRA_STRINGS
+
+    bucket = STRINGS.get(lang)
+    text = bucket.get(key) if bucket else None
+    if not text and lang in EXTRA_STRINGS:
+        text = EXTRA_STRINGS[lang].get(key)
+    if not text:
+        text = STRINGS["en"].get(key) or key
     return text.format(**kwargs) if kwargs else text

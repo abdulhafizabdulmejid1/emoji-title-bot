@@ -52,8 +52,10 @@ def load_settings(require_token: bool = True) -> Settings:
     if not fonts_dir.is_absolute():
         fonts_dir = BASE_DIR / fonts_dir
 
+    from .languages import ALL_LANGS
+
     default_lang = os.getenv("DEFAULT_LANG", "am").strip().lower()
-    if default_lang not in ("am", "en"):
+    if default_lang not in ALL_LANGS:
         default_lang = "am"
 
     health_port_raw = os.getenv("PORT", os.getenv("HEALTH_PORT", "0")).strip()

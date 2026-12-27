@@ -52,6 +52,8 @@ from .keyboards import (
     font_picker_kb,
     image_emoji_picker_kb,
     image_studio_kb,
+    lang_more_kb,
+    lang_picker_kb,
     main_menu_kb,
     merge_picker_kb,
     mode_picker_kb,
@@ -111,19 +113,25 @@ def _fmt_display(lang: str, fmt_key: str) -> str:
 
 
 def _format_preview_caption(lang: str, opts: RenderOptions, tile_count: int) -> str:
+    from .languages import EXTRA_STRINGS
+
     if lang == "am":
         return "ለጽሁፍዎ <b>የፊደል አይነት፣ ቀለም፣ ቅርጽ እና እንቅስቃሴ</b> ይምረጡ"
+    if lang in EXTRA_STRINGS and "preview_prompt" in EXTRA_STRINGS[lang]:
+        return EXTRA_STRINGS[lang]["preview_prompt"]
     return "Choose the <b>font, color, shape, and animation</b> for your text"
 
 
 def _format_settings_text(lang: str, prefs) -> str:
+    from .languages import lang_label
+
     st = STYLES.get(prefs.default_style, STYLES["pill"])
     ft = FONTS.get(prefs.default_font, FONTS["impact"])
     an = ANIMATIONS.get(prefs.default_anim, ANIMATIONS["shimmer"])
     return tr(
         lang,
         "settings_text",
-        lang_name=tr(lang, f"lang_name_{lang}"),
+        lang_name=lang_label(lang),
         fmt=_fmt_display(lang, prefs.default_fmt),
         style=f"{st.emoji} {st.label_am if lang == 'am' else st.label_en}",
         color=palette_label(prefs.default_color, lang),
@@ -406,6 +414,8 @@ def build_router(
     async def cmd_start(message: Message) -> None:
         if not await guard_message(message):
             return
+        from .languages import LANG_PICKER_HEADER
+
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, None)
@@ -420,19 +430,56 @@ def build_router(
                 reply_markup=cancel_kb(prefs.lang),
             )
             return
-        if prefs.lang == "am":
-            welcome = (
-                f"👋 ሰላም! እንኳን ወደ <b>@{bot_username}</b> በደህና መጡ።\n"
-                "ማንኛውንም ጽሁፍ ወደ ቆንጆ የሚንቀሳቀስ ኢሞጂ፣ ፎቶዎንም ወደ ስቲከር እቀይርልዎታለሁ። "
-                "ጽሁፍ ወይም ፎቶ ብቻ ይላኩ — ወዲያውኑ አዘጋጅልዎታለሁ!"
-            )
-        else:
-            welcome = (
-                f"👋 Hello! I'm <b>@{bot_username}</b>. "
-                "I can convert any text into beautiful animated emoji text. "
-                "Just send me your text and I will create a custom emoji pack for you!"
-            )
-        await send_with_effect(message, welcome, effect_id=EFFECT_HEART)
+        await send_with_effect(
+            message,
+            LANG_PICKER_HEADER,
+            effect_id=EFFECT_HEART,
+            reply_markup=lang_picker_kb(prefs.lang),
+        )
+
+    @router.callback_query(F.data.startswith("lang:"))
+    async def cb_lang(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        from .languages import ALL_LANGS, EXTRA_STRINGS, LANG_PICKER_HEADER, lang_label
+
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = callback.data.split(":")
+        action = parts[1] if len(parts) > 1 else ""
+
+        if action == "more":
+            await callback.answer()
+            await _safe_edit_text(callback.message, LANG_PICKER_HEADER, reply_markup=lang_more_kb(prefs.lang))
+            return
+
+        if action == "back":
+            await callback.answer()
+            await _safe_edit_text(callback.message, LANG_PICKER_HEADER, reply_markup=lang_picker_kb(prefs.lang))
+            return
+
+        if action == "set" and len(parts) > 2:
+            code = parts[2]
+            if code not in ALL_LANGS:
+                await callback.answer("Unknown language", show_alert=True)
+                return
+            await db.update_pref(uid, "lang", code)
+            await callback.answer(lang_label(code))
+            if code == "am":
+                welcome = (
+                    f"👋 ሰላም! እንኳን ወደ <b>@{bot_username}</b> በደህና መጡ።\n"
+                    "ማንኛውንም ጽሁፍ ወደ ቆንጆ የሚንቀሳቀስ ኢሞጂ፣ ፎቶዎንም ወደ ስቲከር እቀይርልዎታለሁ። "
+                    "ጽሁፍ ወይም ፎቶ ብቻ ይላኩ — ወዲያውኑ አዘጋጅልዎታለሁ!"
+                )
+            elif code in EXTRA_STRINGS and "welcome_short" in EXTRA_STRINGS[code]:
+                welcome = EXTRA_STRINGS[code]["welcome_short"].format(bot=bot_username)
+            else:
+                welcome = (
+                    f"👋 Hello! I'm <b>@{bot_username}</b>. "
+                    "I convert any text into beautiful animated custom emoji, and photos into pro stickers — free & unlimited! "
+                    "Just send me text or an image to start."
+                )
+            await _safe_edit_text(callback.message, welcome, reply_markup=None)
 
     @router.message(Command("help"))
     async def cmd_help(message: Message) -> None:
@@ -1114,7 +1161,11 @@ def build_router(
         prefs = await db.ensure_user(uid)
         what = callback.data.split(":", 1)[1]
         if what == "lang":
-            await db.update_pref(uid, "lang", "en" if prefs.lang == "am" else "am")
+            from .languages import LANG_PICKER_HEADER
+
+            await callback.answer()
+            await _safe_edit_text(callback.message, LANG_PICKER_HEADER, reply_markup=lang_picker_kb(prefs.lang))
+            return
         elif what == "fmt":
             fmts = ["tgs", "static", "video"] if renderer.video_available else ["tgs", "static"]
             await db.update_pref(uid, "default_fmt", _cycle_key(fmts, prefs.default_fmt))

@@ -56,11 +56,19 @@ def back_menu_kb(lang: str) -> InlineKeyboardMarkup:
 
 def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> InlineKeyboardMarkup:
     """Clean 5-row 👈 | value | 👉 stepper matching @EmojiTitleBot screen recording."""
+    from .languages import EXTRA_STRINGS
+
     font = FONTS.get(opts.font, FONTS["bold"])
     color = PALETTES.get(opts.color, PALETTES["diamond"])
     style = STYLES.get(opts.style, STYLES["pill"])
     anim = ANIMATIONS.get(opts.animation, ANIMATIONS["none"])
     color_txt = color.emoji if opts.color in PALETTES else "🎨"
+    if lang == "am":
+        create_txt = "✅ ፓኩን ፍጠር"
+    elif lang in EXTRA_STRINGS and "btn_create_set" in EXTRA_STRINGS[lang]:
+        create_txt = EXTRA_STRINGS[lang]["btn_create_set"]
+    else:
+        create_txt = "✅ Create Sticker Set"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -85,7 +93,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
             ],
             [
                 InlineKeyboardButton(
-                    text="✅ Create Sticker Set" if lang == "en" else "✅ ፓኩን ፍጠር",
+                    text=create_txt,
                     callback_data="act:build",
                 )
             ],
@@ -459,4 +467,42 @@ def image_emoji_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
             ]
         )
     rows.append([InlineKeyboardButton(text="⬅️ Back" if lang == "en" else "⬅️ ተመለስ", callback_data="ist:back")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def lang_picker_kb(current: str = "") -> InlineKeyboardMarkup:
+    """Featured 4 languages (Amharic, English, Arabic, Chinese) + hidden 'More Languages' button."""
+    from .languages import PRIMARY_LANGS, lang_label
+
+    rows: list[list[InlineKeyboardButton]] = []
+    for i in range(0, len(PRIMARY_LANGS), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=("✓ " if code == current else "") + lang_label(code),
+                    callback_data=f"lang:set:{code}",
+                )
+                for code in PRIMARY_LANGS[i : i + 2]
+            ]
+        )
+    rows.append([InlineKeyboardButton(text="🌍 More Languages…", callback_data="lang:more")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def lang_more_kb(current: str = "") -> InlineKeyboardMarkup:
+    """Expanded grid of 12 additional international languages."""
+    from .languages import MORE_LANGS, lang_label
+
+    rows: list[list[InlineKeyboardButton]] = []
+    for i in range(0, len(MORE_LANGS), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=("✓ " if code == current else "") + lang_label(code),
+                    callback_data=f"lang:set:{code}",
+                )
+                for code in MORE_LANGS[i : i + 2]
+            ]
+        )
+    rows.append([InlineKeyboardButton(text="⬅️ Back", callback_data="lang:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
