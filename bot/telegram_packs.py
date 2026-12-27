@@ -138,7 +138,11 @@ def build_pack_short_name(label: str, bot_username: str) -> str:
     suffix = f"_by_{bot_username}"
     max_prefix = max(4, 64 - len(suffix))
 
-    cleaned = re.sub(r"[^a-zA-Z0-9_]", "_", label.lower())
+    # Avoid repeating the bot username inside the URL prefix (it's already in _by_<bot_username>)
+    raw = label.lower()
+    if bot_username:
+        raw = re.sub(rf"@?{re.escape(bot_username.lower())}", "", raw)
+    cleaned = re.sub(r"[^a-zA-Z0-9_]", "_", raw)
     cleaned = re.sub(r"_+", "_", cleaned).strip("_")
     if not cleaned or not cleaned[0].isalpha():
         cleaned = f"et_{cleaned}" if cleaned else "et"
