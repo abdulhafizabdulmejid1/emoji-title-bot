@@ -203,9 +203,12 @@ async def _send_or_update_preview(
     opts: RenderOptions,
     edit_existing: bool = False,
     uid: int | None = None,
+    *,
+    caption_override: str | None = None,
+    reply_markup_override=None,
 ) -> None:
-    caption = _format_preview_caption(lang, opts, 1)
-    kb = studio_kb(lang, opts, renderer.video_available)
+    caption = caption_override if caption_override is not None else _format_preview_caption(lang, opts, 1)
+    kb = reply_markup_override if reply_markup_override is not None else studio_kb(lang, opts, renderer.video_available)
     if len(_preview_seq) > 1000:
         _preview_seq.clear()
     my_seq = 0
@@ -916,6 +919,9 @@ def build_router(
         lang: str,
         opts: ImageDraftOptions,
         edit_existing: bool = False,
+        *,
+        caption_override: str | None = None,
+        reply_markup_override=None,
     ) -> None:
         raw = await ensure_user_image_bytes(bot, uid, opts.photo_file_id)
         if not raw:
@@ -926,7 +932,9 @@ def build_router(
         an_em, an_en, an_am = IMG_ANIMS.get(opts.anim, IMG_ANIMS["shine"])
         st_em, st_en, st_am = IMG_STYLES.get(opts.style, IMG_STYLES["diamond"])
         cap_line = f"\n✍️ <code>{html.escape(opts.caption)}</code>" if opts.caption else ""
-        if lang == "am":
+        if caption_override is not None:
+            caption = caption_override
+        elif lang == "am":
             caption = (
                 f"🎬 <b>ምስል ወደ ስቲከር ስቱዲዮ</b>\n"
                 f"<blockquote>{st_em} <b>{st_am}</b> · {an_em} <b>{an_am}</b> · {opts.emoji} "
@@ -938,7 +946,7 @@ def build_router(
                 f"<blockquote>{st_em} <b>{st_en}</b> · {an_em} <b>{an_en}</b> · {opts.emoji} "
                 f"{'Big Sticker' if opts.output == 'sticker' else 'Small Emoji'}{cap_line}</blockquote>"
             )
-        kb = image_studio_kb(lang, opts)
+        kb = reply_markup_override if reply_markup_override is not None else image_studio_kb(lang, opts)
         my_seq = _preview_seq.get(uid, 0) + 1
         _preview_seq[uid] = my_seq
 
@@ -1373,7 +1381,16 @@ def build_router(
                     opts.emoji = em
                 await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
                 await callback.answer(opts.emoji)
-                await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
+                await _send_or_update_image_preview(
+                    callback.message,
+                    bot,
+                    uid,
+                    lang,
+                    opts,
+                    edit_existing=True,
+                    caption_override="Choose trigger emoji:" if lang == "en" else "ለስቲከሩ የሚሆን ምልክት ይምረጡ፦",
+                    reply_markup_override=image_emoji_picker_kb(lang, opts.emoji),
+                )
                 return
 
         if action == "out":
@@ -1455,21 +1472,21 @@ def build_router(
                         inline_keyboard=[
                             [
                                 InlineKeyboardButton(
-                                    text="➕ Add Sticker Pack" if lang == "en" else "➕ ወደ ቴሌግራም ጨምር",
+                                    text=tr(lang, "btn_add_emoji"),
                                     url=link,
                                 ),
                                 InlineKeyboardButton(
-                                    text=f"🤖 @{bot_username}",
-                                    url=f"https://t.me/{bot_username}",
+                                    text=tr(lang, "btn_new_one"),
+                                    callback_data="nav:create",
                                 ),
                             ]
                         ]
                     )
                 )
                 done_msg = (
-                    f"✅ <b>{html.escape(pack_title)}</b> confirmed by Telegram!\n"
+                    f"✅ <b>{html.escape(pack_title)}</b> is ready!\n"
                     f"<blockquote>🎨 Style: <b>{st_name}</b> · {opts.emoji} "
-                    f"({'100×100 Custom Emoji' if is_emoji else '512×512 Sticker'})\n"
+                    f"({'Small Emoji' if is_emoji else 'Big Sticker'})\n"
                     f"🔗 {link}</blockquote>{wm_note}"
                     if lang == "en"
                     else f"✅ <b>{html.escape(pack_title)}</b> በስኬት ተዘጋጅቷል!\n"
@@ -1731,10 +1748,11 @@ def build_router(
             return
 
         d = dict(draft.__dict__)
+        has_gold_flag = True
         if field == "style" and value in STYLES:
             if value in GOLD_STYLE_KEYS:
-                _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
-                if not has_gold:
+                _, _, has_gold_flag, _, _, _ = await _tier_info(db, settings, uid)
+                if not has_gold_flag:
                     await callback.answer(
                         f"🔒 {GOLD_INVITES} ጓደኞችን ይጋብዙና ይህን ልዩ ቅርጽ ይክፈቱ! (/invite)"
                         if prefs.lang == "am"
@@ -1745,8 +1763,8 @@ def build_router(
             d["style"] = value
         elif field == "color" and value in PALETTES:
             if value in GOLD_COLOR_KEYS:
-                _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
-                if not has_gold:
+                _, _, has_gold_flag, _, _, _ = await _tier_info(db, settings, uid)
+                if not has_gold_flag:
                     await callback.answer(
                         f"🔒 {GOLD_INVITES} ጓደኞችን ይጋብዙና ይህን ልዩ ቀለም ይክፈቱ! (/invite)"
                         if prefs.lang == "am"
@@ -1761,6 +1779,7 @@ def build_router(
             d["fmt"] = value
         elif field == "anim" and value in ANIMATIONS:
             d["animation"] = value
+            d["fmt"] = "static" if value == "none" else "tgs"
         elif field == "mode" and value in ("banner", "letters", "badge"):
             d["mode"] = value
             if value != "banner":
@@ -1777,7 +1796,49 @@ def build_router(
         updated = RenderOptions(**d)
         await db.save_draft(uid, updated)
         await callback.answer("✓")
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+
+        # Keep the current picker open so users can preview & compare options right in place!
+        lang = prefs.lang
+        keep_cap: str | None = None
+        keep_kb = None
+        if field == "style":
+            _, _, has_gold_flag, _, _, _ = await _tier_info(db, settings, uid)
+            keep_cap = tr(lang, "pick_style")
+            keep_kb = style_picker_kb(lang, updated.style, has_gold=has_gold_flag)
+        elif field == "color":
+            _, _, has_gold_flag, _, _, _ = await _tier_info(db, settings, uid)
+            keep_cap = tr(lang, "pick_color")
+            keep_kb = color_picker_kb(lang, updated.color, has_gold=has_gold_flag)
+        elif field == "font":
+            keep_cap = tr(lang, "pick_font")
+            keep_kb = font_picker_kb(lang, updated.font, updated.text)
+        elif field == "fmt":
+            keep_cap = tr(lang, "pick_fmt")
+            keep_kb = fmt_picker_kb(lang, updated.fmt, renderer.video_available)
+        elif field == "anim":
+            keep_cap = tr(lang, "pick_anim")
+            keep_kb = anim_picker_kb(lang, updated.animation)
+        elif field == "mode":
+            keep_cap = tr(lang, "pick_mode")
+            keep_kb = mode_picker_kb(lang, updated.mode)
+        elif field == "tiles":
+            keep_cap = tr(lang, "pick_tiles")
+            keep_kb = tiles_picker_kb(lang, updated.tiles, settings.max_tiles_banner)
+        elif field == "append":
+            packs = await db.list_packs(uid)
+            keep_cap = tr(lang, "pick_append")
+            keep_kb = append_picker_kb(lang, packs, updated.append_pack_name)
+
+        await _send_or_update_preview(
+            callback.message,
+            renderer,
+            lang,
+            updated,
+            edit_existing=True,
+            uid=uid,
+            caption_override=keep_cap,
+            reply_markup_override=keep_kb,
+        )
 
     @router.callback_query(F.data.startswith("tog:"))
     async def cb_toggle(callback: CallbackQuery) -> None:

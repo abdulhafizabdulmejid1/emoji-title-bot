@@ -286,15 +286,6 @@ def pack_done_kb(
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack_id}"),
             ]
         )
-    if bot_username:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=f"🤖 @{bot_username}",
-                    url=f"https://t.me/{bot_username}",
-                )
-            ]
-        )
     rows.append(
         [
             InlineKeyboardButton(text=tr(lang, "btn_new_one"), callback_data="nav:create"),
