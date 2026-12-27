@@ -582,7 +582,7 @@ def build_router(
             await send_with_effect(
                 message,
                 tr(prefs.lang, "ask_text", max_len=settings.max_text_len),
-                effect_id=EFFECT_HEART,
+                effect_id=EFFECT_CONFETTI,
                 reply_markup=cancel_kb(prefs.lang),
             )
             return
@@ -645,7 +645,7 @@ def build_router(
             await send_with_effect(
                 callback.message,
                 welcome,
-                effect_id=EFFECT_HEART,
+                effect_id=EFFECT_CONFETTI,
                 reply_markup=reply_menu_kb(code),
             )
 

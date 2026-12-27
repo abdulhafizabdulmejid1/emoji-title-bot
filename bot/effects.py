@@ -19,31 +19,31 @@ EFFECT_FIRE = "5104841245755180586"         # 🔥
 EFFECT_POOP = "5046589136895476101"         # 💩
 
 EFFECT_ROTATION: tuple[str, ...] = (
-    EFFECT_HEART,
     EFFECT_CONFETTI,
     EFFECT_FIRE,
+    EFFECT_HEART,
     EFFECT_THUMBS_UP,
 )
 
-# Per-chat alternating counter ("one jump, one add, one jump, one add")
+# Per-chat alternating counter ("one add, one jump, one add, one jump")
 _MAX_TRACKED_CHATS = 1000
 _chat_turns: OrderedDict[int, int] = OrderedDict()
 
 
 def _next_alternating_effect(chat_id: int, preferred: str | None = None) -> str | None:
-    """Alternate strictly per chat: skip (None), add, skip (None), add, ..."""
+    """Alternate strictly per chat: add (boom!), jump (None), add (boom!), jump (None)..."""
     turn = _chat_turns.get(chat_id, 0) + 1
     _chat_turns[chat_id] = turn
     _chat_turns.move_to_end(chat_id)
     while len(_chat_turns) > _MAX_TRACKED_CHATS:
         _chat_turns.popitem(last=False)
-    if turn % 2 == 1:
-        # Jump (no effect on odd messages)
+    if turn % 2 == 0:
+        # Jump (no effect on even messages)
         return None
     if preferred:
         return preferred
-    # Rotate smoothly through ❤️, 🎉, 🔥, 👍 on even messages
-    return EFFECT_ROTATION[(turn // 2 - 1) % len(EFFECT_ROTATION)]
+    # Rotate smoothly through 🎉, 🔥, ❤️, 👍 on odd messages (starts with 🎉 boom!)
+    return EFFECT_ROTATION[(turn // 2) % len(EFFECT_ROTATION)]
 
 EFFECT_OPTIONS: dict[str, tuple[str, str]] = {
     "confetti": ("🎉", EFFECT_CONFETTI),
