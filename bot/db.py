@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+import socket
 import time
 import zlib
 from dataclasses import dataclass, field
@@ -717,9 +718,32 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._meta_lock = asyncio.Lock()
         self._init_premium_cache()
         self._has_referrals_table = False
-        # Fast 30s TTL UserPrefs cache cuts Supabase round-trips in half!
+        # High-speed write-through caches cut cross-continent Supabase RTTs dramatically!
         self._prefs_cache: dict[int, tuple[float, UserPrefs]] = {}
-        self._prefs_ttl = 30.0
+        self._prefs_ttl = 300.0
+        self._pending_cache: dict[int, tuple[float, str | None]] = {}
+        self._draft_cache: dict[int, tuple[float, RenderOptions | None]] = {}
+        self._ref_cache: dict[int, tuple[float, tuple[int, int | None, bool]]] = {}
+        self._state_ttl = 120.0
+        self._ref_ttl = 60.0
+        self._bg_tasks: set[asyncio.Task[Any]] = set()
+        self._user_flush_locks: dict[int, asyncio.Lock] = {}
+        self._pending_ver: dict[int, int] = {}
+        self._draft_ver: dict[int, int] = {}
+
+    def _spawn_bg(self, coro) -> None:
+        task = asyncio.create_task(coro)
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+
+    def _user_lock(self, uid: int) -> asyncio.Lock:
+        if len(self._user_flush_locks) > 1000:
+            self._user_flush_locks.clear()
+        lock = self._user_flush_locks.get(uid)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._user_flush_locks[uid] = lock
+        return lock
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {
@@ -735,8 +759,15 @@ class SupabaseDatabase(_PremiumMetaMixin):
         return headers
 
     async def connect(self) -> None:
-        timeout = aiohttp.ClientTimeout(total=15)
-        self._session = aiohttp.ClientSession(timeout=timeout)
+        connector = aiohttp.TCPConnector(
+            family=socket.AF_INET,
+            ttl_dns_cache=300,
+            keepalive_timeout=30,
+            enable_cleanup_closed=True,
+            limit=20,
+        )
+        timeout = aiohttp.ClientTimeout(total=15, connect=8, sock_connect=8, sock_read=12)
+        self._session = aiohttp.ClientSession(connector=connector, timeout=timeout)
         # Verify connectivity & schema immediately on startup
         async with self._session.get(
             f"{self._rest}/users",
@@ -780,6 +811,9 @@ class SupabaseDatabase(_PremiumMetaMixin):
         )
 
     async def close(self) -> None:
+        if self._bg_tasks:
+            pending = list(self._bg_tasks)
+            await asyncio.gather(*pending, return_exceptions=True)
         if self._session is not None:
             await self._session.close()
             self._session = None
@@ -847,7 +881,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
         )
         if not rows:
             now = int(time.time())
-            await self._req(
+            inserted, _ = await self._req(
                 "POST",
                 "users",
                 params={"on_conflict": "user_id"},
@@ -858,11 +892,17 @@ class SupabaseDatabase(_PremiumMetaMixin):
                 },
                 extra_headers={"Prefer": "resolution=ignore-duplicates,return=representation"},
             )
-            rows, _ = await self._req(
-                "GET",
-                "users",
-                params={"user_id": f"eq.{uid}", "select": "*", "limit": "1"},
-            )
+            if inserted:
+                rows = inserted
+            else:
+                rows, _ = await self._req(
+                    "GET",
+                    "users",
+                    params={"user_id": f"eq.{uid}", "select": "*", "limit": "1"},
+                )
+            # Brand-new user row definitely starts with no pending action & no draft
+            self._pending_cache[uid] = (now_m, None)
+            self._draft_cache[uid] = (now_m, None)
         row = rows[0]
         prefs = UserPrefs(
             user_id=int(row["user_id"]),
@@ -873,67 +913,140 @@ class SupabaseDatabase(_PremiumMetaMixin):
             default_fmt=str(row["default_fmt"]),
             default_anim=str(row["default_anim"]),
         )
-        if len(self._prefs_cache) > 500:
+        if len(self._prefs_cache) > 1000:
             self._prefs_cache.clear()
         self._prefs_cache[uid] = (now_m, prefs)
+        # Warm pending_action & draft caches from the exact same GET only if not already dirty in RAM
+        if len(self._pending_cache) > 1000:
+            self._pending_cache.clear()
+        if uid not in self._pending_cache:
+            self._pending_cache[uid] = (now_m, row.get("pending_action"))
+        if len(self._draft_cache) > 1000:
+            self._draft_cache.clear()
+        if uid not in self._draft_cache:
+            dj = row.get("draft_json")
+            if dj:
+                try:
+                    data = json.loads(dj)
+                    valid = set(RenderOptions.__dataclass_fields__.keys())
+                    self._draft_cache[uid] = (now_m, RenderOptions(**{k: v for k, v in data.items() if k in valid}))
+                except Exception:
+                    self._draft_cache[uid] = (now_m, None)
+            else:
+                self._draft_cache[uid] = (now_m, None)
         return prefs
 
     async def update_pref(self, user_id: int, field: str, value: str) -> None:
         allowed = {"lang", "default_style", "default_color", "default_font", "default_fmt", "default_anim"}
         if field not in allowed:
             raise ValueError(f"Disallowed preference field: {field}")
-        await self.ensure_user(user_id)
+        uid = int(user_id)
+        prefs = await self.ensure_user(uid)
         await self._req(
             "PATCH",
             "users",
-            params={"user_id": f"eq.{int(user_id)}"},
+            params={"user_id": f"eq.{uid}"},
             json_body={field: value},
             extra_headers={"Prefer": "return=minimal"},
         )
-        self._prefs_cache.pop(int(user_id), None)
+        # Update cache in place so the next read is instant (0ms!)
+        updated_dict = prefs.__dict__.copy()
+        updated_dict[field] = value
+        self._prefs_cache[uid] = (time.monotonic(), UserPrefs(**updated_dict))
+
+    async def _flush_pending(self, uid: int, ver: int, action: str | None) -> None:
+        try:
+            async with self._user_lock(uid):
+                if self._pending_ver.get(uid) != ver:
+                    return  # Superseded by a newer tap!
+                await self._req(
+                    "PATCH",
+                    "users",
+                    params={"user_id": f"eq.{uid}"},
+                    json_body={"pending_action": action},
+                    extra_headers={"Prefer": "return=minimal"},
+                )
+        except Exception as exc:
+            logger.debug("Background pending patch skipped for %d: %s", uid, exc)
+
+    async def _flush_draft(self, uid: int, ver: int, payload: str) -> None:
+        try:
+            async with self._user_lock(uid):
+                if self._draft_ver.get(uid) != ver:
+                    return  # Superseded by a newer tap!
+                await self._req(
+                    "PATCH",
+                    "users",
+                    params={"user_id": f"eq.{uid}"},
+                    json_body={"draft_json": payload},
+                    extra_headers={"Prefer": "return=minimal"},
+                )
+        except Exception as exc:
+            logger.debug("Background draft patch skipped for %d: %s", uid, exc)
 
     async def set_pending_action(self, user_id: int, action: str | None) -> None:
-        await self.ensure_user(user_id)
-        await self._req(
-            "PATCH",
-            "users",
-            params={"user_id": f"eq.{int(user_id)}"},
-            json_body={"pending_action": action},
-            extra_headers={"Prefer": "return=minimal"},
-        )
+        uid = int(user_id)
+        now_m = time.monotonic()
+        cached = self._pending_cache.get(uid)
+        if cached and cached[1] == action and (now_m - cached[0]) < self._state_ttl:
+            return  # Already matches — skip redundant cross-continent PATCH!
+        self._pending_cache[uid] = (now_m, action)
+        ver = self._pending_ver.get(uid, 0) + 1
+        self._pending_ver[uid] = ver
+        await self.ensure_user(uid)
+        self._spawn_bg(self._flush_pending(uid, ver, action))
 
     async def get_pending_action(self, user_id: int) -> str | None:
-        await self.ensure_user(user_id)
+        uid = int(user_id)
+        now_m = time.monotonic()
+        cached = self._pending_cache.get(uid)
+        if cached and (now_m - cached[0]) < self._state_ttl:
+            return cached[1]
+        await self.ensure_user(uid)
+        cached = self._pending_cache.get(uid)
+        if cached:
+            return cached[1]
         rows, _ = await self._req(
             "GET",
             "users",
-            params={"user_id": f"eq.{int(user_id)}", "select": "pending_action", "limit": "1"},
+            params={"user_id": f"eq.{uid}", "select": "pending_action", "limit": "1"},
         )
-        return rows[0].get("pending_action") if rows else None
+        val = rows[0].get("pending_action") if rows else None
+        self._pending_cache[uid] = (now_m, val)
+        return val
 
     async def save_draft(self, user_id: int, opts: RenderOptions) -> None:
-        await self.ensure_user(user_id)
+        uid = int(user_id)
+        self._draft_cache[uid] = (time.monotonic(), opts)
+        ver = self._draft_ver.get(uid, 0) + 1
+        self._draft_ver[uid] = ver
+        await self.ensure_user(uid)
         payload = json.dumps(opts.__dict__, ensure_ascii=False)
-        await self._req(
-            "PATCH",
-            "users",
-            params={"user_id": f"eq.{int(user_id)}"},
-            json_body={"draft_json": payload},
-            extra_headers={"Prefer": "return=minimal"},
-        )
+        self._spawn_bg(self._flush_draft(uid, ver, payload))
 
     async def get_draft(self, user_id: int) -> RenderOptions | None:
-        await self.ensure_user(user_id)
+        uid = int(user_id)
+        now_m = time.monotonic()
+        cached = self._draft_cache.get(uid)
+        if cached and (now_m - cached[0]) < self._state_ttl:
+            return cached[1]
+        await self.ensure_user(uid)
+        cached = self._draft_cache.get(uid)
+        if cached:
+            return cached[1]
         rows, _ = await self._req(
             "GET",
             "users",
-            params={"user_id": f"eq.{int(user_id)}", "select": "draft_json", "limit": "1"},
+            params={"user_id": f"eq.{uid}", "select": "draft_json", "limit": "1"},
         )
         if not rows or not rows[0].get("draft_json"):
+            self._draft_cache[uid] = (now_m, None)
             return None
         data = json.loads(rows[0]["draft_json"])
         valid = set(RenderOptions.__dataclass_fields__.keys())
-        return RenderOptions(**{k: v for k, v in data.items() if k in valid})
+        opts = RenderOptions(**{k: v for k, v in data.items() if k in valid})
+        self._draft_cache[uid] = (now_m, opts)
+        return opts
 
     async def record_pack(
         self,
@@ -1169,6 +1282,8 @@ class SupabaseDatabase(_PremiumMetaMixin):
             },
             extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
         )
+        # Update RAM cache immediately so repeated pack/metadata lookups cost 0ms
+        self._prem_cache = (time.monotonic(), meta)
 
     async def record_referral(self, new_user_id: int, referrer_id: int) -> tuple[bool, int]:
         if new_user_id <= 0 or referrer_id <= 0 or new_user_id == referrer_id:
@@ -1187,6 +1302,8 @@ class SupabaseDatabase(_PremiumMetaMixin):
                 extra_headers={"Prefer": "resolution=ignore-duplicates,return=representation"},
             )
             is_new = bool(rows)
+            self._ref_cache.pop(int(new_user_id), None)
+            self._ref_cache.pop(int(referrer_id), None)
             cnt, _, _ = await self.get_referral_info(referrer_id)
             return is_new, cnt
         # Path B: single-pod asyncio.Lock-protected metadata store (zero race inside 1 replica!)
@@ -1199,35 +1316,50 @@ class SupabaseDatabase(_PremiumMetaMixin):
                 return False, cnt
             refs[uid_k] = int(referrer_id)
             await self._save_meta(meta)
+            self._ref_cache.pop(int(new_user_id), None)
+            self._ref_cache.pop(int(referrer_id), None)
             cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
             return True, cnt
 
     async def get_referral_info(self, user_id: int) -> tuple[int, int | None, bool]:
+        uid = int(user_id)
+        now_m = time.monotonic()
+        cached = self._ref_cache.get(uid)
+        if cached and (now_m - cached[0]) < self._ref_ttl:
+            return cached[1]
         if self._has_referrals_table:
-            _, hdrs = await self._req(
-                "GET",
-                "referrals",
-                params={"referrer_id": f"eq.{int(user_id)}", "select": "new_user_id"},
-                extra_headers={"Prefer": "count=exact", "Range": "0-0"},
+            cnt_res, ref_res = await asyncio.gather(
+                self._req(
+                    "GET",
+                    "referrals",
+                    params={"referrer_id": f"eq.{uid}", "select": "new_user_id"},
+                    extra_headers={"Prefer": "count=exact", "Range": "0-0"},
+                ),
+                self._req(
+                    "GET",
+                    "referrals",
+                    params={"new_user_id": f"eq.{uid}", "select": "referrer_id", "limit": "1"},
+                ),
             )
+            _, hdrs = cnt_res
+            r_rows, _ = ref_res
             rng = hdrs.get("Content-Range", "*/0")
             count = int(rng.split("/")[-1]) if "/" in rng and rng.split("/")[-1].isdigit() else 0
-            r_rows, _ = await self._req(
-                "GET",
-                "referrals",
-                params={"new_user_id": f"eq.{int(user_id)}", "select": "referrer_id", "limit": "1"},
-            )
             referred_by = int(r_rows[0]["referrer_id"]) if r_rows else None
-            return count, referred_by, count >= 3
-        meta = await self._load_meta()
-        refs: dict[str, int] = meta.get("refs", {})
-        uid = int(user_id)
-        count = sum(1 for v in refs.values() if int(v) == uid)
-        referred_by = refs.get(str(uid))
-        return count, (int(referred_by) if referred_by is not None else None), count >= 3
+            val = (count, referred_by, count >= 3)
+        else:
+            meta = await self._get_meta_cached(ttl=60.0)
+            refs: dict[str, int] = meta.get("refs", {})
+            count = sum(1 for v in refs.values() if int(v) == uid)
+            referred_by = refs.get(str(uid))
+            val = (count, (int(referred_by) if referred_by is not None else None), count >= 3)
+        if len(self._ref_cache) > 1000:
+            self._ref_cache.clear()
+        self._ref_cache[uid] = (now_m, val)
+        return val
 
     async def get_reward_state(self, user_id: int) -> tuple[int, str]:
-        meta = await self._load_meta()
+        meta = await self._get_meta_cached(ttl=60.0)
         st = (meta.get("rewards") or {}).get(str(int(user_id))) or {}
         return max(0, int(st.get("no_wm_used") or 0)), str(st.get("custom_brand") or "")
 

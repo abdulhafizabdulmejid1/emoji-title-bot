@@ -71,8 +71,9 @@ class ResilientAiohttpSession(AiohttpSession):
         self._connector_init.update(
             {
                 "family": socket.AF_INET,
-                "ttl_dns_cache": 60,
-                "keepalive_timeout": 10,
+                "ttl_dns_cache": 300,
+                "keepalive_timeout": 30,
+                "limit": 20,
                 "enable_cleanup_closed": True,
             }
         )

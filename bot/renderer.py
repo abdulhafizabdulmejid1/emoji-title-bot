@@ -1139,7 +1139,7 @@ def _make_gif_preview_media(frames_rgba: list[Image.Image], step: int = 2, dark_
         card = Image.new("RGBA", (pw, ph), bg_color)
         card.alpha_composite(fr, (ox, oy))
         rgb_frames.append(card.convert("RGB"))
-    return encode_preview_animation(rgb_frames, frame_duration_ms=180, stem="preview", gif_colors=128)
+    return encode_preview_animation(rgb_frames, frame_duration_ms=220, stem="preview", gif_colors=128)
 
 
 def _make_gif_preview(frames_rgba: list[Image.Image], step: int = 2, dark_bg: bool = False) -> bytes:
@@ -1255,7 +1255,7 @@ class EmojiRenderer:
         dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury") or bool(opts.template_fx)
 
         if sticker_fmt != "static" and opts.animation != "none" and not needs_repaint:
-            n_prev = 16
+            n_prev = 10
             # Downscale each frame immediately before retaining to keep peak RAM low on 256 MiB containers
             target_size = None
             if sheet.width > 480:

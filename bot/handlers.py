@@ -217,25 +217,8 @@ async def _send_or_update_preview(
         my_seq = _preview_seq.get(uid, 0) + 1
         _preview_seq[uid] = my_seq
 
-    # Step 1 (instant ~0.1s): show Diamond spinner MP4/GIF + updated button label!
-    dark_bg = opts.style == "adaptive" or opts.color == "white" or opts.style in ("neon", "luxury")
+    # Step 1: check edit capability (skip wasted loader upload on fast text-studio taps!)
     can_edit = edit_existing and bool(target_message.photo or target_message.animation or target_message.document)
-    if can_edit:
-        try:
-            lm = get_text_loader_media(dark=dark_bg)
-            loader_file = BufferedInputFile(lm.data, filename=lm.filename)
-            await target_message.edit_media(
-                media=InputMediaAnimation(
-                    media=loader_file,
-                    caption=caption,
-                    width=lm.width,
-                    height=lm.height,
-                    duration=lm.duration,
-                ),
-                reply_markup=kb,
-            )
-        except TelegramBadRequest as exc:
-            logger.debug("loader edit_media skipped: %s", exc)
 
     # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) guarded by render_semaphore (OOM safe!)
     async with _limiter.render_semaphore:
@@ -567,16 +550,25 @@ def build_router(
 ) -> Router:
     router = Router(name="emoji_title_bot")
 
+    _bg_user_tasks: set[asyncio.Task] = set()
+
+    def _track_username(uid: int, username: str) -> None:
+        async def _run() -> None:
+            try:
+                await db.remember_username(uid, username)
+            except Exception:
+                pass
+        t = asyncio.create_task(_run())
+        _bg_user_tasks.add(t)
+        t.add_done_callback(_bg_user_tasks.discard)
+
     async def guard_message(message: Message) -> bool:
         if not message.from_user:
             return False
         if not _is_allowed(settings, message.from_user.id):
             await message.answer(tr(settings.default_lang, "access_denied"))
             return False
-        try:
-            await db.remember_username(message.from_user.id, message.from_user.username or "")
-        except Exception:
-            pass
+        _track_username(message.from_user.id, message.from_user.username or "")
         return True
 
     async def guard_callback(callback: CallbackQuery) -> bool:
@@ -585,10 +577,7 @@ def build_router(
         if not _is_allowed(settings, callback.from_user.id):
             await callback.answer(tr(settings.default_lang, "access_denied"), show_alert=True)
             return False
-        try:
-            await db.remember_username(callback.from_user.id, callback.from_user.username or "")
-        except Exception:
-            pass
+        _track_username(callback.from_user.id, callback.from_user.username or "")
         return True
 
     async def _get_merge_selection(uid: int) -> set[int]:
@@ -1019,25 +1008,8 @@ def build_router(
         _preview_seq[uid] = my_seq
 
         can_edit = edit_existing and bool(target_message.animation or target_message.photo or target_message.document)
-        # Step 1 (instant ~0.1s): show Diamond spinner MP4/GIF + updated button labels!
-        if can_edit:
-            try:
-                lm = get_image_loader_media()
-                loader_file = BufferedInputFile(lm.data, filename=lm.filename)
-                await target_message.edit_media(
-                    media=InputMediaAnimation(
-                        media=loader_file,
-                        caption=caption,
-                        width=lm.width,
-                        height=lm.height,
-                        duration=lm.duration,
-                    ),
-                    reply_markup=kb,
-                )
-            except TelegramBadRequest as exc:
-                logger.debug("image loader edit_media skipped: %s", exc)
 
-        # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) guarded by render_semaphore
+        # Render silent auto-playing MP4 directly in 1 upload (cuts button latency in half!)
         async with _limiter.render_semaphore:
             pm = await asyncio.to_thread(render_image_preview_media, raw, opts, renderer.fonts)
         if _preview_seq.get(uid) != my_seq:
@@ -1817,8 +1789,8 @@ def build_router(
             d["fmt"] = "static" if new_anim == "none" else "tgs"
 
         updated = RenderOptions(**d)
-        await db.save_draft(uid, updated)
         await callback.answer()
+        await db.save_draft(uid, updated)
         await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
 
     @router.callback_query(F.data.startswith("set:"))
