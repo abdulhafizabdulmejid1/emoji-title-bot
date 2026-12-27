@@ -77,7 +77,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
     else:
         create_txt = "✅ Create Pack"
         edit_txt = tr(lang, "btn_edit_text")
-    mode_lbl = tr(lang, "mode_letters" if opts.mode == "letters" else ("mode_badge" if opts.mode == "badge" else "mode_banner"))
+    mode_lbl = "አቀማመጥ" if lang == "am" else "Layout"
     lines_lbl = f"{opts.lines} {'መስመር' if lang == 'am' else ('Line' if opts.lines == 1 else 'Lines')}"
     title_lbl = tr(lang, "btn_pack_name")
     return InlineKeyboardMarkup(
