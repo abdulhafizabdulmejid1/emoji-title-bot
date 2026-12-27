@@ -42,6 +42,17 @@ _FAST_TG_METHODS = frozenset(
         "deleteWebhook",
     }
 )
+_IDEMPOTENT_TG_METHODS = frozenset(
+    {
+        "getMe",
+        "getUpdates",
+        "getFile",
+        "getStickerSet",
+        "getCustomEmojiStickers",
+        "deleteWebhook",
+        "setMyCommands",
+    }
+)
 _TOKEN_RE = re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")
 
 
@@ -101,12 +112,22 @@ class ResilientAiohttpSession(AiohttpSession):
             except (
                 aiohttp.ClientConnectorError,
                 aiohttp.ConnectionTimeoutError,
-                aiohttp.ServerDisconnectedError,
             ) as exc:
                 last_exc = exc
                 if attempt == 0:
                     logger.warning(
-                        "Telegram %s transient error (%s); retrying once",
+                        "Telegram %s connect error (%s); retrying once",
+                        api_method,
+                        _safe_err(exc, bot.token),
+                    )
+                    await asyncio.sleep(0.6)
+                    continue
+                break
+            except aiohttp.ServerDisconnectedError as exc:
+                last_exc = exc
+                if attempt == 0 and api_method in _IDEMPOTENT_TG_METHODS:
+                    logger.warning(
+                        "Telegram %s disconnected (%s); retrying replay-safe call once",
                         api_method,
                         _safe_err(exc, bot.token),
                     )
@@ -254,11 +275,11 @@ async def run_bot() -> None:
         adm_me = None
         for attempt in range(1, 7):
             try:
-                adm_me = await admin_bot.get_me()
+                adm_me = await admin_bot.me()
                 break
             except Exception as exc:
                 wait = min(20, 2**attempt)
-                logger.warning("Admin bot get_me attempt %d failed (%s); retrying in %ds", attempt, exc, wait)
+                logger.warning("Admin bot me() attempt %d failed (%s); retrying in %ds", attempt, exc, wait)
                 await asyncio.sleep(wait)
         if adm_me is not None:
             logger.info("Admin panel bot ready: @%s (id=%d)", adm_me.username, adm_me.id)
@@ -281,8 +302,26 @@ async def run_bot() -> None:
         except Exception as exc:
             logger.warning("delete_webhook warning (continuing): %s", exc)
         if admin_dp is not None and admin_bot is not None:
+            async def _supervise_admin() -> None:
+                backoff = 2
+                while True:
+                    try:
+                        await admin_bot.me()
+                        await admin_dp.start_polling(admin_bot, handle_signals=False)
+                        return
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        logger.warning(
+                            "Admin polling crashed (%s); restarting in %ds",
+                            _safe_err(exc, admin_bot.token),
+                            backoff,
+                        )
+                        await asyncio.sleep(backoff)
+                        backoff = min(60, backoff * 2)
+
             async def _run_both() -> None:
-                adm_task = asyncio.create_task(admin_dp.start_polling(admin_bot, handle_signals=False))
+                adm_task = asyncio.create_task(_supervise_admin())
                 try:
                     await dp.start_polling(bot, handle_signals=True)
                 finally:

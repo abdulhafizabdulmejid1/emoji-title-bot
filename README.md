@@ -65,11 +65,13 @@ No external `ffmpeg` binary is required (PyAV bundles `libvpx-vp9`).
 Push this folder to a GitHub repo, create a Blueprint on Render using `render.yaml`, and add `BOT_TOKEN` in Environment Variables. The built-in `/health` HTTP endpoint binds to `$PORT` automatically.
 
 ### Docker / VPS
+The container runs as non-root UID `1000`. Prepare the host bind-mount directory (and any existing SQLite DB) so UID `1000` can write to it before starting:
 ```bash
+mkdir -p data && sudo chown -R 1000:1000 data
 docker build -t emoji-title-bot .
 docker run -d --restart unless-stopped --env-file .env -v $(pwd)/data:/app/data emoji-title-bot
 ```
-- Note: On ephemeral free-tier filesystems, Telegram still keeps all created emoji packs permanently on Telegram's servers even if the local SQLite history resets on restart.
+- Note: On ephemeral free-tier filesystems, configure Supabase Postgres (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`) so users, packs, referrals, and image-draft `file_id`s persist across restarts. Telegram also keeps all created emoji packs permanently on Telegram's servers.
 
 ---
 

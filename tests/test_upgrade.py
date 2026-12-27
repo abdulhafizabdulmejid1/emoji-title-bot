@@ -40,6 +40,7 @@ class FakeTelegramBot:
         self.flood_once = True
         self.create_should_fail = False
         self.last_create_kwargs: dict = {}
+        self.add_sticker_calls = 0
 
     def seed_pack(
         self,
@@ -107,6 +108,7 @@ class FakeTelegramBot:
         return True
 
     async def add_sticker_to_set(self, user_id: int, name: str, sticker) -> bool:
+        self.add_sticker_calls += 1
         self._seq += 1
         cid = f"5300000000{self._seq}"
         fid = f"new_fid_{self._seq}"
@@ -265,6 +267,8 @@ async def test_pack_create_import_merge_workflows() -> None:
         bot, 42, "TestBot", "Big Pack", tiles_55, needs_repainting=True
     )
     assert short_name.endswith("_by_TestBot") and count == 55 and len(items) == 55
+    assert len(bot.last_create_kwargs["stickers"]) == 50
+    assert bot.add_sticker_calls == 5
     assert bot.last_create_kwargs["sticker_type"] == "custom_emoji"
     assert bot.last_create_kwargs["needs_repainting"] is True
     assert all(it.custom_emoji_id.startswith("530000") for it in items)
@@ -299,41 +303,42 @@ async def test_db_migration_and_emoji_ids() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         db_path = Path(tmp) / "legacy.db"
         # Create old v1 schema without source / needs_repainting / emoji_items_json
-        conn = await aiosqlite.connect(str(db_path))
-        await conn.executescript(
-            """
-            CREATE TABLE users (
-                user_id INTEGER PRIMARY KEY, lang TEXT NOT NULL DEFAULT 'am',
-                default_style TEXT NOT NULL DEFAULT 'pill', default_color TEXT NOT NULL DEFAULT 'emerald',
-                default_font TEXT NOT NULL DEFAULT 'impact', default_fmt TEXT NOT NULL DEFAULT 'static',
-                default_anim TEXT NOT NULL DEFAULT 'shimmer', draft_json TEXT, pending_action TEXT,
-                created_at INTEGER NOT NULL
-            );
-            CREATE TABLE packs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
-                short_name TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
-                sticker_format TEXT NOT NULL, emoji_count INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL
-            );
-            INSERT INTO users (user_id, created_at) VALUES (7, 100);
-            INSERT INTO packs (user_id, short_name, title, sticker_format, emoji_count, created_at)
-            VALUES (7, 'old_pack_by_Bot', 'Old Pack', 'static', 3, 101);
-            """
-        )
-        await conn.commit()
-        await conn.close()
+        async with aiosqlite.connect(str(db_path)) as conn:
+            await conn.executescript(
+                """
+                CREATE TABLE users (
+                    user_id INTEGER PRIMARY KEY, lang TEXT NOT NULL DEFAULT 'am',
+                    default_style TEXT NOT NULL DEFAULT 'pill', default_color TEXT NOT NULL DEFAULT 'emerald',
+                    default_font TEXT NOT NULL DEFAULT 'impact', default_fmt TEXT NOT NULL DEFAULT 'static',
+                    default_anim TEXT NOT NULL DEFAULT 'shimmer', draft_json TEXT, pending_action TEXT,
+                    created_at INTEGER NOT NULL
+                );
+                CREATE TABLE packs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+                    short_name TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+                    sticker_format TEXT NOT NULL, emoji_count INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                );
+                INSERT INTO users (user_id, created_at) VALUES (7, 100);
+                INSERT INTO packs (user_id, short_name, title, sticker_format, emoji_count, created_at)
+                VALUES (7, 'old_pack_by_Bot', 'Old Pack', 'static', 3, 101);
+                """
+            )
+            await conn.commit()
 
         db = Database(db_path)
-        await db.connect()
-        packs = await db.list_packs(7)
-        assert len(packs) == 1 and packs[0].source == "created" and packs[0].emoji_items == []
-        await db.record_pack(
-            7, "imp_by_Bot", "Imported", "animated", 2, source="imported", needs_repainting=True,
-            emoji_items=[{"custom_emoji_id": "999", "emoji": "💎", "format": "animated"}],
-        )
-        imp = await db.get_pack_by_short_name(7, "imp_by_Bot")
-        assert imp is not None and imp.source == "imported" and imp.needs_repainting and imp.emoji_items[0]["custom_emoji_id"] == "999"
-        await db.close()
+        try:
+            await db.connect()
+            packs = await db.list_packs(7)
+            assert len(packs) == 1 and packs[0].source == "created" and packs[0].emoji_items == []
+            await db.record_pack(
+                7, "imp_by_Bot", "Imported", "animated", 2, source="imported", needs_repainting=True,
+                emoji_items=[{"custom_emoji_id": "999", "emoji": "💎", "format": "animated"}],
+            )
+            imp = await db.get_pack_by_short_name(7, "imp_by_Bot")
+            assert imp is not None and imp.source == "imported" and imp.needs_repainting and imp.emoji_items[0]["custom_emoji_id"] == "999"
+        finally:
+            await db.close()
     print("[PASS] DB v1->v2 migration & custom_emoji_id persistence")
 
 

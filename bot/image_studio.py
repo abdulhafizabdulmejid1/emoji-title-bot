@@ -488,16 +488,17 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
         fit.thumbnail((CANVAS - pad * 2, CANVAS - pad * 2), Image.Resampling.LANCZOS)
         base = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
         base.alpha_composite(fit, ((CANVAS - fit.width) // 2, (CANVAS - fit.height) // 2))
-        alpha = base.getchannel("A")
-        expanded = alpha.filter(ImageFilter.MaxFilter(29)).filter(ImageFilter.GaussianBlur(radius=1.1))
-        outline = (
-            _horizontal_gradient(CANVAS, CANVAS, border_spec[0], border_spec[1])
-            if (border_spec is not None and opts.border != "white")
-            else Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 255))
-        )
-        outline.putalpha(expanded)
         sticker = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-        sticker.alpha_composite(outline)
+        if border_spec is not None:
+            alpha = base.getchannel("A")
+            expanded = alpha.filter(ImageFilter.MaxFilter(29)).filter(ImageFilter.GaussianBlur(radius=1.1))
+            outline = (
+                _horizontal_gradient(CANVAS, CANVAS, border_spec[0], border_spec[1])
+                if opts.border != "white"
+                else Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 255))
+            )
+            outline.putalpha(expanded)
+            sticker.alpha_composite(outline)
         sticker.alpha_composite(base)
         if opts.shadow:
             sticker = _add_drop_shadow(sticker, offset=(0, 12), blur=14, opacity=120)
@@ -507,34 +508,35 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
         pad = 64
         inner = CANVAS - pad * 2
         cropped = ImageOps.fit(img, (inner, inner), method=Image.Resampling.LANCZOS)
-        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
-        grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+        if border_spec is not None:
+            c1, c2 = border_spec
+            grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
 
-        glow_mask = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(glow_mask).rounded_rectangle(
-            (pad - 18, pad - 18, CANVAS - pad + 18, CANVAS - pad + 18), radius=96, fill=220
-        )
-        glow_mask = glow_mask.filter(ImageFilter.GaussianBlur(radius=18))
-        glow = grad.copy()
-        glow.putalpha(glow_mask)
-        canvas.alpha_composite(glow)
+            glow_mask = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(glow_mask).rounded_rectangle(
+                (pad - 18, pad - 18, CANVAS - pad + 18, CANVAS - pad + 18), radius=96, fill=220
+            )
+            glow_mask = glow_mask.filter(ImageFilter.GaussianBlur(radius=18))
+            glow = grad.copy()
+            glow.putalpha(glow_mask)
+            canvas.alpha_composite(glow)
 
-        ring_mask = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(ring_mask).rounded_rectangle(
-            (pad - 12, pad - 12, CANVAS - pad + 12, CANVAS - pad + 12), radius=84, fill=255
-        )
-        ring = grad.copy()
-        ring.putalpha(ring_mask)
-        canvas.alpha_composite(ring)
+            ring_mask = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(ring_mask).rounded_rectangle(
+                (pad - 12, pad - 12, CANVAS - pad + 12, CANVAS - pad + 12), radius=84, fill=255
+            )
+            ring = grad.copy()
+            ring.putalpha(ring_mask)
+            canvas.alpha_composite(ring)
 
-        # Crisp inner white bevel
-        bevel_mask = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(bevel_mask).rounded_rectangle(
-            (pad - 4, pad - 4, CANVAS - pad + 4, CANVAS - pad + 4), radius=76, fill=255
-        )
-        bevel = Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 210))
-        bevel.putalpha(bevel_mask)
-        canvas.alpha_composite(bevel)
+            # Crisp inner white bevel
+            bevel_mask = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(bevel_mask).rounded_rectangle(
+                (pad - 4, pad - 4, CANVAS - pad + 4, CANVAS - pad + 4), radius=76, fill=255
+            )
+            bevel = Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 210))
+            bevel.putalpha(bevel_mask)
+            canvas.alpha_composite(bevel)
 
         inner_mask = Image.new("L", (inner, inner), 0)
         ImageDraw.Draw(inner_mask).rounded_rectangle((0, 0, inner - 1, inner - 1), radius=72, fill=255)
@@ -608,24 +610,25 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
 
     elif opts.style == "double":
         pad = 42
-        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
-        outer_mask = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(outer_mask).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=82, outline=255, width=10)
-        ring1 = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
-        ring1.putalpha(outer_mask)
-        mid_pad = pad + 18
+        mid_pad = pad + (18 if border_spec is not None else 0)
         inner_sz = CANVAS - (mid_pad + 10) * 2
         cropped = ImageOps.fit(img, (inner_sz, inner_sz), method=Image.Resampling.LANCZOS)
         im_mask = Image.new("L", (inner_sz, inner_sz), 0)
         ImageDraw.Draw(im_mask).rounded_rectangle((0, 0, inner_sz - 1, inner_sz - 1), radius=60, fill=255)
         cropped.putalpha(Image.composite(cropped.getchannel("A"), Image.new("L", (inner_sz, inner_sz), 0), im_mask))
-        inner_ring = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(inner_ring).rounded_rectangle((mid_pad, mid_pad, CANVAS - mid_pad, CANVAS - mid_pad), radius=68, fill=255)
-        white_base = Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 245))
-        white_base.putalpha(inner_ring)
         layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-        layer.alpha_composite(ring1)
-        layer.alpha_composite(white_base)
+        if border_spec is not None:
+            c1, c2 = border_spec
+            outer_mask = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(outer_mask).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=82, outline=255, width=10)
+            ring1 = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+            ring1.putalpha(outer_mask)
+            inner_ring = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(inner_ring).rounded_rectangle((mid_pad, mid_pad, CANVAS - mid_pad, CANVAS - mid_pad), radius=68, fill=255)
+            white_base = Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 245))
+            white_base.putalpha(inner_ring)
+            layer.alpha_composite(ring1)
+            layer.alpha_composite(white_base)
         layer.alpha_composite(cropped, (mid_pad + 10, mid_pad + 10))
         if opts.shadow:
             layer = _add_drop_shadow(layer, offset=(0, 12), blur=15, opacity=120)
@@ -633,21 +636,21 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
 
     elif opts.style == "neoncard":
         pad = 54
-        c1, c2 = border_spec if border_spec is not None else ((34, 211, 238), (99, 102, 241))
-        grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
-        glow_m = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(glow_m).rounded_rectangle(
-            (pad - 6, pad - 6, CANVAS - pad + 6, CANVAS - pad + 6), radius=76, outline=255, width=22
-        )
-        glow_m = glow_m.filter(ImageFilter.GaussianBlur(radius=16))
-        glow_l = grad.copy()
-        glow_l.putalpha(glow_m)
-        canvas.alpha_composite(glow_l)
-
         dark_m = Image.new("L", (CANVAS, CANVAS), 0)
         ImageDraw.Draw(dark_m).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=70, fill=248)
         dark_bg = Image.new("RGBA", (CANVAS, CANVAS), (11, 18, 32, 255))
         dark_bg.putalpha(dark_m)
+        if border_spec is not None:
+            c1, c2 = border_spec
+            grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+            glow_m = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(glow_m).rounded_rectangle(
+                (pad - 6, pad - 6, CANVAS - pad + 6, CANVAS - pad + 6), radius=76, outline=255, width=22
+            )
+            glow_m = glow_m.filter(ImageFilter.GaussianBlur(radius=16))
+            glow_l = grad.copy()
+            glow_l.putalpha(glow_m)
+            canvas.alpha_composite(glow_l)
         canvas.alpha_composite(dark_bg)
 
         inner_sz = CANVAS - (pad + 18) * 2
@@ -657,11 +660,14 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
         cropped.putalpha(Image.composite(cropped.getchannel("A"), Image.new("L", (inner_sz, inner_sz), 0), pm))
         canvas.alpha_composite(cropped, (pad + 18, pad + 18))
 
-        rim_m = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(rim_m).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=70, outline=255, width=8)
-        rim = grad.copy()
-        rim.putalpha(rim_m)
-        canvas.alpha_composite(rim)
+        if border_spec is not None:
+            c1, c2 = border_spec
+            grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+            rim_m = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(rim_m).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=70, outline=255, width=8)
+            rim = grad.copy()
+            rim.putalpha(rim_m)
+            canvas.alpha_composite(rim)
 
     elif opts.style == "polaroid":
         card_w, card_h = 376, 424
@@ -704,14 +710,15 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
         bg.putalpha(card_mask)
         canvas.alpha_composite(bg)
 
-        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
-        border_l = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
-        b_mask = Image.new("L", (CANVAS, CANVAS), 0)
-        ImageDraw.Draw(b_mask).rounded_rectangle(
-            (pad, pad, CANVAS - pad, CANVAS - pad), radius=76, outline=255, width=9
-        )
-        border_l.putalpha(b_mask)
-        canvas.alpha_composite(border_l)
+        if border_spec is not None:
+            c1, c2 = border_spec
+            border_l = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+            b_mask = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(b_mask).rounded_rectangle(
+                (pad, pad, CANVAS - pad, CANVAS - pad), radius=76, outline=255, width=9
+            )
+            border_l.putalpha(b_mask)
+            canvas.alpha_composite(border_l)
 
         fit = img.copy()
         fit.thumbnail((CANVAS - inner_pad * 2, CANVAS - inner_pad * 2), Image.Resampling.LANCZOS)

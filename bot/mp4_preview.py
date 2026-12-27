@@ -102,7 +102,8 @@ def encode_preview_animation(
             raw = b"".join(f.tobytes() for f in frames_rgb)
             proc = subprocess.run(cmd, input=raw, capture_output=True, timeout=20, check=False)
             if proc.returncode == 0 and os.path.exists(out_path):
-                data = open(out_path, "rb").read()
+                with open(out_path, "rb") as fh:
+                    data = fh.read()
                 if len(data) > 512:
                     return PreviewMedia(
                         data=data,

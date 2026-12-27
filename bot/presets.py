@@ -305,15 +305,22 @@ def parse_custom_color(spec: str) -> ColorPalette | None:
         return None
     c1 = hex_to_rgb(parts[0])
     c2 = hex_to_rgb(parts[1]) if len(parts) == 2 else c1
-    dark = _mix_rgb(c1, (0, 0, 0), 0.45)
+    avg_bg = _mix_rgb(c1, c2, 0.5)
+    luma = 0.299 * avg_bg[0] + 0.587 * avg_bg[1] + 0.114 * avg_bg[2]
+    if luma > 180:
+        fg_s, fg_e = "#0F172A", "#1E293B"
+        dark = _mix_rgb(c1, (0, 0, 0), 0.22)
+    else:
+        fg_s, fg_e = "#FFFFFF", "#FFFFFF"
+        dark = _mix_rgb(c1, (0, 0, 0), 0.45)
     glow = _mix_rgb(c1, (255, 255, 255), 0.35)
     return ColorPalette(
         key=f"custom:{_rgb_to_hex(c1)}-{_rgb_to_hex(c2)}",
         label_en=f"Custom {_rgb_to_hex(c1)}",
         label_am=f"ብጁ {_rgb_to_hex(c1)}",
         emoji="🎨",
-        fg_start="#FFFFFF",
-        fg_end="#FFFFFF",
+        fg_start=fg_s,
+        fg_end=fg_e,
         bg_start=_rgb_to_hex(c1),
         bg_end=_rgb_to_hex(c2),
         outline=_rgb_to_hex(dark),

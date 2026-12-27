@@ -178,23 +178,48 @@ async def ask_support_ai(
         )
 
 
+def _split_translation_chunks(text: str, max_chars: int = 1600) -> list[str]:
+    """Split long announcements on paragraph/line/space boundaries without dropping content."""
+    if len(text) <= max_chars:
+        return [text]
+    chunks: list[str] = []
+    remaining = text
+    while remaining:
+        if len(remaining) <= max_chars:
+            chunks.append(remaining)
+            break
+        window = remaining[:max_chars]
+        cut = max(window.rfind("\n\n"), window.rfind("\n"), window.rfind(" "))
+        if cut < max_chars // 2:
+            cut = max_chars
+        part = remaining[:cut].rstrip()
+        if part:
+            chunks.append(part)
+        remaining = remaining[cut:].lstrip()
+    return chunks
+
+
 async def translate_text_ai(api_key: str, text: str, target_lang_name: str) -> str:
-    """Naturally translate a broadcast message into target_lang_name via Gemini (fallback: original)."""
+    """Naturally translate a full broadcast message into target_lang_name via Gemini (fallback: original)."""
     if not api_key or not text.strip():
         return text
-    prompt = (
-        f"Translate the following Telegram announcement naturally into everyday {target_lang_name}. "
-        f"If the message is already written naturally in {target_lang_name}, return it unchanged. "
-        "Keep emojis, @usernames, /commands, and links exact. Output ONLY the final message.\n\n"
-        f"{text[:1800]}"
-    )
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 600},
-    }
+    chunks = _split_translation_chunks(text, max_chars=1600)
+    translated_parts: list[str] = []
     try:
-        out = await _call_gemini_with_fallback(api_key, payload, timeout_sec=18.0)
-        return out or text
+        for chunk in chunks:
+            prompt = (
+                f"Translate the following Telegram announcement naturally into everyday {target_lang_name}. "
+                f"If the message is already written naturally in {target_lang_name}, return it unchanged. "
+                "Keep emojis, @usernames, /commands, and links exact. Output ONLY the final message.\n\n"
+                f"{chunk}"
+            )
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.3, "maxOutputTokens": 1200},
+            }
+            out = await _call_gemini_with_fallback(api_key, payload, timeout_sec=22.0)
+            translated_parts.append(out if out else chunk)
+        return "\n\n".join(translated_parts) if len(translated_parts) > 1 else translated_parts[0]
     except Exception as exc:
         logger.warning("Broadcast translate failed (%s): %s", target_lang_name, exc)
         return text

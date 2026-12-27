@@ -641,9 +641,12 @@ def _render_styled_canvas(
     fg_grad = _linear_gradient(w, h, fg1, fg2, horizontal=False)
 
     if flat_badge:
-        # Pure razor-sharp text centered cleanly on flat modern shape (exact match to recording!)
+        # Ensure readable foreground on fixed dark `stripe` card (e.g. when user picks White palette)
+        text_rgb = fg1
+        if style == "stripe" and (0.299 * fg1[0] + 0.587 * fg1[1] + 0.114 * fg1[2]) < 140:
+            text_rgb = (248, 250, 252)
         core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
-        canvas.alpha_composite(_colorize_mask(core_m, (*fg1, 255)))
+        canvas.alpha_composite(_colorize_mask(core_m, (*text_rgb, 255)))
         if template_fx:
             from .template_fx import apply_template_fx_pillow
 
@@ -830,6 +833,17 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         out.paste(base_rgba, (dx, 0))
         return out
+    if anim == "rgb":
+        # Pure-Pillow HSV hue cycle so Rainbow previews animate even without NumPy
+        alpha_ch = base_rgba.getchannel("A")
+        hsv = base_rgba.convert("RGB").convert("HSV")
+        h_ch, s_ch, v_ch = hsv.split()
+        shift = int(round(t * 255.0)) % 256
+        h_rot = h_ch.point(lambda val: (val + shift) % 256)
+        s_boost = s_ch.point(lambda val: max(val, 140) if val > 20 else val)
+        shifted = Image.merge("HSV", (h_rot, s_boost, v_ch)).convert("RGBA")
+        shifted.putalpha(alpha_ch)
+        return shifted
     if anim == "shimmer":
         out = base_rgba.copy()
         cx = int((-0.25 + t * 1.5) * w)
@@ -1225,23 +1239,38 @@ class EmojiRenderer:
     def render_preview(self, opts: RenderOptions) -> RenderResult:
         needs_repaint = opts.style == "adaptive"
         sticker_fmt = self.resolve_format(opts)
-        tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
+        if sticker_fmt == "animated" and opts.mode == "banner":
+            lines = _normalize_lines(opts.text, opts.lines, opts.uppercase, opts.lowercase)
+            palette = resolve_palette(opts.color)
+            tokens = _chunk_text_for_tgs(lines)
+            tiles_img = [
+                _render_styled_canvas(self.fonts, [tok], TILE_SIZE * 2, TILE_SIZE * 2, opts.style, palette, opts.font, template_fx=opts.template_fx).resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
+                for tok in tokens
+            ]
+            sheet = _compose_letters_preview(tiles_img)
+            cols = min(8, len(tiles_img))
+            rows = int(math.ceil(len(tiles_img) / cols))
+        else:
+            tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
         dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury") or bool(opts.template_fx)
 
-        if opts.animation != "none" and not needs_repaint:
+        if sticker_fmt != "static" and opts.animation != "none" and not needs_repaint:
             n_prev = 16
-            anim_frames = [
-                _apply_animation_frame_np(sheet, opts.animation, i, n_prev)
-                if (sticker_fmt == "video" and VIDEO_AVAILABLE)
-                else _apply_preview_anim_frame_pillow(sheet, opts.animation, i, n_prev)
-                for i in range(n_prev)
-            ]
+            # Downscale each frame immediately before retaining to keep peak RAM low on 256 MiB containers
+            target_size = None
             if sheet.width > 480:
                 ratio = 480.0 / sheet.width
-                anim_frames = [
-                    f.resize((480, max(54, int(sheet.height * ratio))), Image.Resampling.BILINEAR)
-                    for f in anim_frames
-                ]
+                target_size = (480, max(54, int(sheet.height * ratio)))
+            anim_frames: list[Image.Image] = []
+            for i in range(n_prev):
+                fr = (
+                    _apply_animation_frame_np(sheet, opts.animation, i, n_prev)
+                    if (sticker_fmt == "video" and VIDEO_AVAILABLE)
+                    else _apply_preview_anim_frame_pillow(sheet, opts.animation, i, n_prev)
+                )
+                if target_size is not None:
+                    fr = fr.resize(target_size, Image.Resampling.BILINEAR)
+                anim_frames.append(fr)
             pm = _make_gif_preview_media(anim_frames, step=1, dark_bg=dark_bg)
             return RenderResult(
                 tiles=[],
@@ -1329,6 +1358,7 @@ class EmojiRenderer:
                     animation=opts.animation,
                     needs_repainting=needs_repaint,
                     template_fx=opts.template_fx,
+                    already_shaped=True,
                 )
                 rendered.append(RenderedEmoji(f"anim_{idx + 1:03d}.tgs", tgs_bytes, "animated", opts.emoji_alt, tok))
                 if on_progress:

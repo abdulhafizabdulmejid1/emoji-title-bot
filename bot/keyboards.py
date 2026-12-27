@@ -111,6 +111,16 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                 InlineKeyboardButton(text=edit_txt, callback_data="ask:text"),
                 InlineKeyboardButton(text=create_txt, callback_data="act:build"),
             ],
+            [
+                InlineKeyboardButton(text=tr(lang, "btn_tiles"), callback_data="pick:tiles"),
+                InlineKeyboardButton(text=tr(lang, "btn_append_pack"), callback_data="pick:append"),
+                InlineKeyboardButton(
+                    text={"tgs": "⚡ TGS", "video": "🎞 WEBM", "static": "🖼 PNG"}.get(opts.fmt, "🎞 Format")
+                    if lang != "am"
+                    else {"tgs": "⚡ ተንቀሳቃሽ", "video": "🎞 ቪዲዮ", "static": "🖼 ምስል"}.get(opts.fmt, "🎞 አይነት"),
+                    callback_data="pick:fmt",
+                ),
+            ],
         ]
     )
 

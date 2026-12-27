@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import time
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -128,7 +129,11 @@ class Database:
     async def ensure_user(self, user_id: int) -> UserPrefs:
         now = int(time.time())
         await self.conn.execute(
-            "INSERT OR IGNORE INTO users (user_id, lang, created_at) VALUES (?, ?, ?)",
+            """
+            INSERT OR IGNORE INTO users
+                (user_id, lang, default_style, default_color, default_font, default_fmt, default_anim, created_at)
+            VALUES (?, ?, 'pill', 'diamond', 'bold', 'tgs', 'shimmer', ?)
+            """,
             (user_id, self.default_lang, now),
         )
         await self.conn.commit()
@@ -180,6 +185,25 @@ class Database:
         valid = set(RenderOptions.__dataclass_fields__.keys())
         return RenderOptions(**{k: v for k, v in data.items() if k in valid})
 
+    @staticmethod
+    def _virt_pack_id(short_name: str) -> int:
+        return -(int(zlib.crc32(short_name.encode("utf-8")) & 0x3FFFFFFF) + 1)
+
+    @classmethod
+    def _dict_to_pack(cls, user_id: int, short_name: str, data: dict[str, Any]) -> PackRecord:
+        return PackRecord(
+            id=cls._virt_pack_id(short_name),
+            user_id=int(user_id),
+            short_name=short_name,
+            title=str(data.get("title") or short_name),
+            sticker_format=str(data.get("sticker_format") or "static"),
+            emoji_count=int(data.get("emoji_count") or 0),
+            created_at=int(data.get("created_at") or 0),
+            source=str(data.get("source") or "imported"),
+            needs_repainting=bool(data.get("needs_repainting", False)),
+            emoji_items=data.get("emoji_items") if isinstance(data.get("emoji_items"), list) else [],
+        )
+
     async def record_pack(
         self,
         user_id: int,
@@ -192,19 +216,46 @@ class Database:
         emoji_items: list[dict[str, Any]] | None = None,
     ) -> None:
         await self.ensure_user(user_id)
+        cur = await self.conn.execute(
+            "SELECT user_id, source FROM packs WHERE short_name = ?",
+            (short_name,),
+        )
+        existing = await cur.fetchone()
+        if existing is not None and int(existing["user_id"]) != int(user_id):
+            # Never steal another user's pack ownership — keep a per-user imported association in meta store!
+            async with self._meta_lock:
+                meta = await self._load_meta()
+                imp_map = meta.setdefault("imported_packs", {})
+                u_map = imp_map.setdefault(str(int(user_id)), {})
+                prev = u_map.get(short_name) or {}
+                eff_src = prev.get("source") if (source == "imported" and prev.get("source") in ("created", "merged", "sticker")) else source
+                u_map[short_name] = {
+                    "title": title,
+                    "sticker_format": sticker_format,
+                    "emoji_count": int(emoji_count),
+                    "source": eff_src,
+                    "needs_repainting": bool(needs_repainting),
+                    "emoji_items": emoji_items or [],
+                    "created_at": int(time.time()),
+                }
+                await self._save_meta(meta)
+            return
+        if existing is not None and source == "imported" and str(existing["source"]) in ("created", "merged", "sticker"):
+            # Preserve creator management rights when a user re-imports their own pack
+            source = str(existing["source"])
         items_json = json.dumps(emoji_items or [], ensure_ascii=False)
         await self.conn.execute(
             """
             INSERT INTO packs (user_id, short_name, title, sticker_format, emoji_count, source, needs_repainting, emoji_items_json, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(short_name) DO UPDATE SET
-                user_id = excluded.user_id,
                 emoji_count = excluded.emoji_count,
                 title = excluded.title,
                 sticker_format = excluded.sticker_format,
                 source = excluded.source,
                 needs_repainting = excluded.needs_repainting,
                 emoji_items_json = excluded.emoji_items_json
+            WHERE packs.user_id = excluded.user_id
             """,
             (
                 user_id,
@@ -243,9 +294,24 @@ class Database:
             "SELECT * FROM packs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
             (user_id, limit),
         )
-        return [self._row_to_pack(r) for r in await cur.fetchall()]
+        packs = [self._row_to_pack(r) for r in await cur.fetchall()]
+        meta = await self._load_meta()
+        u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id))) or {}
+        seen = {p.short_name for p in packs}
+        for sname, data in u_imp.items():
+            if sname not in seen and isinstance(data, dict):
+                packs.append(self._dict_to_pack(user_id, sname, data))
+        packs.sort(key=lambda p: p.created_at, reverse=True)
+        return packs[:limit]
 
     async def get_pack_by_id(self, user_id: int, pack_id: int) -> PackRecord | None:
+        if int(pack_id) < 0:
+            meta = await self._load_meta()
+            u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id))) or {}
+            for sname, data in u_imp.items():
+                if self._virt_pack_id(sname) == int(pack_id) and isinstance(data, dict):
+                    return self._dict_to_pack(user_id, sname, data)
+            return None
         cur = await self.conn.execute("SELECT * FROM packs WHERE id = ? AND user_id = ?", (pack_id, user_id))
         r = await cur.fetchone()
         return self._row_to_pack(r) if r else None
@@ -256,9 +322,23 @@ class Database:
             (short_name, user_id),
         )
         r = await cur.fetchone()
-        return self._row_to_pack(r) if r else None
+        if r:
+            return self._row_to_pack(r)
+        meta = await self._load_meta()
+        data = ((meta.get("imported_packs") or {}).get(str(int(user_id))) or {}).get(short_name)
+        return self._dict_to_pack(user_id, short_name, data) if isinstance(data, dict) else None
 
     async def delete_pack(self, user_id: int, pack_id: int) -> PackRecord | None:
+        if int(pack_id) < 0:
+            async with self._meta_lock:
+                meta = await self._load_meta()
+                u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id))) or {}
+                for sname in list(u_imp.keys()):
+                    if self._virt_pack_id(sname) == int(pack_id):
+                        data = u_imp.pop(sname)
+                        await self._save_meta(meta)
+                        return self._dict_to_pack(user_id, sname, data) if isinstance(data, dict) else None
+            return None
         pack = await self.get_pack_by_id(user_id, pack_id)
         if not pack:
             return None
@@ -325,6 +405,34 @@ class Database:
         st = (meta.get("rewards") or {}).get(str(int(user_id))) or {}
         return max(0, int(st.get("no_wm_used") or 0)), str(st.get("custom_brand") or "")
 
+    async def reserve_no_wm_credit(self, user_id: int, invite_count: int, min_invites: int = 5) -> tuple[bool, int]:
+        if invite_count < min_invites:
+            return False, 0
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.setdefault(k, {})
+            used = max(0, int(st.get("no_wm_used") or 0))
+            if used >= invite_count:
+                return False, 0
+            st["no_wm_used"] = used + 1
+            await self._save_meta(meta)
+            return True, max(0, invite_count - (used + 1))
+
+    async def release_no_wm_credit(self, user_id: int) -> None:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.get(k)
+            if not st:
+                return
+            used = max(0, int(st.get("no_wm_used") or 0))
+            if used > 0:
+                st["no_wm_used"] = used - 1
+                await self._save_meta(meta)
+
     async def consume_no_wm_credit(self, user_id: int) -> int:
         async with self._meta_lock:
             meta = await self._load_meta()
@@ -335,6 +443,10 @@ class Database:
             st["no_wm_used"] = used
             await self._save_meta(meta)
             return used
+
+    async def total_referrals(self) -> int:
+        meta = await self._load_meta()
+        return len(meta.get("refs", {}))
 
     async def set_custom_brand(self, user_id: int, brand: str) -> None:
         async with self._meta_lock:
@@ -423,16 +535,33 @@ class SupabaseDatabase:
             if resp.status >= 400:
                 body = (await resp.text())[:240]
                 raise RuntimeError(f"Supabase health check failed (HTTP {resp.status}): {body}")
-        # Auto-detect dedicated atomic public.referrals table if the user created it
-        try:
-            async with self._session.get(
-                f"{self._rest}/referrals",
-                headers=self._headers(),
-                params={"select": "new_user_id", "limit": "1"},
-            ) as r_ref:
-                self._has_referrals_table = r_ref.status == 200
-        except Exception:
-            self._has_referrals_table = False
+        # Auto-detect dedicated atomic public.referrals table.
+        # Only fall back to legacy metadata when Postgres explicitly reports the table is absent (404 / PGRST205 / 42P01).
+        self._has_referrals_table = False
+        last_ref_err: Exception | None = None
+        for attempt in range(1, 4):
+            try:
+                async with self._session.get(
+                    f"{self._rest}/referrals",
+                    headers=self._headers(),
+                    params={"select": "new_user_id", "limit": "1"},
+                ) as r_ref:
+                    if r_ref.status == 200:
+                        self._has_referrals_table = True
+                        last_ref_err = None
+                        break
+                    body = (await r_ref.text())[:240]
+                    if r_ref.status == 404 or "PGRST205" in body or "42P01" in body:
+                        self._has_referrals_table = False
+                        last_ref_err = None
+                        break
+                    last_ref_err = RuntimeError(f"Supabase referrals probe HTTP {r_ref.status}: {body}")
+            except Exception as exc:
+                last_ref_err = exc
+            if attempt < 3:
+                await asyncio.sleep(1.0 * attempt)
+        if last_ref_err is not None:
+            raise RuntimeError(f"Could not determine Supabase referrals store after retries: {last_ref_err}") from last_ref_err
         logger.info(
             "Connected to Supabase Postgres (%s, referrals_table=%s)",
             self.url,
@@ -607,10 +736,52 @@ class SupabaseDatabase:
         emoji_items: list[dict[str, Any]] | None = None,
     ) -> None:
         await self.ensure_user(user_id)
+        existing_rows, _ = await self._req(
+            "GET",
+            "packs",
+            params={"short_name": f"eq.{short_name}", "select": "user_id,source", "limit": "1"},
+        )
+        if existing_rows and int(existing_rows[0]["user_id"]) != int(user_id):
+            # Never steal another user's pack ownership — keep per-user imported association in meta store!
+            async with self._meta_lock:
+                meta = await self._load_meta()
+                imp_map = meta.setdefault("imported_packs", {})
+                u_map = imp_map.setdefault(str(int(user_id)), {})
+                prev = u_map.get(short_name) or {}
+                eff_src = prev.get("source") if (source == "imported" and prev.get("source") in ("created", "merged", "sticker")) else source
+                u_map[short_name] = {
+                    "title": title,
+                    "sticker_format": sticker_format,
+                    "emoji_count": int(emoji_count),
+                    "source": eff_src,
+                    "needs_repainting": bool(needs_repainting),
+                    "emoji_items": emoji_items or [],
+                    "created_at": int(time.time()),
+                }
+                await self._save_meta(meta)
+            return
+        if existing_rows:
+            cur_src = str(existing_rows[0].get("source") or "created")
+            if source == "imported" and cur_src in ("created", "merged", "sticker"):
+                source = cur_src
+            await self._req(
+                "PATCH",
+                "packs",
+                params={"short_name": f"eq.{short_name}", "user_id": f"eq.{int(user_id)}"},
+                json_body={
+                    "title": title,
+                    "sticker_format": sticker_format,
+                    "emoji_count": int(emoji_count),
+                    "source": source,
+                    "needs_repainting": bool(needs_repainting),
+                    "emoji_items_json": json.dumps(emoji_items or [], ensure_ascii=False),
+                },
+                extra_headers={"Prefer": "return=minimal"},
+            )
+            return
         await self._req(
             "POST",
             "packs",
-            params={"on_conflict": "short_name"},
             json_body={
                 "user_id": int(user_id),
                 "short_name": short_name,
@@ -622,7 +793,7 @@ class SupabaseDatabase:
                 "emoji_items_json": json.dumps(emoji_items or [], ensure_ascii=False),
                 "created_at": int(time.time()),
             },
-            extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+            extra_headers={"Prefer": "return=minimal"},
         )
 
     async def update_pack_count(
@@ -653,9 +824,24 @@ class SupabaseDatabase:
                 "limit": str(int(limit)),
             },
         )
-        return [self._row_to_pack(r) for r in (rows or [])]
+        packs = [self._row_to_pack(r) for r in (rows or [])]
+        meta = await self._load_meta()
+        u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id))) or {}
+        seen = {p.short_name for p in packs}
+        for sname, data in u_imp.items():
+            if sname not in seen and isinstance(data, dict):
+                packs.append(Database._dict_to_pack(user_id, sname, data))
+        packs.sort(key=lambda p: p.created_at, reverse=True)
+        return packs[:limit]
 
     async def get_pack_by_id(self, user_id: int, pack_id: int) -> PackRecord | None:
+        if int(pack_id) < 0:
+            meta = await self._load_meta()
+            u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id))) or {}
+            for sname, data in u_imp.items():
+                if Database._virt_pack_id(sname) == int(pack_id) and isinstance(data, dict):
+                    return Database._dict_to_pack(user_id, sname, data)
+            return None
         rows, _ = await self._req(
             "GET",
             "packs",
@@ -679,9 +865,23 @@ class SupabaseDatabase:
                 "limit": "1",
             },
         )
-        return self._row_to_pack(rows[0]) if rows else None
+        if rows:
+            return self._row_to_pack(rows[0])
+        meta = await self._load_meta()
+        data = ((meta.get("imported_packs") or {}).get(str(int(user_id))) or {}).get(short_name)
+        return Database._dict_to_pack(user_id, short_name, data) if isinstance(data, dict) else None
 
     async def delete_pack(self, user_id: int, pack_id: int) -> PackRecord | None:
+        if int(pack_id) < 0:
+            async with self._meta_lock:
+                meta = await self._load_meta()
+                u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id))) or {}
+                for sname in list(u_imp.keys()):
+                    if Database._virt_pack_id(sname) == int(pack_id):
+                        data = u_imp.pop(sname)
+                        await self._save_meta(meta)
+                        return Database._dict_to_pack(user_id, sname, data) if isinstance(data, dict) else None
+            return None
         pack = await self.get_pack_by_id(user_id, pack_id)
         if not pack:
             return None
@@ -703,15 +903,27 @@ class SupabaseDatabase:
         u_range = u_headers.get("Content-Range", "*/0")
         users = int(u_range.split("/")[-1]) if "/" in u_range and u_range.split("/")[-1].isdigit() else 0
 
-        rows, p_headers = await self._req(
-            "GET",
-            "packs",
-            params={"select": "emoji_count"},
-            extra_headers={"Prefer": "count=exact"},
-        )
-        p_range = p_headers.get("Content-Range", "*/0")
-        packs = int(p_range.split("/")[-1]) if "/" in p_range and p_range.split("/")[-1].isdigit() else len(rows or [])
-        emojis = sum(int(r.get("emoji_count") or 0) for r in (rows or []))
+        packs = 0
+        emojis = 0
+        page_size = 1000
+        offset = 0
+        while True:
+            rows, _ = await self._req(
+                "GET",
+                "packs",
+                params={
+                    "select": "emoji_count",
+                    "order": "id.asc",
+                    "limit": str(page_size),
+                    "offset": str(offset),
+                },
+            )
+            batch = rows or []
+            packs += len(batch)
+            emojis += sum(int(r.get("emoji_count") or 0) for r in batch)
+            if len(batch) < page_size:
+                break
+            offset += page_size
         return users, packs, emojis
 
     async def _load_meta(self) -> dict[str, Any]:
@@ -803,6 +1015,34 @@ class SupabaseDatabase:
         st = (meta.get("rewards") or {}).get(str(int(user_id))) or {}
         return max(0, int(st.get("no_wm_used") or 0)), str(st.get("custom_brand") or "")
 
+    async def reserve_no_wm_credit(self, user_id: int, invite_count: int, min_invites: int = 5) -> tuple[bool, int]:
+        if invite_count < min_invites:
+            return False, 0
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.setdefault(k, {})
+            used = max(0, int(st.get("no_wm_used") or 0))
+            if used >= invite_count:
+                return False, 0
+            st["no_wm_used"] = used + 1
+            await self._save_meta(meta)
+            return True, max(0, invite_count - (used + 1))
+
+    async def release_no_wm_credit(self, user_id: int) -> None:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            rewards = meta.setdefault("rewards", {})
+            k = str(int(user_id))
+            st = rewards.get(k)
+            if not st:
+                return
+            used = max(0, int(st.get("no_wm_used") or 0))
+            if used > 0:
+                st["no_wm_used"] = used - 1
+                await self._save_meta(meta)
+
     async def consume_no_wm_credit(self, user_id: int) -> int:
         async with self._meta_lock:
             meta = await self._load_meta()
@@ -813,6 +1053,19 @@ class SupabaseDatabase:
             st["no_wm_used"] = used
             await self._save_meta(meta)
             return used
+
+    async def total_referrals(self) -> int:
+        if self._has_referrals_table:
+            _, hdrs = await self._req(
+                "GET",
+                "referrals",
+                params={"select": "new_user_id"},
+                extra_headers={"Prefer": "count=exact", "Range": "0-0"},
+            )
+            rng = hdrs.get("Content-Range", "*/0")
+            return int(rng.split("/")[-1]) if "/" in rng and rng.split("/")[-1].isdigit() else 0
+        meta = await self._load_meta()
+        return len(meta.get("refs", {}))
 
     async def set_custom_brand(self, user_id: int, brand: str) -> None:
         async with self._meta_lock:

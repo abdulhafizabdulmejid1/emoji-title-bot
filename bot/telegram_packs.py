@@ -352,25 +352,45 @@ async def upload_new_emoji_pack(
         if on_progress and (uploaded % 5 == 0 or uploaded == len(tiles)):
             await on_progress(uploaded, len(tiles))
 
+    # Confirm after upload succeeded without losing the created pack if the read briefly fails
     if sticker_type == "custom_emoji":
-        confirmed = await fetch_custom_emoji_pack(bot, short_name)
-        return confirmed.short_name, len(confirmed.items), confirmed.items
+        try:
+            confirmed = await fetch_custom_emoji_pack(bot, short_name)
+            return confirmed.short_name, len(confirmed.items), confirmed.items
+        except Exception as exc:
+            logger.warning("Post-upload confirmation failed for %s (keeping pack record): %s", short_name, exc)
+            fallback_items = [
+                CustomEmojiInfo(
+                    custom_emoji_id="",
+                    file_id="",
+                    file_unique_id="",
+                    emoji=t.alt or "💎",
+                    sticker_format=t.sticker_format,
+                    needs_repainting=needs_repainting,
+                    source_pack=short_name,
+                )
+                for t in tiles[:uploaded]
+            ]
+            return short_name, uploaded, fallback_items
 
-    # Confirm regular sticker set via getStickerSet
-    ss = await _retry_on_flood(lambda: bot.get_sticker_set(short_name))
-    items = [
-        CustomEmojiInfo(
-            custom_emoji_id="",
-            file_id=str(getattr(st, "file_id", "")),
-            file_unique_id=str(getattr(st, "file_unique_id", "")),
-            emoji=str(getattr(st, "emoji", None) or "💎"),
-            sticker_format=_sticker_format_of(st),
-            needs_repainting=False,
-            source_pack=ss.name,
-        )
-        for st in (getattr(ss, "stickers", []) or [])
-    ]
-    return ss.name, len(items), items
+    try:
+        ss = await _retry_on_flood(lambda: bot.get_sticker_set(short_name))
+        items = [
+            CustomEmojiInfo(
+                custom_emoji_id="",
+                file_id=str(getattr(st, "file_id", "")),
+                file_unique_id=str(getattr(st, "file_unique_id", "")),
+                emoji=str(getattr(st, "emoji", None) or "💎"),
+                sticker_format=_sticker_format_of(st),
+                needs_repainting=False,
+                source_pack=ss.name,
+            )
+            for st in (getattr(ss, "stickers", []) or [])
+        ]
+        return ss.name, len(items), items
+    except Exception as exc:
+        logger.warning("Post-upload sticker confirmation failed for %s (keeping pack record): %s", short_name, exc)
+        return short_name, uploaded, []
 
 
 async def append_tiles_to_pack(
@@ -410,8 +430,12 @@ async def append_tiles_to_pack(
         if on_progress and (added % 3 == 0 or added == len(tiles)):
             await on_progress(added, len(tiles))
 
-    confirmed = await fetch_custom_emoji_pack(bot, short_name)
-    return added, len(confirmed.items), False, confirmed.items
+    try:
+        confirmed = await fetch_custom_emoji_pack(bot, short_name)
+        return added, len(confirmed.items), False, confirmed.items
+    except Exception as exc:
+        logger.warning("Post-append confirmation failed for %s (keeping updated count): %s", short_name, exc)
+        return added, current_count + added, False, []
 
 
 async def merge_emoji_packs(
@@ -455,6 +479,14 @@ async def merge_emoji_packs(
     if not chosen:
         raise ValueError("No custom emojis found to merge.")
 
+    repaint_modes = {bool(it.needs_repainting) for it in chosen}
+    if len(repaint_modes) > 1:
+        raise ValueError(
+            "Cannot merge adaptive-color (needs_repainting) emojis with fixed-color emojis in one pack. "
+            "Merge adaptive packs separately so their dynamic color behavior is preserved."
+        )
+    all_repaint = next(iter(repaint_modes))
+
     tiles: list[RenderedEmoji] = []
     total = len(chosen)
     for idx, item in enumerate(chosen):
@@ -474,7 +506,6 @@ async def merge_emoji_packs(
         if on_progress and ((idx + 1) % 5 == 0 or idx + 1 == total):
             await on_progress(idx + 1, total, "downloading")
 
-    all_repaint = all(p.needs_repainting for p in fetched_packs)
     merged_short_name, confirmed_count, new_items = await upload_new_emoji_pack(
         bot=bot,
         user_id=user_id,

@@ -405,19 +405,21 @@ def build_tgs_fx_layers(
         ]
 
     if fx in ("vip_crown", "king_tiara"):
+        # Lottie draws index 0 on top -> foreground gem first, crown behind
         w_half = 66 if fx == "king_tiara" else 56
         top_pts = [
             [-w_half, -126], [-w_half - 6, -182], [-w_half * 0.35, -152],
             [0, -198 if fx == "king_tiara" else -190],
             [w_half * 0.35, -152], [w_half + 6, -182], [w_half, -126],
         ]
-        layers.append(_poly_layer(ind, "crown", top_pts, gold, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold_edge, stroke_w=5))
-        ind += 1
         layers.append(_circle_layer(ind, "gem", [0, -150], 18, (255, 60, 90) if fx == "king_tiara" else hi, p_ks, s_ks, r_ks, o_ks, op))
-    elif fx == "live_dot":
-        layers.append(_circle_layer(ind, "live_halo", [-172, 0], 42, (255, 80, 80), p_ks, s_ks, r_ks, o_ks, op))
         ind += 1
+        layers.append(_poly_layer(ind, "crown", top_pts, gold, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold_edge, stroke_w=5))
+    elif fx == "live_dot":
+        # Foreground white core first, red halo behind
         layers.append(_circle_layer(ind, "live_core", [-172, 0], 22, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_circle_layer(ind, "live_halo", [-172, 0], 42, (255, 80, 80), p_ks, s_ks, r_ks, o_ks, op))
     elif fx == "bolt_flash":
         b1 = [[-168, -42], [-194, 4], [-174, 4], [-182, 42], [-152, -4], [-172, -4]]
         b2 = [[172, -42], [146, 4], [166, 4], [158, 42], [188, -4], [168, -4]]
@@ -425,12 +427,13 @@ def build_tgs_fx_layers(
         ind += 1
         layers.append(_poly_layer(ind, "bolt_r", b2, gold, p_ks, s_ks, r_ks, o_ks, op))
     elif fx == "verified_seal":
-        layers.append(_circle_layer(ind, "v_rim", [170, -128], 66, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        # Foreground checkmark -> blue badge -> white rim behind
+        chk = [[155, -128], [165, -118], [186, -140], [182, -144], [165, -126], [159, -132]]
+        layers.append(_poly_layer(ind, "v_chk", chk, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
         ind += 1
         layers.append(_circle_layer(ind, "v_bg", [170, -128], 54, (37, 150, 255), p_ks, s_ks, r_ks, o_ks, op))
         ind += 1
-        chk = [[155, -128], [165, -118], [186, -140], [182, -144], [165, -126], [159, -132]]
-        layers.append(_poly_layer(ind, "v_chk", chk, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        layers.append(_circle_layer(ind, "v_rim", [170, -128], 66, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
     elif fx in ("diamond_crest", "aurora_ribbon", "limited_seal"):
         dm = [[0, -176], [28, -146], [0, -116], [-28, -146]]
         layers.append(_poly_layer(ind, "crest", dm, gold if fx == "limited_seal" else hi, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=(255, 255, 255), stroke_w=4))

@@ -125,64 +125,120 @@ def _extract_text_contours(
     box_w: float,
     box_h: float,
     decimals: int = 1,
+    already_shaped: bool = False,
 ) -> list[dict[str, Any]]:
-    """Extract centered, Y-flipped Lottie contours for text (supports Latin, digits, symbols, Ethiopic)."""
+    """Extract centered, Y-flipped Lottie contours for text (supports Latin, digits, symbols, Ethiopic, RTL, Indic)."""
+    import unicodedata
+
     if not text:
         text = "?"
-    text = shape_for_render(text)
+    if not already_shaped:
+        text = shape_for_render(text)
 
+    # Try HarfBuzz shaping for complex scripts (e.g. Devanagari/Hindi) when uharfbuzz is available
+    hb_used = False
     raw_contours: list[dict[str, Any]] = []
     pen_x = 0.0
     min_x, max_x = 1e9, -1e9
     min_y, max_y = 1e9, -1e9
 
-    for ch in text:
-        if ch == " ":
-            pen_x += 340.0
-            continue
-        pil_font = fonts.font_for_char(ch, font_key, 64)
-        fpath = getattr(pil_font, "path", None)
-        if not fpath or not Path(fpath).exists():
-            continue
+    needs_hb = any(0x0900 <= ord(ch) <= 0x0DFF for ch in text)
+    if needs_hb:
         try:
-            tt = _load_ttfont(str(fpath))
-            cmap = tt.getBestCmap() or {}
-            gname = cmap.get(ord(ch))
-            if not gname:
-                # Try fallback bold/symbol font before skipping
-                alt = fonts.resolve_symbol_path() or fonts.resolve_preset_path("bold")
-                if alt and alt.exists():
-                    tt = _load_ttfont(str(alt))
-                    cmap = tt.getBestCmap() or {}
-                    gname = cmap.get(ord(ch))
-            if not gname:
-                continue
+            import uharfbuzz as hb  # type: ignore[import-not-found]
 
-            upm = float(tt["head"].unitsPerEm or 1000)
-            scale_norm = 1000.0 / upm
-            gset = tt.getGlyphSet()
-            pen = _LottiePathPen(gset)
-            gset[gname].draw(pen)
-            adv = float(tt["hmtx"][gname][0]) * scale_norm
-
-            for c in pen.contours:
-                nv, ni, no = [], [], []
-                for vx, vy in c["v"]:
-                    x = vx * scale_norm + pen_x
-                    y = -vy * scale_norm  # Flip font Y-up -> Lottie Y-down
-                    min_x = min(min_x, x)
-                    max_x = max(max_x, x)
-                    min_y = min(min_y, y)
-                    max_y = max(max_y, y)
-                    nv.append([x, y])
-                for ix, iy in c["i"]:
-                    ni.append([ix * scale_norm, -iy * scale_norm])
-                for ox, oy in c["o"]:
-                    no.append([ox * scale_norm, -oy * scale_norm])
-                raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
-            pen_x += max(adv, 180.0)
+            sample_pf = fonts.font_for_char(text[0], font_key, 64)
+            fpath = getattr(sample_pf, "path", None)
+            if fpath and Path(fpath).exists():
+                tt = _load_ttfont(str(fpath))
+                upm = float(tt["head"].unitsPerEm or 1000)
+                scale_norm = 1000.0 / upm
+                blob = hb.Blob.from_file_path(str(fpath))
+                face = hb.Face(blob)
+                hb_font = hb.Font(face)
+                buf = hb.Buffer()
+                buf.add_str(text)
+                buf.guess_segment_properties()
+                hb.shape(hb_font, buf)
+                glyph_order = tt.getGlyphOrder()
+                gset = tt.getGlyphSet()
+                for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+                    gid = info.codepoint
+                    if gid < len(glyph_order):
+                        gname = glyph_order[gid]
+                        pen = _LottiePathPen(gset)
+                        gset[gname].draw(pen)
+                        ox = pos.x_offset * scale_norm
+                        oy = pos.y_offset * scale_norm
+                        for c in pen.contours:
+                            nv, ni, no = [], [], []
+                            for vx, vy in c["v"]:
+                                x = vx * scale_norm + pen_x + ox
+                                y = -(vy * scale_norm + oy)
+                                min_x = min(min_x, x)
+                                max_x = max(max_x, x)
+                                min_y = min(min_y, y)
+                                max_y = max(max_y, y)
+                                nv.append([x, y])
+                            for ix, iy in c["i"]:
+                                ni.append([ix * scale_norm, -iy * scale_norm])
+                            for ox_v, oy_v in c["o"]:
+                                no.append([ox_v * scale_norm, -oy_v * scale_norm])
+                            raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
+                    pen_x += pos.x_advance * scale_norm
+                hb_used = bool(raw_contours)
         except Exception:
-            pen_x += 300.0
+            hb_used = False
+
+    if not hb_used:
+        for ch in text:
+            if ch == " ":
+                pen_x += 340.0
+                continue
+            is_mark = unicodedata.category(ch) in ("Mn", "Mc", "Me")
+            pil_font = fonts.font_for_char(ch, font_key, 64)
+            fpath = getattr(pil_font, "path", None)
+            if not fpath or not Path(fpath).exists():
+                continue
+            try:
+                tt = _load_ttfont(str(fpath))
+                cmap = tt.getBestCmap() or {}
+                gname = cmap.get(ord(ch))
+                if not gname:
+                    # Try fallback bold/symbol font before skipping
+                    alt = fonts.resolve_symbol_path() or fonts.resolve_preset_path("bold")
+                    if alt and alt.exists():
+                        tt = _load_ttfont(str(alt))
+                        cmap = tt.getBestCmap() or {}
+                        gname = cmap.get(ord(ch))
+                if not gname:
+                    continue
+
+                upm = float(tt["head"].unitsPerEm or 1000)
+                scale_norm = 1000.0 / upm
+                gset = tt.getGlyphSet()
+                pen = _LottiePathPen(gset)
+                gset[gname].draw(pen)
+                adv = float(tt["hmtx"][gname][0]) * scale_norm
+
+                for c in pen.contours:
+                    nv, ni, no = [], [], []
+                    for vx, vy in c["v"]:
+                        x = vx * scale_norm + pen_x
+                        y = -vy * scale_norm  # Flip font Y-up -> Lottie Y-down
+                        min_x = min(min_x, x)
+                        max_x = max(max_x, x)
+                        min_y = min(min_y, y)
+                        max_y = max(max_y, y)
+                        nv.append([x, y])
+                    for ix, iy in c["i"]:
+                        ni.append([ix * scale_norm, -iy * scale_norm])
+                    for ox, oy in c["o"]:
+                        no.append([ox * scale_norm, -oy * scale_norm])
+                    raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
+                pen_x += max(adv, 0.0) if is_mark else max(adv, 180.0)
+            except Exception:
+                pen_x += 0.0 if is_mark else 300.0
 
     if not raw_contours:
         return []
@@ -598,11 +654,12 @@ def render_tgs_emoji(
     animation: str = "shimmer",
     needs_repainting: bool = False,
     template_fx: str = "",
+    already_shaped: bool = False,
 ) -> bytes:
     """Render a Telegram-compliant 512x512 60fps gzipped Lottie (.tgs) custom emoji for text/glyph."""
     for decimals, include_sparkles in ((1, True), (1, False), (0, False)):
         raw_bytes = _build_tgs_bytes(
-            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles, template_fx
+            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles, template_fx, already_shaped=already_shaped
         )
         if len(raw_bytes) <= MAX_TGS_BYTES:
             try:
@@ -611,7 +668,7 @@ def render_tgs_emoji(
             except ValueError:
                 continue
     # Final safety net: minimal single-layer fallback guarantees Telegram never rejects an oversized .tgs
-    safe = _build_tgs_bytes(fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False, "")
+    safe = _build_tgs_bytes(fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False, "", already_shaped=already_shaped)
     if len(safe) <= MAX_TGS_BYTES:
         return safe
     return raw_bytes
@@ -628,6 +685,7 @@ def _build_tgs_bytes(
     decimals: int,
     include_sparkles: bool,
     template_fx: str = "",
+    already_shaped: bool = False,
 ) -> bytes:
     has_bg = style in (
         "pill", "rounded", "square", "ticket", "ribbon",
@@ -636,7 +694,7 @@ def _build_tgs_bytes(
     )
     text_box_w = 320.0 if has_bg else 360.0
     text_box_h = 220.0 if has_bg else 350.0
-    contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals)
+    contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals, already_shaped=already_shaped)
     if not contours:
         # Clean diamond fallback vector if a character has no vector outline in any font
         r = 120.0

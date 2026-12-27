@@ -12,6 +12,8 @@ from __future__ import annotations
 import asyncio
 import html
 import logging
+import secrets
+import time
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
@@ -70,7 +72,8 @@ async def forward_escalation_to_admins(
         return
     targets = set(settings.admin_ids)
     try:
-        targets.update(await db.get_admin_chat_ids())
+        stored = await db.get_admin_chat_ids()
+        targets.update(aid for aid in stored if aid in settings.admin_ids)
     except Exception:
         pass
     if not targets:
@@ -95,8 +98,7 @@ async def forward_escalation_to_admins(
 async def _format_stats_text(db: Database, main_bot_username: str) -> str:
     users, packs, emojis = await db.stats()
     breakdown = await db.lang_breakdown()
-    top_refs = await db.top_referrers(limit=50)
-    total_refs = sum(c for _, c in top_refs)
+    total_refs = await db.total_referrals()
 
     lang_lines = "\n".join(
         f"• {lang_label(lg)}: <b>{cnt}</b>" for lg, cnt in breakdown
@@ -120,14 +122,14 @@ def build_admin_router(
     router = Router(name="admin_panel_bot")
     # admin_id -> "raw" | "ai"
     bc_state: dict[int, str] = {}
-    # admin_id -> {"mode": str, "text": str, "photo_id": str | None}
+    # admin_id -> {"id": str, "mode": str, "text": str, "photo_id": str | None, "ts": float}
     bc_pending: dict[int, dict[str, object]] = {}
 
-    def _bc_confirm_kb() -> InlineKeyboardMarkup:
+    def _bc_confirm_kb(bc_id: str) -> InlineKeyboardMarkup:
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [
-                    InlineKeyboardButton(text="✅ Send Now", callback_data="adm:bcsend"),
+                    InlineKeyboardButton(text="✅ Send Now", callback_data=f"adm:bcsend:{bc_id}"),
                     InlineKeyboardButton(text="❌ Cancel", callback_data="adm:menu"),
                 ]
             ]
@@ -228,10 +230,9 @@ def build_admin_router(
         if not mode:
             await message.answer("Use /admin to open the control panel.", reply_markup=_admin_menu_kb())
             return
-        import time as _t
-
         users = await db.list_all_users()
-        bc_pending[uid] = {"mode": mode, "text": text, "photo_id": photo_id, "ts": _t.time()}
+        bc_id = secrets.token_hex(4)
+        bc_pending[uid] = {"id": bc_id, "mode": mode, "text": text, "photo_id": photo_id, "ts": time.time()}
         mode_lbl = "🌍 AI Auto-Translate" if mode == "ai" else "📢 Original"
         kind_lbl = "🖼 Photo + Caption" if photo_id else "📝 Text"
         preview = html.escape(text[:500]) if text else "<i>(no caption)</i>"
@@ -242,7 +243,7 @@ def build_admin_router(
             f"• Recipients: <b>{len(users)}</b> users\n\n"
             f"<blockquote>{preview}</blockquote>\n\n"
             "Are you sure you want to send this now?",
-            reply_markup=_bc_confirm_kb(),
+            reply_markup=_bc_confirm_kb(bc_id),
         )
 
     @router.message(F.photo)
@@ -271,17 +272,17 @@ def build_admin_router(
             return
         await _stage_broadcast(message, uid, raw_text, None)
 
-    @router.callback_query(F.data == "adm:bcsend")
+    @router.callback_query(F.data.startswith("adm:bcsend:"))
     async def cb_bc_confirm(callback: CallbackQuery) -> None:
         if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
             return
         uid = callback.from_user.id
-        import time as _t
-
-        staged = bc_pending.pop(uid, None)
-        if not staged or (_t.time() - float(staged.get("ts") or 0)) > 1800:
-            await callback.answer("Expired or nothing staged. Start Broadcast again.", show_alert=True)
+        req_id = callback.data.split(":", 2)[2]
+        cur = bc_pending.get(uid)
+        if not cur or cur.get("id") != req_id or (time.time() - float(cur.get("ts") or 0)) > 1800:
+            await callback.answer("Expired or superseded confirmation button. Start Broadcast again.", show_alert=True)
             return
+        staged = bc_pending.pop(uid)
         mode = str(staged["mode"])
         raw_text = str(staged["text"])
         photo_id = staged["photo_id"]
@@ -319,21 +320,47 @@ def build_admin_router(
         sent = 0
         failed = 0
 
+        def _split_tg(text: str, limit: int) -> list[str]:
+            if len(text) <= limit:
+                return [text]
+            parts: list[str] = []
+            rem = text
+            while rem:
+                if len(rem) <= limit:
+                    parts.append(rem)
+                    break
+                win = rem[:limit]
+                cut = max(win.rfind("\n\n"), win.rfind("\n"), win.rfind(" "))
+                if cut < limit // 2:
+                    cut = limit
+                parts.append(rem[:cut].rstrip())
+                rem = rem[cut:].lstrip()
+            return [p for p in parts if p]
+
         async def _deliver_one(target_uid: int, body: str) -> None:
             nonlocal cached_main_photo_id
             if photo_bytes is not None:
                 media_arg = cached_main_photo_id or BufferedInputFile(photo_bytes, filename="broadcast.jpg")
+                if body and len(body) > 1024:
+                    cap_parts = _split_tg(body, 1024)
+                    caption_head, overflow_text = cap_parts[0], "\n\n".join(cap_parts[1:])
+                else:
+                    caption_head, overflow_text = (body or None), ""
                 msg_sent = await main_bot.send_photo(
                     target_uid,
                     media_arg,
-                    caption=body or None,
+                    caption=caption_head,
                     parse_mode=None,
                 )
                 # Reuse Telegram file_id for all remaining recipients (10x faster, zero repeated uploads!)
                 if not cached_main_photo_id and getattr(msg_sent, "photo", None):
                     cached_main_photo_id = msg_sent.photo[-1].file_id
+                if overflow_text:
+                    for chunk in _split_tg(overflow_text, 4096):
+                        await main_bot.send_message(target_uid, chunk, parse_mode=None, disable_web_page_preview=False)
             else:
-                await main_bot.send_message(target_uid, body, parse_mode=None, disable_web_page_preview=False)
+                for chunk in _split_tg(body, 4096):
+                    await main_bot.send_message(target_uid, chunk, parse_mode=None, disable_web_page_preview=False)
 
         for target_uid, lg in users:
             body = translations.get(lg, raw_text) if mode == "ai" else raw_text

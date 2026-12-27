@@ -282,6 +282,25 @@ async def _send_or_update_preview(
         await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
 
 
+_img_decode_semaphore = asyncio.Semaphore(1)
+
+
+async def _report_error(
+    status_msg: Message,
+    fallback_msg: Message,
+    text: str,
+    reply_markup=None,
+) -> None:
+    """Safely deliver an error message even if status_msg was already deleted."""
+    try:
+        await status_msg.edit_text(text, reply_markup=reply_markup)
+    except Exception:
+        try:
+            await fallback_msg.answer(text, reply_markup=reply_markup)
+        except Exception:
+            pass
+
+
 async def _run_import_pack(
     message: Message,
     bot: Bot,
@@ -332,7 +351,9 @@ async def _run_import_pack(
         )
     except Exception as exc:
         logger.warning("Import failed for %r: %s", raw_link, exc)
-        await status_msg.edit_text(
+        await _report_error(
+            status_msg,
+            message,
             tr(lang, "error_generic", err=html.escape(str(exc)[:220])),
             reply_markup=back_menu_kb(lang),
         )
@@ -359,31 +380,35 @@ async def _build_rewarded_pack_title(
     uid: int,
     lang: str,
     label: str,
-) -> tuple[str, str]:
-    """Build pack title, spending 1 No-Watermark credit (=invite count) once 5+ invites reached."""
+) -> tuple[str, str, bool]:
+    """Build pack title, atomically reserving 1 No-Watermark credit once 5+ invites reached.
+
+    Returns (title, note, credit_reserved). Caller MUST call db.release_no_wm_credit(uid)
+    if pack creation definitively fails while credit_reserved is True.
+    """
     is_admin = uid in settings.admin_ids
-    count, _, _, is_legend, no_wm_left, custom_brand = await _tier_info(db, settings, uid)
+    count, _, _, is_legend, _, custom_brand = await _tier_info(db, settings, uid)
     if is_admin and custom_brand:
-        return build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True), ""
-    if not is_admin and count >= GOLD_INVITES and no_wm_left > 0:
-        new_used = await db.consume_no_wm_credit(uid)
-        rem = max(0, count - new_used)
-        if is_legend and custom_brand:
-            title = build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True)
+        return build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True), "", False
+    if not is_admin and count >= GOLD_INVITES:
+        reserved, rem = await db.reserve_no_wm_credit(uid, count, GOLD_INVITES)
+        if reserved:
+            if is_legend and custom_brand:
+                title = build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True)
+                note = (
+                    f"\n🚀 የራስዎ ብራንድ ተጨምሯል ({html.escape(custom_brand)}) · ቀሪ: <b>{rem}</b>"
+                    if lang == "am"
+                    else f"\n🚀 Custom brand applied ({html.escape(custom_brand)}) · Credits left: <b>{rem}</b>"
+                )
+                return title, note, True
+            title = build_pack_title(label, "", bot_username, allow_empty=True)
             note = (
-                f"\n🚀 የራስዎ ብራንድ ተጨምሯል ({html.escape(custom_brand)}) · ቀሪ: <b>{rem}</b>"
+                f"\n✨ <b>No-Watermark</b> ተጠቅመዋል · ቀሪ: <b>{rem}</b>"
                 if lang == "am"
-                else f"\n🚀 Custom brand applied ({html.escape(custom_brand)}) · Credits left: <b>{rem}</b>"
+                else f"\n✨ <b>No-Watermark</b> credit used · Left: <b>{rem}</b>"
             )
-            return title, note
-        title = build_pack_title(label, "", bot_username, allow_empty=True)
-        note = (
-            f"\n✨ <b>No-Watermark</b> ተጠቅመዋል · ቀሪ: <b>{rem}</b>"
-            if lang == "am"
-            else f"\n✨ <b>No-Watermark</b> credit used · Left: <b>{rem}</b>"
-        )
-        return title, note
-    return build_pack_title(label, settings.watermark_suffix, bot_username), ""
+            return title, note, True
+    return build_pack_title(label, settings.watermark_suffix, bot_username), "", False
 
 
 async def _format_invite_card(
@@ -428,6 +453,8 @@ async def _run_merge_packs(
         )
         return
     status_msg = await message.answer(tr(lang, "confirming"))
+    credit_reserved = False
+    pack_created = False
     try:
         async def on_prog(done: int, total: int, phase: str) -> None:
             key = "downloading" if phase == "downloading" else "uploading"
@@ -442,7 +469,7 @@ async def _run_merge_packs(
             except Exception:
                 pass
 
-        merge_title, wm_note = await _build_rewarded_pack_title(
+        merge_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
             db, settings, bot_username, uid, lang, title or f"Merged {len(source_names)} Packs"
         )
         report = await merge_emoji_packs(
@@ -455,6 +482,7 @@ async def _run_merge_packs(
             on_progress=on_prog,
             on_flood=on_flood,
         )
+        pack_created = True
         await db.record_pack(
             user_id=uid,
             short_name=report.short_name,
@@ -494,8 +522,15 @@ async def _run_merge_packs(
             disable_web_page_preview=True,
         )
     except Exception as exc:
+        if credit_reserved and not pack_created:
+            try:
+                await db.release_no_wm_credit(uid)
+            except Exception:
+                pass
         logger.exception("Merge failed for user %d", uid)
-        await status_msg.edit_text(
+        await _report_error(
+            status_msg,
+            message,
             tr(lang, "error_generic", err=html.escape(str(exc)[:220])),
             reply_markup=back_menu_kb(lang),
         )
@@ -1026,14 +1061,19 @@ def build_router(
             tg_file = await bot.get_file(file_id)
             buf = io.BytesIO()
             await bot.download_file(tg_file.file_path, destination=buf)
-            await asyncio.to_thread(save_user_image_bytes, uid, buf.getvalue())
+            # Strictly serialize full-resolution image intake decoding (1 at a time) for 256 MiB RAM safety
+            async with _img_decode_semaphore:
+                await asyncio.to_thread(save_user_image_bytes, uid, buf.getvalue())
             opts = ImageDraftOptions(photo_file_id=file_id)
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
-            await wait_msg.delete()
+            try:
+                await wait_msg.delete()
+            except TelegramBadRequest:
+                pass
             await _send_or_update_image_preview(message, bot, uid, prefs.lang, opts, edit_existing=False)
         except Exception as exc:
             logger.exception("Image load failed for user %d", uid)
-            await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+            await _report_error(wait_msg, message, tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
 
     @router.message(F.photo)
     async def on_photo(message: Message, bot: Bot) -> None:
@@ -1269,13 +1309,16 @@ def build_router(
 
         await db.set_pending_action(uid, None)
         lines_mode = 2 if ("\n" in raw or "|" in raw) else 1
+        saved_fmt = prefs.default_fmt if prefs.default_fmt in ("tgs", "static", "video") else "tgs"
+        if saved_fmt == "video" and not renderer.video_available:
+            saved_fmt = "tgs"
         opts = RenderOptions(
             text=raw,
             mode="banner",
             style=prefs.default_style if prefs.default_style in STYLES else "pill",
             color=prefs.default_color if prefs.default_color in PALETTES else "diamond",
             font=default_font_for_text(raw, prefs.default_font),
-            fmt="static" if prefs.default_anim == "none" else "tgs",
+            fmt=saved_fmt,
             animation=prefs.default_anim if prefs.default_anim in ANIMATIONS else "none",
             lines=lines_mode,
         )
@@ -1291,7 +1334,7 @@ def build_router(
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
         pending = await db.get_pending_action(uid)
-        if pending and pending.startswith("img_studio:"):
+        if pending and (pending.startswith("img_studio:") or pending.startswith("img_caption:")):
             opts = ImageDraftOptions.from_json(pending.split(":", 1)[1])
         else:
             raw_check = await ensure_user_image_bytes(bot, uid)
@@ -1440,12 +1483,14 @@ def build_router(
                 if lang == "en"
                 else ("⏳ የኢሞጂ ፓክ እያዘጋጀሁ ነው…" if is_emoji else "⏳ ስቲከርዎን እያዘጋጀሁ ነው…")
             )
+            credit_reserved = False
+            pack_created = False
             try:
                 async with _limiter.render_semaphore:
                     tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
                 stype = "custom_emoji" if is_emoji else "regular"
                 st_name = IMG_STYLES[opts.style][1]
-                pack_title, wm_note = await _build_rewarded_pack_title(
+                pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                     db, settings, bot_username, uid, lang, f"{st_name} {'Emoji' if is_emoji else 'Sticker'}"
                 )
                 short_name, count, items = await upload_new_emoji_pack(
@@ -1457,6 +1502,7 @@ def build_router(
                     needs_repainting=False,
                     sticker_type=stype,
                 )
+                pack_created = True
                 await db.record_pack(
                     uid,
                     short_name,
@@ -1511,8 +1557,13 @@ def build_router(
                     disable_web_page_preview=True,
                 )
             except Exception as exc:
+                if credit_reserved and not pack_created:
+                    try:
+                        await db.release_no_wm_credit(uid)
+                    except Exception:
+                        pass
                 logger.exception("Image sticker build failed for user %d", uid)
-                await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])))
+                await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:220])))
 
     # ---------- Navigation ----------
     @router.callback_query(F.data.startswith("nav:"))
@@ -1939,6 +1990,8 @@ def build_router(
         est = renderer.estimate_count(draft)
         status_msg = await callback.message.answer(tr(lang, "rendering", bar=_progress_bar(0, est), done=0, total=est))
 
+        credit_reserved = False
+        pack_created = False
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(renderer.render_pack_assets, draft)
@@ -1992,7 +2045,7 @@ def build_router(
                     return
                 await status_msg.edit_text(tr(lang, "pack_full_new"))
 
-            pack_title, wm_note = await _build_rewarded_pack_title(
+            pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                 db, settings, bot_username, uid, lang, draft.pack_title or draft.text
             )
             short_name, count, items = await upload_new_emoji_pack(
@@ -2005,6 +2058,7 @@ def build_router(
                 on_progress=on_prog,
                 on_flood=on_flood,
             )
+            pack_created = True
             await db.record_pack(
                 user_id=uid,
                 short_name=short_name,
@@ -2038,8 +2092,18 @@ def build_router(
                 disable_web_page_preview=True,
             )
         except Exception as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await db.release_no_wm_credit(uid)
+                except Exception:
+                    pass
             logger.exception("Pack build failed for user %d", uid)
-            await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])), reply_markup=back_menu_kb(lang))
+            await _report_error(
+                status_msg,
+                callback.message,
+                tr(lang, "error_generic", err=html.escape(str(exc)[:220])),
+                reply_markup=back_menu_kb(lang),
+            )
 
     # ---------- Image Grid Splitter ----------
     @router.callback_query(F.data.startswith("img:"))
@@ -2050,7 +2114,11 @@ def build_router(
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
         pending_img = await db.get_pending_action(uid)
-        fid = ImageDraftOptions.from_json(pending_img.split(":", 1)[1]).photo_file_id if (pending_img and pending_img.startswith("img_studio:")) else ""
+        fid = (
+            ImageDraftOptions.from_json(pending_img.split(":", 1)[1]).photo_file_id
+            if (pending_img and (pending_img.startswith("img_studio:") or pending_img.startswith("img_caption:")))
+            else ""
+        )
         raw_bytes = await ensure_user_image_bytes(bot, uid, fid)
         if not raw_bytes:
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
@@ -2068,6 +2136,8 @@ def build_router(
         await callback.answer("⏳")
 
         status_msg = await callback.message.answer(tr(lang, "photo_splitting", cols=cols, rows=rows))
+        credit_reserved = False
+        pack_created = False
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(renderer.split_image_to_tiles, raw_bytes, cols, rows)
@@ -2078,7 +2148,7 @@ def build_router(
                 except Exception:
                     pass
 
-            pack_title, wm_note = await _build_rewarded_pack_title(
+            pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                 db, settings, bot_username, uid, lang, f"Photo Grid {cols}x{rows}"
             )
             short_name, count, items = await upload_new_emoji_pack(
@@ -2090,6 +2160,7 @@ def build_router(
                 needs_repainting=False,
                 on_progress=on_prog,
             )
+            pack_created = True
             await db.record_pack(uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items])
             saved = await db.get_pack_by_short_name(uid, short_name)
             try:
@@ -2104,8 +2175,18 @@ def build_router(
                 disable_web_page_preview=True,
             )
         except Exception as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await db.release_no_wm_credit(uid)
+                except Exception:
+                    pass
             logger.exception("Image split failed for user %d", uid)
-            await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:220])), reply_markup=back_menu_kb(lang))
+            await _report_error(
+                status_msg,
+                callback.message,
+                tr(lang, "error_generic", err=html.escape(str(exc)[:220])),
+                reply_markup=back_menu_kb(lang),
+            )
 
     # ---------- Pack Inspect / IDs / Entities / Delete ----------
     @router.callback_query(F.data.startswith("pk:view:"))
