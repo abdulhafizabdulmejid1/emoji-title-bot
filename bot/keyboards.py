@@ -498,22 +498,22 @@ def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarku
 
 
 def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
-    """Signature templates grid: BLUE full-width VIP row 1 + localized 16-language labels."""
+    """Signature templates grid: GREEN premium/VIP (incl. full-width Row 1 VIP) + free templates."""
     from .templates import TEMPLATES
 
     rows: list[list[InlineKeyboardButton]] = []
     featured = [t for t in TEMPLATES if t.featured_blue]
     free_t = [t for t in TEMPLATES if not t.vip_only and not t.featured_blue]
-    vip_t = [t for t in TEMPLATES if t.vip_only]
+    vip_t = [t for t in TEMPLATES if t.vip_only and not t.featured_blue]
 
-    # Row 1: VIP button BLUE (`style="primary"`) full-width alone!
+    # Row 1: Featured VIP button GREEN (`style="success"`) full-width alone!
     for t in featured:
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=f"{t.emoji} {t.label_for(lang)}",
+                    text=(f"{t.emoji} {t.label_for(lang)}" if is_vip else f"🔒 {t.label_for(lang)} (3+)"),
                     callback_data=f"tpl:{t.key}",
-                    style="primary",
+                    style="success",
                 )
             ]
         )
@@ -531,12 +531,13 @@ def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=(f"{t.emoji} {t.label_for(lang)} 👑" if is_vip else f"🔒 {t.label_for(lang)} (VIP)"),
                     callback_data=f"tpl:{t.key}",
+                    style="success",
                 )
                 for t in vip_t[i : i + 2]
             ]
         )
     if not is_vip:
-        rows.append([InlineKeyboardButton(text=tr(lang, "btn_invite"), callback_data="nav:invite")])
+        rows.append([InlineKeyboardButton(text=tr(lang, "btn_invite"), callback_data="nav:invite", style="primary")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

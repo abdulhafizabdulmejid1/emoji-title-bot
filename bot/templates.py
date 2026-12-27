@@ -143,8 +143,9 @@ GOLD_COLOR_KEYS: frozenset[str] = frozenset({"champagne", "aurora", "rose", "cri
 GOLD_STYLE_KEYS: frozenset[str] = frozenset({"luxury", "double", "banner3d"})
 
 TEMPLATES: tuple[EmojiTemplate, ...] = (
-    # Free signature templates (8) — VIP sits full-width BLUE on row 1!
-    EmojiTemplate("vip", "👑", "VIP", "VIP", "rounded", "gold", "glow", "akira", "vip_crown", featured_blue=True),
+    # Featured VIP template — sits full-width GREEN on row 1 (unlocked at 3+ invites!)
+    EmojiTemplate("vip", "👑", "VIP", "VIP", "rounded", "gold", "glow", "akira", "vip_crown", vip_only=True, featured_blue=True),
+    # Free signature templates (7)
     EmojiTemplate("live", "🔴", "LIVE", "LIVE", "pill", "red", "pulse", "impact", "live_dot"),
     EmojiTemplate("sale", "🏷️", "SALE -50%", "SALE -50%", "stripe", "red", "sheen", "impact", "sale_slash"),
     EmojiTemplate("open", "🟢", "OPEN", "OPEN", "rounded", "emerald", "breathe", "bold", "open_marquee"),
@@ -152,7 +153,7 @@ TEMPLATES: tuple[EmojiTemplate, ...] = (
     EmojiTemplate("breaking", "⚡", "BREAKING", "BREAKING", "stripe", "orange", "shimmer", "impact", "bolt_flash"),
     EmojiTemplate("welcome", "✨", "WELCOME", "WELCOME", "pill", "diamond", "shimmer", "bold", "aurora_ribbon"),
     EmojiTemplate("fresh", "💠", "NEW DROP", "NEW DROP", "shield", "diamond", "glow", "impact", "diamond_crest"),
-    # Exclusive VIP Referral Reward templates (unlocked at 3+ invites!)
+    # Exclusive VIP Referral Reward templates (GREEN, unlocked at 3+ invites!)
     EmojiTemplate("official", "💎", "OFFICIAL", "OFFICIAL", "luxury", "diamond", "glow", "akira", "verified_seal", vip_only=True),
     EmojiTemplate("pro", "🔷", "PRO", "PRO", "double", "cyber", "sheen", "akira", "pro_circuit", vip_only=True),
     EmojiTemplate("king", "👑", "KING", "KING", "luxury", "gold", "breathe", "akira", "king_tiara", vip_only=True),
