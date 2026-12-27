@@ -84,7 +84,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_tiles": "🔢 ስፋት",
         "btn_lines": "↩️ መስመር",
         "btn_pack_name": "🏷 የፓክ ስም",
-        "btn_append_pack": "➕ ፓክ ላይ",
+        "btn_append_pack": "➕ ወደ ፓክ",
         "btn_custom_hex": "🖌 የራስ ቀለም ኮድ",
         "ask_hex": "🖌 <b>የቀለም ኮድዎን ይላኩ</b>",
         "invalid_hex": "⚠️ የቀለም ኮዱ ትክክል አይደለም።",
