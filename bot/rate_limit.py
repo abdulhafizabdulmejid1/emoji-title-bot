@@ -17,6 +17,7 @@ class RateLimiter:
         self._last: OrderedDict[tuple[str, int], float] = OrderedDict()
         # (bucket, user_id) -> (day_int, count)
         self._daily: OrderedDict[tuple[str, int], tuple[int, int]] = OrderedDict()
+        self._last_day: int = -1
         # Hard cap: at most 2 heavy render/ffmpeg tasks at the exact same moment!
         self.render_semaphore = asyncio.Semaphore(2)
 
@@ -49,7 +50,9 @@ class RateLimiter:
         Never evicts active current-day counters so busy days cannot reset a user's quota.
         """
         day = int(time.time() // 86400)
-        self._prune_stale_daily(day)
+        if day != self._last_day:
+            self._prune_stale_daily(day)
+            self._last_day = day
         key = (bucket, int(user_id))
         cur_day, cur_cnt = self._daily.get(key, (day, 0))
         if cur_day != day:

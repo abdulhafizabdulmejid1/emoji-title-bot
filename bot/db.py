@@ -244,7 +244,7 @@ class Database:
             # Preserve creator management rights when a user re-imports their own pack
             source = str(existing["source"])
         items_json = json.dumps(emoji_items or [], ensure_ascii=False)
-        await self.conn.execute(
+        cur_ins = await self.conn.execute(
             """
             INSERT INTO packs (user_id, short_name, title, sticker_format, emoji_count, source, needs_repainting, emoji_items_json, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -270,6 +270,21 @@ class Database:
             ),
         )
         await self.conn.commit()
+        if cur_ins.rowcount == 0:
+            # Competing insert won by another user — record per-user imported association in meta store
+            async with self._meta_lock:
+                meta = await self._load_meta()
+                u_map = meta.setdefault("imported_packs", {}).setdefault(str(int(user_id)), {})
+                u_map[short_name] = {
+                    "title": title,
+                    "sticker_format": sticker_format,
+                    "emoji_count": int(emoji_count),
+                    "source": source,
+                    "needs_repainting": bool(needs_repainting),
+                    "emoji_items": emoji_items or [],
+                    "created_at": int(time.time()),
+                }
+                await self._save_meta(meta)
 
     async def update_pack_count(
         self,
@@ -344,6 +359,11 @@ class Database:
             return None
         await self.conn.execute("DELETE FROM packs WHERE id = ? AND user_id = ?", (pack_id, user_id))
         await self.conn.commit()
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id)))
+            if isinstance(u_imp, dict) and u_imp.pop(pack.short_name, None) is not None:
+                await self._save_meta(meta)
         return pack
 
     async def stats(self) -> tuple[int, int, int]:
@@ -891,6 +911,11 @@ class SupabaseDatabase:
             params={"id": f"eq.{int(pack_id)}", "user_id": f"eq.{int(user_id)}"},
             extra_headers={"Prefer": "return=minimal"},
         )
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            u_imp = (meta.get("imported_packs") or {}).get(str(int(user_id)))
+            if isinstance(u_imp, dict) and u_imp.pop(pack.short_name, None) is not None:
+                await self._save_meta(meta)
         return pack
 
     async def stats(self) -> tuple[int, int, int]:

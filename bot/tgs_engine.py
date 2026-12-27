@@ -135,77 +135,99 @@ def _extract_text_contours(
     if not already_shaped:
         text = shape_for_render(text)
 
-    # Try HarfBuzz shaping for complex scripts (e.g. Devanagari/Hindi) when uharfbuzz is available
-    hb_used = False
+    # Group consecutive characters by resolved font + Indic script so mixed strings (e.g. "Aक") shape each run properly
     raw_contours: list[dict[str, Any]] = []
     pen_x = 0.0
     min_x, max_x = 1e9, -1e9
     min_y, max_y = 1e9, -1e9
 
-    needs_hb = any(0x0900 <= ord(ch) <= 0x0DFF for ch in text)
-    if needs_hb:
-        try:
-            import uharfbuzz as hb  # type: ignore[import-not-found]
+    def _is_indic(ch: str) -> bool:
+        return 0x0900 <= ord(ch) <= 0x0DFF
 
-            sample_pf = fonts.font_for_char(text[0], font_key, 64)
-            fpath = getattr(sample_pf, "path", None)
-            if fpath and Path(fpath).exists():
-                tt = _load_ttfont(str(fpath))
+    def _append_glyph_contours(tt: TTFont, gname: str, base_x: float, ox: float, oy: float) -> None:
+        nonlocal min_x, max_x, min_y, max_y
+        upm = float(tt["head"].unitsPerEm or 1000)
+        sc = 1000.0 / upm
+        gset = tt.getGlyphSet()
+        pen = _LottiePathPen(gset)
+        gset[gname].draw(pen)
+        for c in pen.contours:
+            nv, ni, no = [], [], []
+            for vx, vy in c["v"]:
+                x = vx * sc + base_x + ox
+                y = -(vy * sc + oy)
+                min_x = min(min_x, x)
+                max_x = max(max_x, x)
+                min_y = min(min_y, y)
+                max_y = max(max_y, y)
+                nv.append([x, y])
+            for ix, iy in c["i"]:
+                ni.append([ix * sc, -iy * sc])
+            for ox_v, oy_v in c["o"]:
+                no.append([ox_v * sc, -oy_v * sc])
+            raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
+
+    def _resolve_char_font_path(ch: str) -> str | None:
+        pf = fonts.font_for_char(ch, font_key, 64)
+        fp = getattr(pf, "path", None)
+        return str(fp) if (fp and Path(fp).exists()) else None
+
+    runs: list[tuple[str | None, bool, str]] = []
+    for ch in text:
+        if ch == " ":
+            runs.append((None, False, " "))
+            continue
+        fp = _resolve_char_font_path(ch)
+        ind_flag = _is_indic(ch)
+        if runs and runs[-1][0] == fp and runs[-1][1] == ind_flag and runs[-1][2] != " ":
+            prev_fp, prev_ind, prev_txt = runs[-1]
+            runs[-1] = (prev_fp, prev_ind, prev_txt + ch)
+        else:
+            runs.append((fp, ind_flag, ch))
+
+    hb_mod = None
+    if any(ind_flag for _, ind_flag, _ in runs):
+        try:
+            import uharfbuzz as _hb  # type: ignore[import-not-found]
+            hb_mod = _hb
+        except Exception:
+            hb_mod = None
+
+    for fpath, ind_flag, rtxt in runs:
+        if rtxt == " ":
+            pen_x += 340.0
+            continue
+        if ind_flag and hb_mod is not None and fpath:
+            try:
+                tt = _load_ttfont(fpath)
                 upm = float(tt["head"].unitsPerEm or 1000)
-                scale_norm = 1000.0 / upm
-                blob = hb.Blob.from_file_path(str(fpath))
-                face = hb.Face(blob)
-                hb_font = hb.Font(face)
-                buf = hb.Buffer()
-                buf.add_str(text)
+                sc = 1000.0 / upm
+                blob = hb_mod.Blob.from_file_path(fpath)
+                face = hb_mod.Face(blob)
+                hb_font = hb_mod.Font(face)
+                buf = hb_mod.Buffer()
+                buf.add_str(rtxt)
                 buf.guess_segment_properties()
-                hb.shape(hb_font, buf)
+                hb_mod.shape(hb_font, buf)
                 glyph_order = tt.getGlyphOrder()
-                gset = tt.getGlyphSet()
                 for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
                     gid = info.codepoint
                     if gid < len(glyph_order):
-                        gname = glyph_order[gid]
-                        pen = _LottiePathPen(gset)
-                        gset[gname].draw(pen)
-                        ox = pos.x_offset * scale_norm
-                        oy = pos.y_offset * scale_norm
-                        for c in pen.contours:
-                            nv, ni, no = [], [], []
-                            for vx, vy in c["v"]:
-                                x = vx * scale_norm + pen_x + ox
-                                y = -(vy * scale_norm + oy)
-                                min_x = min(min_x, x)
-                                max_x = max(max_x, x)
-                                min_y = min(min_y, y)
-                                max_y = max(max_y, y)
-                                nv.append([x, y])
-                            for ix, iy in c["i"]:
-                                ni.append([ix * scale_norm, -iy * scale_norm])
-                            for ox_v, oy_v in c["o"]:
-                                no.append([ox_v * scale_norm, -oy_v * scale_norm])
-                            raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
-                    pen_x += pos.x_advance * scale_norm
-                hb_used = bool(raw_contours)
-        except Exception:
-            hb_used = False
-
-    if not hb_used:
-        for ch in text:
-            if ch == " ":
-                pen_x += 340.0
+                        _append_glyph_contours(tt, glyph_order[gid], pen_x, pos.x_offset * sc, pos.y_offset * sc)
+                    pen_x += pos.x_advance * sc
                 continue
+            except Exception:
+                pass
+        for ch in rtxt:
             is_mark = unicodedata.category(ch) in ("Mn", "Mc", "Me")
-            pil_font = fonts.font_for_char(ch, font_key, 64)
-            fpath = getattr(pil_font, "path", None)
-            if not fpath or not Path(fpath).exists():
+            if not fpath:
+                pen_x += 0.0 if is_mark else 300.0
                 continue
             try:
-                tt = _load_ttfont(str(fpath))
+                tt = _load_ttfont(fpath)
                 cmap = tt.getBestCmap() or {}
                 gname = cmap.get(ord(ch))
                 if not gname:
-                    # Try fallback bold/symbol font before skipping
                     alt = fonts.resolve_symbol_path() or fonts.resolve_preset_path("bold")
                     if alt and alt.exists():
                         tt = _load_ttfont(str(alt))
@@ -213,29 +235,10 @@ def _extract_text_contours(
                         gname = cmap.get(ord(ch))
                 if not gname:
                     continue
-
                 upm = float(tt["head"].unitsPerEm or 1000)
-                scale_norm = 1000.0 / upm
-                gset = tt.getGlyphSet()
-                pen = _LottiePathPen(gset)
-                gset[gname].draw(pen)
-                adv = float(tt["hmtx"][gname][0]) * scale_norm
-
-                for c in pen.contours:
-                    nv, ni, no = [], [], []
-                    for vx, vy in c["v"]:
-                        x = vx * scale_norm + pen_x
-                        y = -vy * scale_norm  # Flip font Y-up -> Lottie Y-down
-                        min_x = min(min_x, x)
-                        max_x = max(max_x, x)
-                        min_y = min(min_y, y)
-                        max_y = max(max_y, y)
-                        nv.append([x, y])
-                    for ix, iy in c["i"]:
-                        ni.append([ix * scale_norm, -iy * scale_norm])
-                    for ox, oy in c["o"]:
-                        no.append([ox * scale_norm, -oy * scale_norm])
-                    raw_contours.append({"c": c["c"], "v": nv, "i": ni, "o": no})
+                sc = 1000.0 / upm
+                _append_glyph_contours(tt, gname, pen_x, 0.0, 0.0)
+                adv = float(tt["hmtx"][gname][0]) * sc
                 pen_x += max(adv, 0.0) if is_mark else max(adv, 180.0)
             except Exception:
                 pen_x += 0.0 if is_mark else 300.0
@@ -702,6 +705,9 @@ def _build_tgs_bytes(
 
     fg1 = hex_to_rgb(palette.fg_start)
     fg2 = hex_to_rgb(palette.fg_end)
+    if style == "stripe" and (0.299 * fg1[0] + 0.587 * fg1[1] + 0.114 * fg1[2]) < 140:
+        fg1 = (248, 250, 252)
+        fg2 = (226, 232, 240)
     bg1 = hex_to_rgb(palette.bg_start)
     bg2 = hex_to_rgb(palette.bg_end)
     outline_rgb = hex_to_rgb(palette.outline)

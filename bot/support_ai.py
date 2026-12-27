@@ -179,7 +179,7 @@ async def ask_support_ai(
 
 
 def _split_translation_chunks(text: str, max_chars: int = 1600) -> list[str]:
-    """Split long announcements on paragraph/line/space boundaries without dropping content."""
+    """Split long announcements on paragraph/line/space boundaries without breaking URLs."""
     if len(text) <= max_chars:
         return [text]
     chunks: list[str] = []
@@ -191,7 +191,12 @@ def _split_translation_chunks(text: str, max_chars: int = 1600) -> list[str]:
         window = remaining[:max_chars]
         cut = max(window.rfind("\n\n"), window.rfind("\n"), window.rfind(" "))
         if cut < max_chars // 2:
-            cut = max_chars
+            # Never split inside a long unbroken token such as a URL — jump to the next whitespace break
+            next_ws = next((i for i in range(max_chars, len(remaining)) if remaining[i].isspace()), -1)
+            if next_ws == -1:
+                chunks.append(remaining)
+                break
+            cut = next_ws
         part = remaining[:cut].rstrip()
         if part:
             chunks.append(part)

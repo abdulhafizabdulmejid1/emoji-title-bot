@@ -112,7 +112,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                 InlineKeyboardButton(text=create_txt, callback_data="act:build"),
             ],
             [
-                InlineKeyboardButton(text=tr(lang, "btn_tiles"), callback_data="pick:tiles"),
+                *([InlineKeyboardButton(text=tr(lang, "btn_tiles"), callback_data="pick:tiles")] if (opts.fmt != "tgs" and opts.mode == "banner") else []),
                 InlineKeyboardButton(text=tr(lang, "btn_append_pack"), callback_data="pick:append"),
                 InlineKeyboardButton(
                     text={"tgs": "⚡ TGS", "video": "🎞 WEBM", "static": "🖼 PNG"}.get(opts.fmt, "🎞 Format")
@@ -263,7 +263,7 @@ def append_picker_kb(lang: str, packs: list[PackRecord], current_short: str) -> 
         [InlineKeyboardButton(text=("✓ " if not current_short else "") + tr(lang, "opt_new_pack"), callback_data="set:append:")]
     ]
     for p in packs[:12]:
-        if p.emoji_count >= 200 or p.source == "imported":
+        if p.emoji_count >= 200 or p.source in ("imported", "sticker"):
             continue
         mark = "✓ " if p.short_name == current_short else ""
         rows.append(

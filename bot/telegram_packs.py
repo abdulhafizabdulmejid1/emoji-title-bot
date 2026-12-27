@@ -307,6 +307,7 @@ async def upload_new_emoji_pack(
     sticker_type: str = "custom_emoji",
     on_progress: Callable[[int, int], Awaitable[None]] | None = None,
     on_flood: Callable[[int], Awaitable[None]] | None = None,
+    on_created: Callable[[str], None] | None = None,
 ) -> tuple[str, int, list[CustomEmojiInfo]]:
     """Create a Telegram custom_emoji or regular sticker set, upload all tiles, and confirm via getStickerSet."""
     if not tiles:
@@ -331,6 +332,8 @@ async def upload_new_emoji_pack(
     )
     if not created:
         raise RuntimeError("Telegram did not confirm createNewStickerSet success.")
+    if on_created:
+        on_created(short_name)
 
     uploaded = len(first_batch)
     if on_progress:
@@ -352,26 +355,15 @@ async def upload_new_emoji_pack(
         if on_progress and (uploaded % 5 == 0 or uploaded == len(tiles)):
             await on_progress(uploaded, len(tiles))
 
-    # Confirm after upload succeeded without losing the created pack if the read briefly fails
+    # Confirm after upload succeeded without losing the created pack if the read briefly fails.
+    # Return [] rather than placeholder items with empty IDs so callers don't cache bogus entries.
     if sticker_type == "custom_emoji":
         try:
             confirmed = await fetch_custom_emoji_pack(bot, short_name)
             return confirmed.short_name, len(confirmed.items), confirmed.items
         except Exception as exc:
             logger.warning("Post-upload confirmation failed for %s (keeping pack record): %s", short_name, exc)
-            fallback_items = [
-                CustomEmojiInfo(
-                    custom_emoji_id="",
-                    file_id="",
-                    file_unique_id="",
-                    emoji=t.alt or "💎",
-                    sticker_format=t.sticker_format,
-                    needs_repainting=needs_repainting,
-                    source_pack=short_name,
-                )
-                for t in tiles[:uploaded]
-            ]
-            return short_name, uploaded, fallback_items
+            return short_name, uploaded, []
 
     try:
         ss = await _retry_on_flood(lambda: bot.get_sticker_set(short_name))
@@ -447,6 +439,7 @@ async def merge_emoji_packs(
     dedupe: bool = True,
     on_progress: Callable[[int, int, str], Awaitable[None]] | None = None,
     on_flood: Callable[[int], Awaitable[None]] | None = None,
+    on_created: Callable[[str], None] | None = None,
 ) -> MergeReport:
     """
     Merge 2+ existing Telegram custom_emoji packs into a new custom emoji pack.
@@ -515,6 +508,7 @@ async def merge_emoji_packs(
         needs_repainting=all_repaint,
         on_progress=(lambda d, t: on_progress(d, t, "uploading")) if on_progress else None,
         on_flood=on_flood,
+        on_created=on_created,
     )
     fmt_summary = _summarize_formats({it.sticker_format for it in new_items})
     return MergeReport(

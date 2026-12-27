@@ -337,6 +337,13 @@ def build_admin_router(
                 rem = rem[cut:].lstrip()
             return [p for p in parts if p]
 
+        async def _send_with_retry(coro_fn):
+            try:
+                return await coro_fn()
+            except TelegramRetryAfter as exc:
+                await asyncio.sleep(float(exc.retry_after) + 0.5)
+                return await coro_fn()
+
         async def _deliver_one(target_uid: int, body: str) -> None:
             nonlocal cached_main_photo_id
             if photo_bytes is not None:
@@ -346,34 +353,33 @@ def build_admin_router(
                     caption_head, overflow_text = cap_parts[0], "\n\n".join(cap_parts[1:])
                 else:
                     caption_head, overflow_text = (body or None), ""
-                msg_sent = await main_bot.send_photo(
-                    target_uid,
-                    media_arg,
-                    caption=caption_head,
-                    parse_mode=None,
+                msg_sent = await _send_with_retry(
+                    lambda: main_bot.send_photo(
+                        target_uid,
+                        media_arg,
+                        caption=caption_head,
+                        parse_mode=None,
+                    )
                 )
                 # Reuse Telegram file_id for all remaining recipients (10x faster, zero repeated uploads!)
                 if not cached_main_photo_id and getattr(msg_sent, "photo", None):
                     cached_main_photo_id = msg_sent.photo[-1].file_id
                 if overflow_text:
                     for chunk in _split_tg(overflow_text, 4096):
-                        await main_bot.send_message(target_uid, chunk, parse_mode=None, disable_web_page_preview=False)
+                        await _send_with_retry(
+                            lambda c=chunk: main_bot.send_message(target_uid, c, parse_mode=None, disable_web_page_preview=False)
+                        )
             else:
                 for chunk in _split_tg(body, 4096):
-                    await main_bot.send_message(target_uid, chunk, parse_mode=None, disable_web_page_preview=False)
+                    await _send_with_retry(
+                        lambda c=chunk: main_bot.send_message(target_uid, c, parse_mode=None, disable_web_page_preview=False)
+                    )
 
         for target_uid, lg in users:
             body = translations.get(lg, raw_text) if mode == "ai" else raw_text
             try:
                 await _deliver_one(target_uid, body)
                 sent += 1
-            except TelegramRetryAfter as exc:
-                await asyncio.sleep(float(exc.retry_after) + 0.5)
-                try:
-                    await _deliver_one(target_uid, body)
-                    sent += 1
-                except Exception:
-                    failed += 1
             except (TelegramForbiddenError, TelegramBadRequest):
                 failed += 1
             except Exception as exc:

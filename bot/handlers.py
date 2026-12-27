@@ -455,6 +455,9 @@ async def _run_merge_packs(
     status_msg = await message.answer(tr(lang, "confirming"))
     credit_reserved = False
     pack_created = False
+    def _mark_created(_name: str) -> None:
+        nonlocal pack_created
+        pack_created = True
     try:
         async def on_prog(done: int, total: int, phase: str) -> None:
             key = "downloading" if phase == "downloading" else "uploading"
@@ -481,6 +484,7 @@ async def _run_merge_packs(
             dedupe=True,
             on_progress=on_prog,
             on_flood=on_flood,
+            on_created=_mark_created,
         )
         pack_created = True
         await db.record_pack(
@@ -521,12 +525,14 @@ async def _run_merge_packs(
             reply_markup=pack_done_kb(lang, report.short_name, report.title, saved.id if saved else None, bot_username),
             disable_web_page_preview=True,
         )
-    except Exception as exc:
+    except BaseException as exc:
         if credit_reserved and not pack_created:
             try:
-                await db.release_no_wm_credit(uid)
+                await asyncio.shield(db.release_no_wm_credit(uid))
             except Exception:
                 pass
+        if not isinstance(exc, Exception):
+            raise
         logger.exception("Merge failed for user %d", uid)
         await _report_error(
             status_msg,
@@ -1485,6 +1491,9 @@ def build_router(
             )
             credit_reserved = False
             pack_created = False
+            def _mark_img_created(_name: str) -> None:
+                nonlocal pack_created
+                pack_created = True
             try:
                 async with _limiter.render_semaphore:
                     tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
@@ -1501,6 +1510,7 @@ def build_router(
                     tiles=[tile],
                     needs_repainting=False,
                     sticker_type=stype,
+                    on_created=_mark_img_created,
                 )
                 pack_created = True
                 await db.record_pack(
@@ -1556,12 +1566,14 @@ def build_router(
                     reply_markup=kb,
                     disable_web_page_preview=True,
                 )
-            except Exception as exc:
+            except BaseException as exc:
                 if credit_reserved and not pack_created:
                     try:
-                        await db.release_no_wm_credit(uid)
+                        await asyncio.shield(db.release_no_wm_credit(uid))
                     except Exception:
                         pass
+                if not isinstance(exc, Exception):
+                    raise
                 logger.exception("Image sticker build failed for user %d", uid)
                 await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:220])))
 
@@ -2045,6 +2057,10 @@ def build_router(
                     return
                 await status_msg.edit_text(tr(lang, "pack_full_new"))
 
+            def _mark_build_created(_name: str) -> None:
+                nonlocal pack_created
+                pack_created = True
+
             pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                 db, settings, bot_username, uid, lang, draft.pack_title or draft.text
             )
@@ -2057,6 +2073,7 @@ def build_router(
                 needs_repainting=res.needs_repainting,
                 on_progress=on_prog,
                 on_flood=on_flood,
+                on_created=_mark_build_created,
             )
             pack_created = True
             await db.record_pack(
@@ -2091,12 +2108,14 @@ def build_router(
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
             )
-        except Exception as exc:
+        except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
-                    await db.release_no_wm_credit(uid)
+                    await asyncio.shield(db.release_no_wm_credit(uid))
                 except Exception:
                     pass
+            if not isinstance(exc, Exception):
+                raise
             logger.exception("Pack build failed for user %d", uid)
             await _report_error(
                 status_msg,
@@ -2148,6 +2167,10 @@ def build_router(
                 except Exception:
                     pass
 
+            def _mark_split_created(_name: str) -> None:
+                nonlocal pack_created
+                pack_created = True
+
             pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
                 db, settings, bot_username, uid, lang, f"Photo Grid {cols}x{rows}"
             )
@@ -2159,6 +2182,7 @@ def build_router(
                 tiles=res.tiles,
                 needs_repainting=False,
                 on_progress=on_prog,
+                on_created=_mark_split_created,
             )
             pack_created = True
             await db.record_pack(uid, short_name, pack_title, "static", count, "created", False, [it.to_dict() for it in items])
@@ -2174,12 +2198,14 @@ def build_router(
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
                 disable_web_page_preview=True,
             )
-        except Exception as exc:
+        except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
-                    await db.release_no_wm_credit(uid)
+                    await asyncio.shield(db.release_no_wm_credit(uid))
                 except Exception:
                     pass
+            if not isinstance(exc, Exception):
+                raise
             logger.exception("Image split failed for user %d", uid)
             await _report_error(
                 status_msg,
