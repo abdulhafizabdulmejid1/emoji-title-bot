@@ -168,11 +168,39 @@ SYMBOL_FALLBACKS = [
 ]
 
 ARABIC_FALLBACKS = [
-    "tahomabd.ttf",
-    "arialbd.ttf",
     "NotoSansArabic-Bold.ttf",
     "NotoNaskhArabic-Bold.ttf",
+    "NotoSansArabic-Regular.ttf",
+    "tahomabd.ttf",
+    "arialbd.ttf",
     "DejaVuSans-Bold.ttf",
+]
+
+DEVANAGARI_FALLBACKS = [
+    "NotoSansDevanagari-Bold.ttf",
+    "NotoSansDevanagari-Regular.ttf",
+    "NirmalaB.ttf",
+    "Nirmala.ttf",
+    "mangalb.ttf",
+    "mangal.ttf",
+]
+
+CJK_FALLBACKS = [
+    "wqy-zenhei.ttc",
+    "NotoSansCJK-Bold.ttc",
+    "NotoSansSC-Bold.otf",
+    "NotoSansSC-Regular.otf",
+    "msyhbd.ttc",
+    "msyh.ttc",
+    "simhei.ttf",
+    "simsun.ttc",
+]
+
+CYRILLIC_FALLBACKS = [
+    "NotoSans-Bold.ttf",
+    "DejaVuSans-Bold.ttf",
+    "LiberationSans-Bold.ttf",
+    "arialbd.ttf",
 ]
 
 SYSTEM_FONT_DIRS = [
@@ -202,7 +230,7 @@ class FontManager:
                 continue
             try:
                 for p in root.rglob("*"):
-                    if p.is_file() and p.suffix.lower() in (".ttf", ".otf"):
+                    if p.is_file() and p.suffix.lower() in (".ttf", ".otf", ".ttc"):
                         key = p.name.lower()
                         # First match wins so custom fonts/ overrides system fonts
                         index.setdefault(key, p)
@@ -292,6 +320,15 @@ class FontManager:
     def resolve_arabic_path(self) -> Path | None:
         return self._find_first(ARABIC_FALLBACKS)
 
+    def resolve_devanagari_path(self) -> Path | None:
+        return self._find_first(DEVANAGARI_FALLBACKS + FONT_CANDIDATES["bold"])
+
+    def resolve_cjk_path(self) -> Path | None:
+        return self._find_first(CJK_FALLBACKS + FONT_CANDIDATES["bold"])
+
+    def resolve_cyrillic_path(self) -> Path | None:
+        return self._find_first(CYRILLIC_FALLBACKS + FONT_CANDIDATES["bold"])
+
     @lru_cache(maxsize=256)
     def _load(self, path_str: str, size: int) -> ImageFont.FreeTypeFont:
         return ImageFont.truetype(path_str, size=size)
@@ -309,9 +346,24 @@ class FontManager:
         # Ethiopic (Ge'ez) & Ethiopic Supplement/Extended blocks
         if (0x1200 <= cp <= 0x137F) or (0x1380 <= cp <= 0x139F) or (0x2D80 <= cp <= 0x2DDF) or (0xAB00 <= cp <= 0xAB2F):
             return self.load_font(self.resolve_ethiopic_path(font_key), size)
-        # Arabic blocks
-        if (0x0600 <= cp <= 0x06FF) or (0x0750 <= cp <= 0x077F) or (0x08A0 <= cp <= 0x08FF):
+        # Arabic & Persian (including Presentation Forms A/B produced by arabic_reshaper!)
+        if (
+            (0x0600 <= cp <= 0x06FF)
+            or (0x0750 <= cp <= 0x077F)
+            or (0x08A0 <= cp <= 0x08FF)
+            or (0xFB50 <= cp <= 0xFDFF)
+            or (0xFE70 <= cp <= 0xFEFF)
+        ):
             return self.load_font(self.resolve_arabic_path(), size)
+        # Devanagari / Hindi
+        if 0x0900 <= cp <= 0x097F:
+            return self.load_font(self.resolve_devanagari_path(), size)
+        # CJK (Chinese / Japanese / Korean)
+        if (0x4E00 <= cp <= 0x9FFF) or (0x3400 <= cp <= 0x4DBF) or (0x3000 <= cp <= 0x303F) or (0xFF00 <= cp <= 0xFFEF):
+            return self.load_font(self.resolve_cjk_path(), size)
+        # Cyrillic (Russian etc.)
+        if 0x0400 <= cp <= 0x04FF:
+            return self.load_font(self.resolve_cyrillic_path(), size)
         # Symbols / Dingbats / Geometric / Arrows / Misc Emoji
         if cp >= 0x2000 and not (0x2018 <= cp <= 0x201F) and ch not in ("—", "–", "•", "…"):
             # Keep Ethiopic punctuation covered above; try preset first if common symbol

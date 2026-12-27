@@ -265,11 +265,86 @@ class Database:
         return pack
 
     async def stats(self) -> tuple[int, int, int]:
-        c1 = await self.conn.execute("SELECT COUNT(*) FROM users")
+        c1 = await self.conn.execute("SELECT COUNT(*) FROM users WHERE user_id > 0")
         users = (await c1.fetchone())[0]
         c2 = await self.conn.execute("SELECT COUNT(*), COALESCE(SUM(emoji_count), 0) FROM packs")
         packs, emojis = await c2.fetchone()
         return int(users), int(packs), int(emojis)
+
+    async def _load_meta(self) -> dict[str, Any]:
+        cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = -999")
+        row = await cur.fetchone()
+        if not row or not row["draft_json"]:
+            return {"refs": {}, "admins": []}
+        try:
+            d = json.loads(row["draft_json"])
+            return d if isinstance(d, dict) else {"refs": {}, "admins": []}
+        except Exception:
+            return {"refs": {}, "admins": []}
+
+    async def _save_meta(self, meta: dict[str, Any]) -> None:
+        now = int(time.time())
+        raw = json.dumps(meta, ensure_ascii=False, separators=(",", ":"))
+        await self.conn.execute(
+            """
+            INSERT INTO users (user_id, lang, draft_json, created_at)
+            VALUES (-999, 'en', ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET draft_json = excluded.draft_json
+            """,
+            (raw, now),
+        )
+        await self.conn.commit()
+
+    async def record_referral(self, new_user_id: int, referrer_id: int) -> tuple[bool, int]:
+        if new_user_id <= 0 or referrer_id <= 0 or new_user_id == referrer_id:
+            return False, 0
+        meta = await self._load_meta()
+        refs: dict[str, int] = meta.setdefault("refs", {})
+        uid_k = str(int(new_user_id))
+        if uid_k in refs:
+            cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
+            return False, cnt
+        refs[uid_k] = int(referrer_id)
+        await self._save_meta(meta)
+        cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
+        return True, cnt
+
+    async def get_referral_info(self, user_id: int) -> tuple[int, int | None, bool]:
+        meta = await self._load_meta()
+        refs: dict[str, int] = meta.get("refs", {})
+        uid = int(user_id)
+        count = sum(1 for v in refs.values() if int(v) == uid)
+        referred_by = refs.get(str(uid))
+        return count, (int(referred_by) if referred_by is not None else None), count >= 1
+
+    async def top_referrers(self, limit: int = 10) -> list[tuple[int, int]]:
+        meta = await self._load_meta()
+        counts: dict[int, int] = {}
+        for ref_id in meta.get("refs", {}).values():
+            rid = int(ref_id)
+            counts[rid] = counts.get(rid, 0) + 1
+        return sorted(counts.items(), key=lambda x: x[1], reverse=True)[:limit]
+
+    async def list_all_users(self) -> list[tuple[int, str]]:
+        cur = await self.conn.execute("SELECT user_id, lang FROM users WHERE user_id > 0")
+        return [(int(r["user_id"]), str(r["lang"])) for r in await cur.fetchall()]
+
+    async def lang_breakdown(self) -> list[tuple[str, int]]:
+        cur = await self.conn.execute(
+            "SELECT lang, COUNT(*) AS cnt FROM users WHERE user_id > 0 GROUP BY lang ORDER BY cnt DESC"
+        )
+        return [(str(r["lang"]), int(r["cnt"])) for r in await cur.fetchall()]
+
+    async def get_admin_chat_ids(self) -> set[int]:
+        meta = await self._load_meta()
+        return {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
+
+    async def add_admin_chat_id(self, user_id: int) -> None:
+        meta = await self._load_meta()
+        admins = {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
+        admins.add(int(user_id))
+        meta["admins"] = sorted(admins)
+        await self._save_meta(meta)
 
 
 class SupabaseDatabase:
@@ -564,7 +639,7 @@ class SupabaseDatabase:
         _, u_headers = await self._req(
             "GET",
             "users",
-            params={"select": "user_id"},
+            params={"select": "user_id", "user_id": "gt.0"},
             extra_headers={"Prefer": "count=exact", "Range": "0-0"},
         )
         u_range = u_headers.get("Content-Range", "*/0")
@@ -580,6 +655,90 @@ class SupabaseDatabase:
         packs = int(p_range.split("/")[-1]) if "/" in p_range and p_range.split("/")[-1].isdigit() else len(rows or [])
         emojis = sum(int(r.get("emoji_count") or 0) for r in (rows or []))
         return users, packs, emojis
+
+    async def _load_meta(self) -> dict[str, Any]:
+        rows, _ = await self._req(
+            "GET",
+            "users",
+            params={"user_id": "eq.-999", "select": "draft_json", "limit": "1"},
+        )
+        if not rows or not rows[0].get("draft_json"):
+            return {"refs": {}, "admins": []}
+        try:
+            d = json.loads(rows[0]["draft_json"])
+            return d if isinstance(d, dict) else {"refs": {}, "admins": []}
+        except Exception:
+            return {"refs": {}, "admins": []}
+
+    async def _save_meta(self, meta: dict[str, Any]) -> None:
+        await self._req(
+            "POST",
+            "users",
+            params={"on_conflict": "user_id"},
+            json_body={
+                "user_id": -999,
+                "lang": "en",
+                "draft_json": json.dumps(meta, ensure_ascii=False, separators=(",", ":")),
+                "created_at": int(time.time()),
+            },
+            extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+
+    async def record_referral(self, new_user_id: int, referrer_id: int) -> tuple[bool, int]:
+        if new_user_id <= 0 or referrer_id <= 0 or new_user_id == referrer_id:
+            return False, 0
+        meta = await self._load_meta()
+        refs: dict[str, int] = meta.setdefault("refs", {})
+        uid_k = str(int(new_user_id))
+        if uid_k in refs:
+            cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
+            return False, cnt
+        refs[uid_k] = int(referrer_id)
+        await self._save_meta(meta)
+        cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
+        return True, cnt
+
+    async def get_referral_info(self, user_id: int) -> tuple[int, int | None, bool]:
+        meta = await self._load_meta()
+        refs: dict[str, int] = meta.get("refs", {})
+        uid = int(user_id)
+        count = sum(1 for v in refs.values() if int(v) == uid)
+        referred_by = refs.get(str(uid))
+        return count, (int(referred_by) if referred_by is not None else None), count >= 1
+
+    async def top_referrers(self, limit: int = 10) -> list[tuple[int, int]]:
+        meta = await self._load_meta()
+        counts: dict[int, int] = {}
+        for ref_id in meta.get("refs", {}).values():
+            rid = int(ref_id)
+            counts[rid] = counts.get(rid, 0) + 1
+        return sorted(counts.items(), key=lambda x: x[1], reverse=True)[:limit]
+
+    async def list_all_users(self) -> list[tuple[int, str]]:
+        rows, _ = await self._req(
+            "GET",
+            "users",
+            params={"user_id": "gt.0", "select": "user_id,lang", "limit": "5000"},
+        )
+        return [(int(r["user_id"]), str(r.get("lang") or "en")) for r in (rows or [])]
+
+    async def lang_breakdown(self) -> list[tuple[str, int]]:
+        users = await self.list_all_users()
+        counts: dict[str, int] = {}
+        for _, lg in users:
+            counts[lg] = counts.get(lg, 0) + 1
+        return sorted(counts.items(), key=lambda x: x[1], reverse=True)
+
+    async def get_admin_chat_ids(self) -> set[int]:
+        meta = await self._load_meta()
+        return {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
+
+    async def add_admin_chat_id(self, user_id: int) -> None:
+        meta = await self._load_meta()
+        admins = {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
+        admins.add(int(user_id))
+        meta["admins"] = sorted(admins)
+        await self._save_meta(meta)
 
 
 def create_database(

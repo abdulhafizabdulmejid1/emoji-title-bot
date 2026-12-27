@@ -135,3 +135,37 @@ async def ask_support_ai(
             "Sorry, I couldn't process that right now — please try again in a moment. "
             "For quick instructions, you can also check /help."
         )
+
+
+async def translate_text_ai(api_key: str, text: str, target_lang_name: str) -> str:
+    """Naturally translate a broadcast message into target_lang_name via Gemini (fallback: original)."""
+    if not api_key or not text.strip():
+        return text
+    prompt = (
+        f"Translate the following Telegram announcement naturally into everyday {target_lang_name}. "
+        "Keep emojis, @usernames, /commands, and links exact. Output ONLY the translated message.\n\n"
+        f"{text[:1800]}"
+    )
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 600},
+    }
+    try:
+        timeout = aiohttp.ClientTimeout(total=18)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                f"{GEMINI_URL}?key={api_key}",
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            ) as resp:
+                if resp.status != 200:
+                    return text
+                data = await resp.json(content_type=None)
+        candidates = (data or {}).get("candidates") or []
+        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+        out = "".join(str(p.get("text") or "") for p in parts).strip()
+        return out or text
+    except Exception as exc:
+        logger.warning("Broadcast translate failed (%s): %s", target_lang_name, exc)
+        return text
+

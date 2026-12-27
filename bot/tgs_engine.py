@@ -19,6 +19,7 @@ from typing import Any
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 
+from .bidi_text import shape_for_render
 from .fonts import FontManager
 from .presets import ColorPalette, hex_to_rgb
 
@@ -125,6 +126,7 @@ def _extract_text_contours(
     """Extract centered, Y-flipped Lottie contours for text (supports Latin, digits, symbols, Ethiopic)."""
     if not text:
         text = "?"
+    text = shape_for_render(text)
 
     raw_contours: list[dict[str, Any]] = []
     pen_x = 0.0

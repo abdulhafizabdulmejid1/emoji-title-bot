@@ -35,6 +35,7 @@ class Settings:
     supabase_url: str = ""
     supabase_service_key: str = ""
     gemini_api_key: str = ""
+    admin_bot_token: str = ""
 
 
 def load_settings(require_token: bool = True) -> Settings:
@@ -83,4 +84,5 @@ def load_settings(require_token: bool = True) -> Settings:
             os.getenv("GEMINI_API_KEY", "").strip()
             or os.getenv("SUPPORT_AI_KEY", "").strip()
         ),
+        admin_bot_token=os.getenv("ADMIN_BOT_TOKEN", "").strip(),
     )

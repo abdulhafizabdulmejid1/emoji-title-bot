@@ -51,6 +51,7 @@ from .keyboards import (
     font_picker_kb,
     image_emoji_picker_kb,
     image_studio_kb,
+    invite_kb,
     lang_more_kb,
     lang_picker_kb,
     main_menu_kb,
@@ -66,9 +67,11 @@ from .keyboards import (
     studio_kb,
     style_picker_kb,
     support_exit_kb,
+    templates_kb,
     tiles_picker_kb,
 )
-from .support_ai import ask_support_ai, clear_support_history
+from .support_ai import ADMIN_HANDLE, ask_support_ai, clear_support_history
+from .templates import TEMPLATE_MAP, referral_badge
 from .loader import get_image_loader_media, get_text_loader_media
 from .presets import (
     ANIMATIONS,
@@ -382,6 +385,7 @@ def build_router(
     renderer: EmojiRenderer,
     settings: Settings,
     bot_username: str,
+    admin_bot: Bot | None = None,
 ) -> Router:
     router = Router(name="emoji_title_bot")
 
@@ -414,17 +418,52 @@ def build_router(
         await db.set_pending_action(uid, f"merge_sel:{json.dumps(sorted(ids))}")
 
     @router.message(CommandStart())
-    async def cmd_start(message: Message) -> None:
+    async def cmd_start(message: Message, bot: Bot) -> None:
         if not await guard_message(message):
             return
-        from .languages import LANG_PICKER_HEADER
+        from .languages import LANG_PICKER_HEADER, detect_telegram_lang
 
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, None)
+        detected = detect_telegram_lang(getattr(message.from_user, "language_code", None)) or ""
         start_parts = (message.text or "").split(maxsplit=1)
-        payload = start_parts[1].strip().lower() if len(start_parts) > 1 else ""
-        if payload == "create":
+        payload = start_parts[1].strip() if len(start_parts) > 1 else ""
+
+        # Handle Referral deep-link: /start ref_<USER_ID>
+        if payload.lower().startswith("ref_"):
+            raw_ref = payload[4:].strip()
+            if raw_ref.isdigit():
+                ref_id = int(raw_ref)
+                try:
+                    is_new, ref_cnt = await db.record_referral(uid, ref_id)
+                    if is_new:
+                        ref_prefs = await db.ensure_user(ref_id)
+                        badge = referral_badge(ref_cnt, ref_prefs.lang)
+                        if ref_prefs.lang == "am":
+                            note = (
+                                f"🎉 <b>አዲስ ጓደኛ በሊንክዎ ተቀላቅሏል!</b>\n"
+                                f"👥 ጠቅላላ ግብዣ፦ <b>{ref_cnt}</b>\n"
+                                f"🏅 ደረጃዎ፦ <b>{badge}</b>"
+                            )
+                            if ref_cnt == 1:
+                                note += "\n👑 <i>እንኳን ደስ አለዎት! ልዩ የ VIP ዲዛይኖች ተከፍተውልዎታል (/templates)።</i>"
+                        else:
+                            note = (
+                                f"🎉 <b>A friend joined using your invite link!</b>\n"
+                                f"👥 Total invites: <b>{ref_cnt}</b>\n"
+                                f"🏅 Your tier: <b>{badge}</b>"
+                            )
+                            if ref_cnt == 1:
+                                note += "\n👑 <i>Congrats! Exclusive VIP templates are now unlocked (/templates).</i>"
+                        try:
+                            await bot.send_message(ref_id, note)
+                        except Exception:
+                            pass
+                except Exception as exc:
+                    logger.debug("Referral record skipped: %s", exc)
+
+        if payload.lower() == "create":
             await db.set_pending_action(uid, "text")
             await send_with_effect(
                 message,
@@ -437,7 +476,7 @@ def build_router(
             message,
             LANG_PICKER_HEADER,
             effect_id=EFFECT_HEART,
-            reply_markup=lang_picker_kb(prefs.lang),
+            reply_markup=lang_picker_kb(prefs.lang, detected=detected),
         )
 
     @router.callback_query(F.data.startswith("lang:"))
@@ -489,6 +528,87 @@ def build_router(
                 effect_id=EFFECT_HEART,
                 reply_markup=reply_menu_kb(code),
             )
+
+    @router.message(Command("templates", "tpl"))
+    async def cmd_templates(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        _, _, is_vip = await db.get_referral_info(uid)
+        is_vip = is_vip or (uid in settings.admin_ids)
+        await message.answer(
+            tr(prefs.lang, "templates_title"),
+            reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
+        )
+
+    @router.callback_query(F.data == "nav:templates")
+    async def cb_nav_templates(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        _, _, is_vip = await db.get_referral_info(uid)
+        is_vip = is_vip or (uid in settings.admin_ids)
+        await callback.answer()
+        await callback.message.answer(
+            tr(prefs.lang, "templates_title"),
+            reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
+        )
+
+    @router.callback_query(F.data.startswith("tpl:"))
+    async def cb_template_pick(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 1)[1]
+        tpl = TEMPLATE_MAP.get(key)
+        if not tpl:
+            await callback.answer("Template not found", show_alert=True)
+            return
+        _, _, is_vip = await db.get_referral_info(uid)
+        if tpl.vip_only and not (is_vip or uid in settings.admin_ids):
+            msg = (
+                "🔒 1 ጓደኛ ይጋብዙና ሁሉንም የ VIP ዲዛይኖች ይክፈቱ! (/invite)"
+                if prefs.lang == "am"
+                else "🔒 Invite just 1 friend to unlock all exclusive VIP templates! (/invite)"
+            )
+            await callback.answer(msg, show_alert=True)
+            return
+        await callback.answer(f"{tpl.emoji} {tpl.label}")
+        opts = tpl.to_options()
+        await db.save_draft(uid, opts)
+        await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
+
+    @router.message(Command("invite", "ref", "referral"))
+    async def cmd_invite(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        count, _, _ = await db.get_referral_info(uid)
+        invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+        await message.answer(
+            tr(prefs.lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, prefs.lang)),
+            reply_markup=invite_kb(prefs.lang, invite_url),
+            disable_web_page_preview=True,
+        )
+
+    @router.callback_query(F.data == "nav:invite")
+    async def cb_nav_invite(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        count, _, _ = await db.get_referral_info(uid)
+        invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+        await callback.answer()
+        await callback.message.answer(
+            tr(prefs.lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, prefs.lang)),
+            reply_markup=invite_kb(prefs.lang, invite_url),
+            disable_web_page_preview=True,
+        )
 
     @router.callback_query(F.data == "sup:exit")
     async def cb_support_exit(callback: CallbackQuery) -> None:
@@ -769,6 +889,21 @@ def build_router(
                     tr(prefs.lang, "ask_merge_links"),
                     reply_markup=merge_picker_kb(prefs.lang, packs, set()),
                 )
+            elif menu_action == "templates":
+                _, _, is_vip = await db.get_referral_info(uid)
+                is_vip = is_vip or (uid in settings.admin_ids)
+                await message.answer(
+                    tr(prefs.lang, "templates_title"),
+                    reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
+                )
+            elif menu_action == "invite":
+                count, _, _ = await db.get_referral_info(uid)
+                invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+                await message.answer(
+                    tr(prefs.lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, prefs.lang)),
+                    reply_markup=invite_kb(prefs.lang, invite_url),
+                    disable_web_page_preview=True,
+                )
             elif menu_action == "support":
                 clear_support_history(uid)
                 await db.set_pending_action(uid, "support")
@@ -802,6 +937,23 @@ def build_router(
                 reply_markup=support_exit_kb(prefs.lang),
                 disable_web_page_preview=True,
             )
+            # Forward genuinely serious escalated issues directly to the Admin Bot!
+            if admin_bot is not None and ADMIN_HANDLE.lower() in reply.lower():
+                from .admin_bot import forward_escalation_to_admins
+
+                asyncio.create_task(
+                    forward_escalation_to_admins(
+                        admin_bot,
+                        db,
+                        settings,
+                        user_id=uid,
+                        username=message.from_user.username or "",
+                        full_name=message.from_user.full_name or "",
+                        lang=prefs.lang,
+                        user_message=raw,
+                        ai_reply=reply,
+                    )
+                )
             return
 
         if pending == "import":

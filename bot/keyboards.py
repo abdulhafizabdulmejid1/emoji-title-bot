@@ -475,16 +475,27 @@ def image_emoji_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def lang_picker_kb(current: str = "") -> InlineKeyboardMarkup:
-    """Featured 4 languages (Amharic, English, Arabic, Chinese) + hidden 'More Languages' button."""
-    from .languages import PRIMARY_LANGS, lang_label
+def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarkup:
+    """Featured 4 languages (+ auto-detected Telegram language promoted to top!) + 'More Languages'."""
+    from .languages import MORE_LANGS, PRIMARY_LANGS, lang_label
 
+    active = current or detected
     rows: list[list[InlineKeyboardButton]] = []
+    # If the user's Telegram language is inside MORE_LANGS, promote it right to the top!
+    if detected and detected in MORE_LANGS:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=f"✓ {lang_label(detected)}",
+                    callback_data=f"lang:set:{detected}",
+                )
+            ]
+        )
     for i in range(0, len(PRIMARY_LANGS), 2):
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=("✓ " if code == current else "") + lang_label(code),
+                    text=("✓ " if code == active else "") + lang_label(code),
                     callback_data=f"lang:set:{code}",
                 )
                 for code in PRIMARY_LANGS[i : i + 2]
@@ -492,6 +503,51 @@ def lang_picker_kb(current: str = "") -> InlineKeyboardMarkup:
         )
     rows.append([InlineKeyboardButton(text="🌍 More Languages…", callback_data="lang:more")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
+    """1-tap ready-made templates grid (locks exclusive VIP ones until 1+ invite!)."""
+    from .templates import TEMPLATES
+
+    rows: list[list[InlineKeyboardButton]] = []
+    free_t = [t for t in TEMPLATES if not t.vip_only]
+    vip_t = [t for t in TEMPLATES if t.vip_only]
+    for i in range(0, len(free_t), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(text=f"{t.emoji} {t.label}", callback_data=f"tpl:{t.key}")
+                for t in free_t[i : i + 2]
+            ]
+        )
+    for i in range(0, len(vip_t), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=(f"{t.emoji} {t.label} 👑" if is_vip else f"🔒 {t.label} (VIP)"),
+                    callback_data=f"tpl:{t.key}",
+                )
+                for t in vip_t[i : i + 2]
+            ]
+        )
+    if not is_vip:
+        rows.append([InlineKeyboardButton(text=tr(lang, "btn_invite"), callback_data="nav:invite")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def invite_kb(lang: str, invite_url: str) -> InlineKeyboardMarkup:
+    share_txt = quote(
+        "💎 Free unlimited Telegram Custom Emoji & Photo-to-Sticker Bot!"
+        if lang != "am"
+        else "💎 ጽሁፍን ወደ የሚንቀሳቀስ የቴሌግራም ኢሞጂና ፎቶን ወደ ስቲከር የሚቀይር ነፃ ቦት!",
+        safe="",
+    )
+    share_url = f"https://t.me/share/url?url={quote(invite_url, safe='')}&text={share_txt}"
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=tr(lang, "btn_share"), url=share_url)],
+            [InlineKeyboardButton(text=tr(lang, "btn_templates"), callback_data="nav:templates")],
+        ]
+    )
 
 
 def lang_more_kb(current: str = "") -> InlineKeyboardMarkup:
@@ -518,6 +574,8 @@ _MENU_BUTTON_KEYS: tuple[tuple[str, str], ...] = (
     ("packs", "btn_packs"),
     ("import", "btn_import"),
     ("merge", "btn_merge"),
+    ("templates", "btn_templates"),
+    ("invite", "btn_invite"),
     ("support", "btn_support"),
     # Keep legacy labels matched gracefully if a client still has an older keyboard cached
     ("styles", "btn_styles"),
@@ -529,13 +587,15 @@ _MENU_BUTTON_KEYS: tuple[tuple[str, str], ...] = (
 def reply_menu_kb(lang: str) -> ReplyKeyboardMarkup:
     """Collapsible bottom reply keyboard (shows Telegram's v hide button & :: toggle).
 
-    Excludes Settings/Styles per user request and renders a full-width blue Support button.
+    Excludes Settings/Styles per user request, adds 1-Tap Templates & Invite VIP,
+    and renders a full-width blue Support button on the last row.
     """
     placeholder = "ጽሁፍ ወይም ፎቶ ይላኩ…" if lang == "am" else "Send text or a photo…"
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text=tr(lang, "btn_create")), KeyboardButton(text=tr(lang, "btn_packs"))],
             [KeyboardButton(text=tr(lang, "btn_import")), KeyboardButton(text=tr(lang, "btn_merge"))],
+            [KeyboardButton(text=tr(lang, "btn_templates")), KeyboardButton(text=tr(lang, "btn_invite"))],
             [KeyboardButton(text=tr(lang, "btn_support"), style="primary")],
         ],
         resize_keyboard=True,

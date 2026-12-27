@@ -119,9 +119,12 @@ async def run_bot() -> None:
             [
                 BotCommand(command="start", description="ቦቱን ጀምር"),
                 BotCommand(command="create", description="አዲስ ኢሞጂ ፍጠር"),
+                BotCommand(command="templates", description="ዝግጁ ዲዛይኖች"),
+                BotCommand(command="invite", description="ጓደኛ ይጋብዙ & VIP"),
                 BotCommand(command="import", description="ያለ ፓክ አስገባ"),
                 BotCommand(command="merge", description="ፓኮችን አዋህድ"),
                 BotCommand(command="my_emoji", description="የኔ ፓኮች"),
+                BotCommand(command="support", description="የAI ድጋፍ ማእከል"),
                 BotCommand(command="settings", description="ቋንቋና ቅንብሮች"),
                 BotCommand(command="help", description="የአጠቃቀም መመሪያ"),
             ]
@@ -129,18 +132,47 @@ async def run_bot() -> None:
     except Exception as exc:
         logger.warning("set_my_commands warning (continuing): %s", exc)
 
+    admin_bot: Bot | None = None
+    admin_dp: Dispatcher | None = None
+    if settings.admin_bot_token:
+        from .admin_bot import build_admin_router
+
+        admin_bot = Bot(
+            token=settings.admin_bot_token,
+            default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+        )
+        admin_dp = Dispatcher()
+        admin_dp.include_router(build_admin_router(db, bot, settings, bot_username))
+        try:
+            adm_me = await admin_bot.get_me()
+            logger.info("Admin panel bot ready: @%s (id=%d)", adm_me.username, adm_me.id)
+            await admin_bot.delete_webhook(drop_pending_updates=True)
+        except Exception as exc:
+            logger.warning("Admin bot startup warning (continuing without admin bot): %s", exc)
+            await admin_bot.session.close()
+            admin_bot = None
+            admin_dp = None
+
     dp = Dispatcher()
-    dp.include_router(build_router(db, renderer, settings, bot_username))
+    dp.include_router(build_router(db, renderer, settings, bot_username, admin_bot=admin_bot))
 
     try:
         try:
             await bot.delete_webhook(drop_pending_updates=True)
         except Exception as exc:
             logger.warning("delete_webhook warning (continuing): %s", exc)
-        await dp.start_polling(bot)
+        if admin_dp is not None and admin_bot is not None:
+            await asyncio.gather(
+                dp.start_polling(bot, handle_signals=True),
+                admin_dp.start_polling(admin_bot, handle_signals=False),
+            )
+        else:
+            await dp.start_polling(bot)
     finally:
         if health_runner is not None:
             await health_runner.cleanup()
+        if admin_bot is not None:
+            await admin_bot.session.close()
         await db.close()
         await bot.session.close()
 

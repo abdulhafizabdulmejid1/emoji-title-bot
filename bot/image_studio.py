@@ -23,6 +23,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
+from .bidi_text import shape_for_render
 from .config import BASE_DIR
 from .fonts import FontManager
 from .mp4_preview import PreviewMedia, encode_preview_animation
@@ -321,7 +322,7 @@ def _apply_filter(img: Image.Image, flt: str) -> Image.Image:
 
 
 def _draw_caption(canvas: Image.Image, caption: str, style: str, border: str, fonts: FontManager | None) -> Image.Image:
-    text = (caption or "").strip()
+    text = shape_for_render((caption or "").strip())
     if not text:
         return canvas
     out = canvas.copy()

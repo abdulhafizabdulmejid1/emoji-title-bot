@@ -25,6 +25,7 @@ except ImportError:
     render_tgs_emoji = None  # type: ignore[assignment]
     TGS_AVAILABLE = False
 
+from .bidi_text import shape_for_render
 from .fonts import FontManager
 from .mp4_preview import PreviewMedia, encode_preview_animation
 from .presets import ColorPalette, RenderOptions, hex_to_rgb, resolve_palette
@@ -109,10 +110,10 @@ def _normalize_lines(text: str, lines_mode: int, uppercase: bool, lowercase: boo
     raw = _apply_case(text.strip().replace("\r\n", "\n").replace("\r", "\n"), uppercase, lowercase)
 
     if "|" in raw:
-        parts = [p.strip() for p in raw.split("|") if p.strip()]
+        parts = [shape_for_render(p.strip()) for p in raw.split("|") if p.strip()]
         return parts[:4] if parts else [""]
     if "\n" in raw:
-        parts = [p.strip() for p in raw.split("\n") if p.strip()]
+        parts = [shape_for_render(p.strip()) for p in raw.split("\n") if p.strip()]
         return parts[:4] if parts else [""]
 
     if lines_mode >= 2 and " " in raw:
@@ -127,12 +128,11 @@ def _normalize_lines(text: str, lines_mode: int, uppercase: bool, lowercase: boo
                 if diff < best_diff:
                     best_diff = diff
                     best_idx = i
-            return [" ".join(words[:best_idx]), " ".join(words[best_idx:])]
+            return [shape_for_render(" ".join(words[:best_idx])), shape_for_render(" ".join(words[best_idx:]))]
 
     # Auto-wrap genuinely long single-line phrases so text stays big, crisp & readable
-    if len(raw) > 26:
-        return _wrap_long_line(raw, max_chars_per_line=26, max_lines=4)
-    return [raw]
+    lines = _wrap_long_line(raw, max_chars_per_line=26, max_lines=4) if len(raw) > 26 else [raw]
+    return [shape_for_render(ln) for ln in lines]
 
 
 def _extract_letter_chars(text: str, unique_only: bool = False) -> list[str]:

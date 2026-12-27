@@ -20,6 +20,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_settings": "⚙️ ቅንብሮች",
         "btn_help": "ℹ️ እርዳታ",
         "btn_support": "💬 ድጋፍ",
+        "btn_invite": "🎁 ጓደኛ ይጋብዙ",
+        "btn_templates": "⚡ ዝግጁ ዲዛይኖች",
+        "templates_title": "⚡ <b>በ1 ንኪ ዝግጁ ዲዛይኖች</b>\nአንዱን ይምረጡና ወዲያውኑ ያስተካክሉ ወይም ይፍጠሩ፦",
+        "invite_text": (
+            "🎁 <b>ጓደኞችዎን ይጋብዙና VIP ይክፈቱ!</b>\n\n"
+            "🔗 የእርስዎ መጋበዣ ሊንክ፦\n<code>{link}</code>\n\n"
+            "👥 የጋበዟቸው፦ <b>{count}</b>\n"
+            "🏅 ደረጃዎ፦ <b>{badge}</b>\n\n"
+            "• <b>1 ግብዣ፦</b> ልዩ የ VIP ዲዛይኖችን መክፈት 👑\n"
+            "• <b>3 ግብዣዎች፦</b> የወርቅ ፈጣሪ ባጅ (Gold Creator) ✨\n"
+            "• <b>10 ግብዣዎች፦</b> Legend ባጅ + ቅድሚያ ድጋፍ 🚀"
+        ),
         "support_intro": (
             "💬 <b>ሰላም! የድጋፍ ማእከል ነኝ።</b>\n\n"
             "ማንኛውንም ጥያቄ በሚፈልጉት ቋንቋ ይጻፉልኝ — "
@@ -212,6 +224,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_settings": "⚙️ Settings",
         "btn_help": "ℹ️ Help",
         "btn_support": "💬 Support",
+        "btn_invite": "🎁 Invite Friends",
+        "btn_templates": "⚡ Templates",
+        "templates_title": "⚡ <b>1-Tap Ready-Made Templates</b>\nPick any preset to preview & customize instantly:",
+        "invite_text": (
+            "🎁 <b>Invite Friends & Unlock VIP Rewards!</b>\n\n"
+            "🔗 Your personal invite link:\n<code>{link}</code>\n\n"
+            "👥 Friends invited: <b>{count}</b>\n"
+            "🏅 Your tier: <b>{badge}</b>\n\n"
+            "• <b>1 Invite:</b> Unlock exclusive VIP Luxury Templates 👑\n"
+            "• <b>3 Invites:</b> Gold Creator badge on the leaderboard ✨\n"
+            "• <b>10 Invites:</b> Legend Creator status + priority Support 🚀"
+        ),
         "support_intro": (
             "💬 <b>Hi! I'm your AI Support assistant.</b>\n\n"
             "Ask me anything in any language — I'm happy to help you kindly and quickly!\n\n"
@@ -394,9 +418,12 @@ STRINGS: dict[str, dict[str, str]] = {
 
 def tr(lang: str, key: str, **kwargs: object) -> str:
     from .languages import EXTRA_STRINGS
+    from .languages_full import FULL_STRINGS
 
     bucket = STRINGS.get(lang)
     text = bucket.get(key) if bucket else None
+    if not text and lang in FULL_STRINGS:
+        text = FULL_STRINGS[lang].get(key)
     if not text and lang in EXTRA_STRINGS:
         text = EXTRA_STRINGS[lang].get(key)
     if not text:

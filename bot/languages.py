@@ -251,3 +251,19 @@ EXTRA_STRINGS: dict[str, dict[str, str]] = {
 def lang_label(code: str) -> str:
     flag, name = LANG_META.get(code, ("🌐", code))
     return f"{flag} {name}"
+
+
+def detect_telegram_lang(language_code: str | None) -> str | None:
+    """Normalize Telegram user.language_code (e.g. 'ar-SA', 'zh-hans', 'pt-br') to our catalog."""
+    if not language_code:
+        return None
+    raw = language_code.strip().lower().replace("_", "-")
+    if raw in ALL_LANGS:
+        return raw
+    base = raw.split("-", 1)[0]
+    if base in ALL_LANGS:
+        return base
+    # Common aliases
+    aliases = {"iw": "ar", "fil": "id", "ms": "id", "prs": "fa", "uz": "ru"}
+    mapped = aliases.get(base)
+    return mapped if mapped in ALL_LANGS else None

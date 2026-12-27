@@ -4,13 +4,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860
 
-# Install Ethiopic, Latin, Arabic, Symbol fonts + ffmpeg for instant auto-playing MP4 GIF previews
+# Install Ethiopic, Latin, Arabic, Persian, Devanagari, Cyrillic, CJK & Symbol fonts + ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     fonts-dejavu-core \
     fonts-liberation \
     fonts-noto-core \
     fonts-sil-abyssinica \
+    fonts-wqy-zenhei \
     && rm -rf /var/lib/apt/lists/*
 
 # Run as non-root UID 1000
