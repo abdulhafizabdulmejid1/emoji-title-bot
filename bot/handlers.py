@@ -364,11 +364,13 @@ async def _tier_info(
 ) -> tuple[int, bool, bool, bool, int, str]:
     """Return (invites, is_vip, has_gold, is_legend, no_wm_left, custom_brand)."""
     is_admin = uid in settings.admin_ids
+    is_prem = await db.is_premium_user(uid)
     count, _, _ = await db.get_referral_info(uid)
     no_wm_used, custom_brand = await db.get_reward_state(uid)
-    is_vip = is_admin or (count >= VIP_INVITES)
-    has_gold = is_admin or (count >= GOLD_INVITES)
-    is_legend = is_admin or (count >= LEGEND_INVITES)
+    has_full = is_admin or is_prem
+    is_vip = has_full or (count >= VIP_INVITES)
+    has_gold = has_full or (count >= GOLD_INVITES)
+    is_legend = has_full or (count >= LEGEND_INVITES)
     no_wm_left = max(0, count - no_wm_used) if count >= GOLD_INVITES else 0
     return count, is_vip, has_gold, is_legend, no_wm_left, custom_brand
 
@@ -383,14 +385,21 @@ async def _build_rewarded_pack_title(
 ) -> tuple[str, str, bool]:
     """Build pack title, atomically reserving 1 No-Watermark credit once 5+ invites reached.
 
+    Admin-granted Full Premium users (and admins) get unlimited No-Watermark / custom @brand
+    without spending referral credits.
     Returns (title, note, credit_reserved). Caller MUST call db.release_no_wm_credit(uid)
     if pack creation definitively fails while credit_reserved is True.
     """
     is_admin = uid in settings.admin_ids
+    is_prem = await db.is_premium_user(uid)
     count, _, _, is_legend, _, custom_brand = await _tier_info(db, settings, uid)
-    if is_admin and custom_brand:
-        return build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True), "", False
-    if not is_admin and count >= GOLD_INVITES:
+    if is_admin or is_prem:
+        if custom_brand:
+            return build_pack_title(label, f"• {custom_brand}", bot_username, allow_empty=True), "", False
+        if is_prem:
+            return build_pack_title(label, "", bot_username, allow_empty=True), "", False
+        return build_pack_title(label, settings.watermark_suffix, bot_username), "", False
+    if count >= GOLD_INVITES:
         reserved, rem = await db.reserve_no_wm_credit(uid, count, GOLD_INVITES)
         if reserved:
             if is_legend and custom_brand:
@@ -415,9 +424,16 @@ async def _format_invite_card(
     db: Database, settings: Settings, bot_username: str, uid: int, lang: str
 ) -> tuple[str, str]:
     count, _, _, is_legend, no_wm_left, custom_brand = await _tier_info(db, settings, uid)
+    is_prem = await db.is_premium_user(uid)
     invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
     text = tr(lang, "invite_text", link=invite_url, count=count, badge=referral_badge(count, lang))
     extras: list[str] = []
+    if is_prem and uid not in settings.admin_ids:
+        extras.append(
+            "💎 <b>Full Premium ነቅቷል!</b> — ሁሉም VIP/Gold/Legend + ያልተገደበ No-Watermark"
+            if lang == "am"
+            else "💎 <b>Full Premium Active!</b> — All VIP/Gold/Legend perks + unlimited No-Watermark"
+        )
     if count >= GOLD_INVITES:
         extras.append(
             f"✨ No-Watermark ቀሪ: <b>{no_wm_left}</b> / {count}"
@@ -557,6 +573,10 @@ def build_router(
         if not _is_allowed(settings, message.from_user.id):
             await message.answer(tr(settings.default_lang, "access_denied"))
             return False
+        try:
+            await db.remember_username(message.from_user.id, message.from_user.username or "")
+        except Exception:
+            pass
         return True
 
     async def guard_callback(callback: CallbackQuery) -> bool:
@@ -565,6 +585,10 @@ def build_router(
         if not _is_allowed(settings, callback.from_user.id):
             await callback.answer(tr(settings.default_lang, "access_denied"), show_alert=True)
             return False
+        try:
+            await db.remember_username(callback.from_user.id, callback.from_user.username or "")
+        except Exception:
+            pass
         return True
 
     async def _get_merge_selection(uid: int) -> set[int]:
@@ -696,8 +720,7 @@ def build_router(
             return
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
-        _, _, is_vip = await db.get_referral_info(uid)
-        is_vip = is_vip or (uid in settings.admin_ids)
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
         await send_alt_effect(
             message,
             tr(prefs.lang, "templates_title"),
@@ -710,8 +733,7 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        _, _, is_vip = await db.get_referral_info(uid)
-        is_vip = is_vip or (uid in settings.admin_ids)
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
         await callback.answer()
         await send_alt_effect(
             callback.message,
@@ -730,8 +752,8 @@ def build_router(
         if not tpl:
             await callback.answer("Template not found", show_alert=True)
             return
-        _, _, is_vip = await db.get_referral_info(uid)
-        if tpl.vip_only and not (is_vip or uid in settings.admin_ids):
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if tpl.vip_only and not is_vip:
             msg = (
                 f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙና ሁሉንም ልዩ የ VIP ዲዛይኖች ይክፈቱ! (/invite)"
                 if prefs.lang == "am"
@@ -1125,8 +1147,7 @@ def build_router(
                     reply_markup=merge_picker_kb(prefs.lang, packs, set()),
                 )
             elif menu_action == "templates":
-                _, _, is_vip = await db.get_referral_info(uid)
-                is_vip = is_vip or (uid in settings.admin_ids)
+                _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
                 await send_alt_effect(
                     message,
                     tr(prefs.lang, "templates_title"),

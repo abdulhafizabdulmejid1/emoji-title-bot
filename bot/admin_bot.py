@@ -40,7 +40,50 @@ def _admin_menu_kb() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="📢 Broadcast (Original)", callback_data="adm:bc:raw"),
                 InlineKeyboardButton(text="🌍 Broadcast (AI Translate)", callback_data="adm:bc:ai"),
             ],
+            [
+                InlineKeyboardButton(text="💎 Manage Premium", callback_data="adm:prem", style="success"),
+            ],
         ]
+    )
+
+
+def _premium_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="➕ Grant Premium", callback_data="adm:prem:add", style="success"),
+                InlineKeyboardButton(text="🗑 Revoke Premium", callback_data="adm:prem:del"),
+            ],
+            [InlineKeyboardButton(text="⬅️ Admin Menu", callback_data="adm:menu")],
+        ]
+    )
+
+
+async def _format_premium_panel(db: Database) -> str:
+    items = await db.list_premium_users()
+    if not items:
+        body = "<i>No manual Full Premium grants yet.</i>"
+    else:
+        lines: list[str] = []
+        for idx, it in enumerate(items, start=1):
+            un = it.get("username") or ""
+            uid_val = it.get("user_id")
+            if un and uid_val:
+                lines.append(f"{idx}. <b>@{html.escape(un)}</b> (<code>{uid_val}</code>) — Active")
+            elif un:
+                lines.append(f"{idx}. <b>@{html.escape(un)}</b> — Pending (activates on first /start)")
+            else:
+                lines.append(f"{idx}. <code>{uid_val}</code> — Active")
+        body = "\n".join(lines[:40])
+        if len(items) > 40:
+            body += f"\n<i>…and {len(items) - 40} more</i>"
+    return (
+        f"💎 <b>Full Premium Users ({len(items)})</b>\n"
+        "<i>Full VIP + Gold + Legend + unlimited No-Watermark perks (NO admin access).</i>\n\n"
+        f"{body}\n\n"
+        "<i>Quick commands:</i>\n"
+        "<code>/premium @username</code> — grant\n"
+        "<code>/unpremium @username</code> — revoke"
     )
 
 
@@ -201,6 +244,112 @@ def build_admin_router(
         except TelegramBadRequest:
             await callback.message.answer(txt, reply_markup=_back_admin_kb())
 
+    @router.callback_query(F.data == "adm:prem")
+    async def cb_prem_menu(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        bc_state.pop(callback.from_user.id, None)
+        await callback.answer()
+        txt = await _format_premium_panel(db)
+        try:
+            await callback.message.edit_text(txt, reply_markup=_premium_kb())
+        except TelegramBadRequest:
+            await callback.message.answer(txt, reply_markup=_premium_kb())
+
+    @router.callback_query(F.data == "adm:prem:add")
+    async def cb_prem_add(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        bc_state[callback.from_user.id] = "prem_add"
+        await callback.answer()
+        await callback.message.answer(
+            "💎 <b>Grant Full Premium</b>\n\n"
+            "Send the user's <b>@username</b> (works even before they start the bot!):\n"
+            "<i>They get ALL VIP, Gold &amp; Legend features + unlimited No-Watermark — "
+            "with NO admin access. Send /cancel to abort.</i>",
+            reply_markup=_back_admin_kb(),
+        )
+
+    @router.callback_query(F.data == "adm:prem:del")
+    async def cb_prem_del(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        bc_state[callback.from_user.id] = "prem_del"
+        await callback.answer()
+        await callback.message.answer(
+            "🗑 <b>Revoke Full Premium</b>\n\n"
+            "Send the <b>@username</b> (or numeric Telegram ID) to remove:\n"
+            "<i>Send /cancel to abort.</i>",
+            reply_markup=_back_admin_kb(),
+        )
+
+    async def _do_grant_premium(message: Message, raw_arg: str, admin_uid: int) -> None:
+        ok, label, matched_id = await db.grant_premium(raw_arg, granted_by=admin_uid)
+        if not ok:
+            await message.answer(
+                "⚠️ Invalid username. Send a valid Telegram <code>@username</code> (4–32 chars).",
+                reply_markup=_premium_kb(),
+            )
+            return
+        status_note = (
+            f"Linked to ID <code>{matched_id}</code> — active right now!"
+            if matched_id is not None
+            else "Pending — activates automatically as soon as they open the bot!"
+        )
+        await message.answer(
+            f"✅ <b>Full Premium Granted!</b>\n\n"
+            f"👤 User: <b>{html.escape(label)}</b>\n"
+            f"📌 Status: {status_note}\n"
+            "🔓 Perks: All VIP/Gold/Legend templates, colors, styles, custom <code>/brand</code>, "
+            "100/day AI &amp; unlimited No-Watermark.\n"
+            "🛡 Admin access: <b>NO</b> (regular user only)",
+            reply_markup=_premium_kb(),
+        )
+
+    async def _do_revoke_premium(message: Message, raw_arg: str) -> None:
+        removed, label = await db.revoke_premium(raw_arg)
+        if not label:
+            await message.answer(
+                "⚠️ Invalid username. Send a valid Telegram <code>@username</code> (or numeric ID).",
+                reply_markup=_premium_kb(),
+            )
+            return
+        if removed:
+            await message.answer(f"🗑 Revoked Full Premium for <b>{html.escape(label)}</b>.", reply_markup=_premium_kb())
+        else:
+            await message.answer(f"ℹ️ <b>{html.escape(label)}</b> did not have a manual Full Premium grant.", reply_markup=_premium_kb())
+
+    @router.message(Command("premium"))
+    async def cmd_grant_premium(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) < 2:
+            bc_state[message.from_user.id] = "prem_add"
+            await message.answer("Send <code>/premium @username</code> (or just type <code>@username</code> now):", reply_markup=_back_admin_kb())
+            return
+        bc_state.pop(message.from_user.id, None)
+        await _do_grant_premium(message, parts[1], message.from_user.id)
+
+    @router.message(Command("unpremium"))
+    async def cmd_revoke_premium(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) < 2:
+            bc_state[message.from_user.id] = "prem_del"
+            await message.answer("Send <code>/unpremium @username</code> (or just type <code>@username</code> now):", reply_markup=_back_admin_kb())
+            return
+        bc_state.pop(message.from_user.id, None)
+        await _do_revoke_premium(message, parts[1])
+
+    @router.message(Command("premiums"))
+    async def cmd_list_premiums(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        bc_state.pop(message.from_user.id, None)
+        await message.answer(await _format_premium_panel(db), reply_markup=_premium_kb())
+
     @router.callback_query(F.data.startswith("adm:bc:"))
     async def cb_bc_start(callback: CallbackQuery) -> None:
         if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
@@ -269,6 +418,15 @@ def build_admin_router(
         raw_text = (message.text or "").strip()
         if not raw_text:
             await message.answer("Empty message — cancelled.", reply_markup=_admin_menu_kb())
+            return
+        state = bc_state.get(uid)
+        if state == "prem_add":
+            bc_state.pop(uid, None)
+            await _do_grant_premium(message, raw_text, uid)
+            return
+        if state == "prem_del":
+            bc_state.pop(uid, None)
+            await _do_revoke_premium(message, raw_text)
             return
         await _stage_broadcast(message, uid, raw_text, None)
 

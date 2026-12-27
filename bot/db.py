@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import zlib
 from dataclasses import dataclass, field
@@ -42,12 +43,198 @@ class PackRecord:
     emoji_items: list[dict[str, Any]] = field(default_factory=list)
 
 
-class Database:
+_USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,31}$")
+
+
+class _PremiumMetaMixin:
+    """Username- and ID-based Full Premium grants (strictly separate from ADMIN_IDS)."""
+
+    _meta_lock: asyncio.Lock
+    _seen_usernames: dict[int, str]
+    _prem_cache: tuple[float, dict[str, Any]] | None
+
+    def _init_premium_cache(self) -> None:
+        self._seen_usernames = {}
+        self._prem_cache = None
+
+    async def _get_meta_cached(self, ttl: float = 10.0) -> dict[str, Any]:
+        now = time.monotonic()
+        if self._prem_cache is not None and (now - self._prem_cache[0]) < ttl:
+            return self._prem_cache[1]
+        meta = await self._load_meta()  # type: ignore[attr-defined]
+        self._prem_cache = (now, meta)
+        return meta
+
+    def _invalidate_meta_cache(self) -> None:
+        self._prem_cache = None
+
+    @staticmethod
+    def _parse_premium_target(raw: str) -> tuple[str | None, int | None]:
+        cleaned = (raw or "").strip().split()[0] if (raw or "").strip() else ""
+        if cleaned.startswith("@"):
+            cleaned = cleaned[1:]
+        if not cleaned:
+            return None, None
+        if cleaned.isdigit() and int(cleaned) > 0:
+            return None, int(cleaned)
+        if _USERNAME_RE.match(cleaned):
+            return cleaned.lower(), None
+        return None, None
+
+    async def remember_username(self, user_id: int, username: str) -> None:
+        uid = int(user_id)
+        if uid <= 0:
+            return
+        norm = (username or "").strip().lstrip("@").lower()
+        if uid in self._seen_usernames and self._seen_usernames[uid] == norm:
+            return
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            unames: dict[str, str] = meta.setdefault("usernames", {})
+            k = str(uid)
+            changed = False
+            if norm:
+                if unames.get(k) != norm:
+                    unames[k] = norm
+                    changed = True
+                # If a pending username grant matches this user, bind it to their numeric ID too
+                prem = meta.setdefault("premium", {})
+                by_user: dict[str, Any] = prem.setdefault("by_username", {})
+                if norm in by_user:
+                    entry = by_user[norm]
+                    by_id: dict[str, Any] = prem.setdefault("by_id", {})
+                    if k not in by_id:
+                        by_id[k] = {
+                            "username": norm,
+                            "granted_by": entry.get("granted_by", 0),
+                            "ts": entry.get("ts", int(time.time())),
+                        }
+                        changed = True
+            elif k in unames:
+                unames.pop(k, None)
+                changed = True
+            if changed:
+                await self._save_meta(meta)  # type: ignore[attr-defined]
+                self._invalidate_meta_cache()
+        if len(self._seen_usernames) > 2000:
+            self._seen_usernames.clear()
+        self._seen_usernames[uid] = norm
+
+    async def grant_premium(self, raw_target: str, granted_by: int = 0) -> tuple[bool, str, int | None]:
+        uname, uid = self._parse_premium_target(raw_target)
+        if uname is None and uid is None:
+            return False, "", None
+        now = int(time.time())
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            prem = meta.setdefault("premium", {})
+            by_user: dict[str, Any] = prem.setdefault("by_username", {})
+            by_id: dict[str, Any] = prem.setdefault("by_id", {})
+            unames: dict[str, str] = meta.get("usernames") or {}
+            matched_id: int | None = uid
+            if uname is not None:
+                # Find any known user_id matching this username (case-insensitive)
+                for k_id, k_un in unames.items():
+                    if str(k_un).lower() == uname and str(k_id).isdigit():
+                        matched_id = int(k_id)
+                        break
+                by_user[uname] = {"granted_by": int(granted_by), "ts": now, "user_id": matched_id}
+                if matched_id is not None:
+                    by_id[str(matched_id)] = {"username": uname, "granted_by": int(granted_by), "ts": now}
+                label = f"@{uname}"
+            else:
+                assert uid is not None
+                known_un = str(unames.get(str(uid)) or "")
+                by_id[str(uid)] = {"username": known_un, "granted_by": int(granted_by), "ts": now}
+                label = f"@{known_un}" if known_un else str(uid)
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+        return True, label, matched_id
+
+    async def revoke_premium(self, raw_target: str) -> tuple[bool, str]:
+        uname, uid = self._parse_premium_target(raw_target)
+        if uname is None and uid is None:
+            return False, ""
+        removed = False
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            prem = meta.get("premium") or {}
+            by_user: dict[str, Any] = prem.get("by_username") or {}
+            by_id: dict[str, Any] = prem.get("by_id") or {}
+            unames: dict[str, str] = meta.get("usernames") or {}
+            if uname is not None:
+                entry = by_user.pop(uname, None)
+                if entry is not None:
+                    removed = True
+                    linked_id = entry.get("user_id")
+                    if linked_id is not None and by_id.pop(str(linked_id), None) is not None:
+                        removed = True
+                for k_id in list(by_id.keys()):
+                    rec_un = str((by_id.get(k_id) or {}).get("username") or "").lower()
+                    cur_un = str(unames.get(k_id) or "").lower()
+                    if rec_un == uname or cur_un == uname:
+                        by_id.pop(k_id, None)
+                        removed = True
+                label = f"@{uname}"
+            else:
+                assert uid is not None
+                entry = by_id.pop(str(uid), None)
+                if entry is not None:
+                    removed = True
+                    linked_un = str(entry.get("username") or "").lower()
+                    if linked_un and by_user.pop(linked_un, None) is not None:
+                        removed = True
+                known_un = str(unames.get(str(uid)) or "").lower()
+                if known_un and by_user.pop(known_un, None) is not None:
+                    removed = True
+                label = f"@{known_un}" if known_un else str(uid)
+            if removed:
+                await self._save_meta(meta)  # type: ignore[attr-defined]
+                self._invalidate_meta_cache()
+        return removed, label
+
+    async def is_premium_user(self, user_id: int, username: str = "") -> bool:
+        meta = await self._get_meta_cached(ttl=10.0)
+        prem = meta.get("premium") or {}
+        if not prem:
+            return False
+        by_id: dict[str, Any] = prem.get("by_id") or {}
+        by_user: dict[str, Any] = prem.get("by_username") or {}
+        if str(int(user_id)) in by_id:
+            return True
+        un = (username or "").strip().lstrip("@").lower()
+        if not un:
+            un = str((meta.get("usernames") or {}).get(str(int(user_id))) or "").lower()
+        return bool(un and un in by_user)
+
+    async def list_premium_users(self) -> list[dict[str, Any]]:
+        meta = await self._get_meta_cached(ttl=5.0)
+        prem = meta.get("premium") or {}
+        by_user: dict[str, Any] = prem.get("by_username") or {}
+        by_id: dict[str, Any] = prem.get("by_id") or {}
+        unames: dict[str, str] = meta.get("usernames") or {}
+        out: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        for uname, info in sorted(by_user.items()):
+            linked_id = info.get("user_id")
+            if linked_id is not None:
+                seen_ids.add(str(linked_id))
+            out.append({"username": uname, "user_id": linked_id, "ts": int(info.get("ts") or 0)})
+        for k_id, info in sorted(by_id.items()):
+            if k_id in seen_ids:
+                continue
+            un = str((info or {}).get("username") or unames.get(k_id) or "")
+            out.append({"username": un, "user_id": int(k_id) if k_id.isdigit() else None, "ts": int((info or {}).get("ts") or 0)})
+        return out
+
+
+class Database(_PremiumMetaMixin):
     def __init__(self, path: Path, default_lang: str = "en") -> None:
         self.path = path
         self.default_lang = default_lang
         self._conn: aiosqlite.Connection | None = None
         self._meta_lock = asyncio.Lock()
+        self._init_premium_cache()
 
     async def connect(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -508,7 +695,7 @@ class Database:
             await self._save_meta(meta)
 
 
-class SupabaseDatabase:
+class SupabaseDatabase(_PremiumMetaMixin):
     """Lightweight persistent Supabase Postgres backend via PostgREST + aiohttp.
 
     - Zero extra C dependencies (safe for 256 MiB RAM free tiers).
@@ -525,6 +712,7 @@ class SupabaseDatabase:
         self._rest = f"{self.url}/rest/v1"
         self._session: aiohttp.ClientSession | None = None
         self._meta_lock = asyncio.Lock()
+        self._init_premium_cache()
         self._has_referrals_table = False
         # Fast 30s TTL UserPrefs cache cuts Supabase round-trips in half!
         self._prefs_cache: dict[int, tuple[float, UserPrefs]] = {}
