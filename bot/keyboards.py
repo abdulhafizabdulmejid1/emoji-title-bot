@@ -300,7 +300,6 @@ def pack_done_kb(
     if pack_id is not None:
         rows.append(
             [
-                InlineKeyboardButton(text=tr(lang, "btn_ids"), callback_data=f"pk:ids:{pack_id}"),
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack_id}"),
             ]
         )
@@ -353,7 +352,6 @@ def pack_detail_kb(lang: str, pack: PackRecord) -> InlineKeyboardMarkup:
     if pack.source != "sticker":
         rows.append(
             [
-                InlineKeyboardButton(text=tr(lang, "btn_ids"), callback_data=f"pk:ids:{pack.id}"),
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack.id}"),
             ]
         )
