@@ -42,7 +42,7 @@ class PackRecord:
 
 
 class Database:
-    def __init__(self, path: Path, default_lang: str = "am") -> None:
+    def __init__(self, path: Path, default_lang: str = "en") -> None:
         self.path = path
         self.default_lang = default_lang
         self._conn: aiosqlite.Connection | None = None
@@ -361,7 +361,7 @@ class SupabaseDatabase:
 
     backend = "supabase"
 
-    def __init__(self, url: str, service_key: str, default_lang: str = "am") -> None:
+    def __init__(self, url: str, service_key: str, default_lang: str = "en") -> None:
         self.url = url.rstrip("/")
         self.service_key = service_key.strip()
         self.default_lang = default_lang
@@ -850,7 +850,7 @@ class SupabaseDatabase:
 
 def create_database(
     db_path: Path,
-    default_lang: str = "am",
+    default_lang: str = "en",
     supabase_url: str = "",
     supabase_service_key: str = "",
 ) -> Database | SupabaseDatabase:

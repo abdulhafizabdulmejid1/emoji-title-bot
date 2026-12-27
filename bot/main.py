@@ -117,16 +117,16 @@ async def run_bot() -> None:
     try:
         await bot.set_my_commands(
             [
-                BotCommand(command="start", description="ቦቱን ጀምር"),
-                BotCommand(command="create", description="አዲስ ኢሞጂ ፍጠር"),
-                BotCommand(command="templates", description="ዝግጁ ዲዛይኖች"),
-                BotCommand(command="invite", description="ጓደኛ ይጋብዙ & VIP"),
-                BotCommand(command="import", description="ያለ ፓክ አስገባ"),
-                BotCommand(command="merge", description="ፓኮችን አዋህድ"),
-                BotCommand(command="my_emoji", description="የኔ ፓኮች"),
-                BotCommand(command="support", description="የAI ድጋፍ ማእከል"),
-                BotCommand(command="settings", description="ቋንቋና ቅንብሮች"),
-                BotCommand(command="help", description="የአጠቃቀም መመሪያ"),
+                BotCommand(command="start", description="Start bot & choose language"),
+                BotCommand(command="create", description="Create custom emoji"),
+                BotCommand(command="templates", description="1-tap ready templates"),
+                BotCommand(command="invite", description="Invite friends & unlock VIP"),
+                BotCommand(command="import", description="Import emoji pack"),
+                BotCommand(command="merge", description="Merge emoji packs"),
+                BotCommand(command="my_emoji", description="My packs & IDs"),
+                BotCommand(command="support", description="AI Support"),
+                BotCommand(command="settings", description="Language & settings"),
+                BotCommand(command="help", description="How to use"),
             ]
         )
     except Exception as exc:

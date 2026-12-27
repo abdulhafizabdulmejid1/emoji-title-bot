@@ -56,9 +56,9 @@ def load_settings(require_token: bool = True) -> Settings:
 
     from .languages import ALL_LANGS
 
-    default_lang = os.getenv("DEFAULT_LANG", "am").strip().lower()
+    default_lang = os.getenv("DEFAULT_LANG", "en").strip().lower()
     if default_lang not in ALL_LANGS:
-        default_lang = "am"
+        default_lang = "en"
 
     health_port_raw = os.getenv("PORT", os.getenv("HEALTH_PORT", "0")).strip()
     health_port = int(health_port_raw) if health_port_raw.isdigit() else 0

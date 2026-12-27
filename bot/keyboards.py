@@ -471,32 +471,20 @@ def image_emoji_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
 
 
 def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarkup:
-    """Featured 4 languages (+ auto-detected Telegram language promoted to top!) + 'More Languages'."""
-    from .languages import MORE_LANGS, PRIMARY_LANGS, lang_label
+    """Show English only up front; Amharic, Arabic, Chinese & 12 more stay hidden under More."""
+    from .languages import PRIMARY_LANGS, lang_label
 
-    active = current or detected
-    rows: list[list[InlineKeyboardButton]] = []
-    # If the user's Telegram language is inside MORE_LANGS, promote it right to the top!
-    if detected and detected in MORE_LANGS:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=f"✓ {lang_label(detected)}",
-                    callback_data=f"lang:set:{detected}",
-                )
-            ]
-        )
-    for i in range(0, len(PRIMARY_LANGS), 2):
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=("✓ " if code == active else "") + lang_label(code),
-                    callback_data=f"lang:set:{code}",
-                )
-                for code in PRIMARY_LANGS[i : i + 2]
-            ]
-        )
-    rows.append([InlineKeyboardButton(text="🌍 More · ተጨማሪ · المزيد · 更多", callback_data="lang:more")])
+    active = current or "en"
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(
+                text=("✓ " if code == active else "") + lang_label(code),
+                callback_data=f"lang:set:{code}",
+            )
+            for code in PRIMARY_LANGS
+        ],
+        [InlineKeyboardButton(text="🌍 More Languages…", callback_data="lang:more")],
+    ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
