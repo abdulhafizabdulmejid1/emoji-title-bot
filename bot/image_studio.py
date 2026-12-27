@@ -45,17 +45,17 @@ GIF_DURATION_MS = 175  # ~2.5s silky slow loop, fast ~1.5s render!
 
 IMG_STYLES: dict[str, tuple[str, str, str]] = {
     "cutout": ("✨", "Die-Cut", "ነጭ ጠርዝ"),
-    "diamond": ("💎", "Diamond Glow", "ሰማያዊ ብርሃን"),
-    "circle": ("⚪", "Circle Ring", "ክብ"),
+    "diamond": ("💎", "Diamond", "ሰማያዊ ብርሃን"),
+    "circle": ("⚪", "Circle", "ክብ"),
     "rounded": ("💟", "Squircle", "ክብ ማዕዘን"),
     "hexagon": ("⬡", "Hexagon", "ባለ 6 ጎን"),
-    "badge": ("🏷", "Stamp Tag", "ቲኬት ፍሬም"),
-    "double": ("🖼", "Double Ring", "ድርብ ፍሬም"),
-    "neoncard": ("💡", "Neon Card", "አንጸባራቂ ካርድ"),
+    "badge": ("🏷", "Stamp", "ቲኬት ፍሬም"),
+    "double": ("🖼", "Double", "ድርብ ፍሬም"),
+    "neoncard": ("💡", "Neon", "አንጸባራቂ"),
     "polaroid": ("📸", "Polaroid", "ፖላሮይድ"),
-    "glass": ("🪟", "Glass Card", "መስታወት"),
+    "glass": ("🪟", "Glass", "መስታወት"),
     "square": ("🟪", "Frame", "ካሬ ፍሬም"),
-    "original": ("🖼", "Clean Fit", "ንፁህ"),
+    "original": ("🖼", "Clean", "ንፁህ"),
 }
 
 IMG_BORDERS: dict[str, tuple[str, str, tuple[tuple[int, int, int], tuple[int, int, int]] | None]] = {

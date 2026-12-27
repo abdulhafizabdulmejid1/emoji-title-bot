@@ -115,7 +115,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                 *([InlineKeyboardButton(text=tr(lang, "btn_tiles"), callback_data="pick:tiles")] if (opts.fmt != "tgs" and opts.mode == "banner") else []),
                 InlineKeyboardButton(text=tr(lang, "btn_append_pack"), callback_data="pick:append"),
                 InlineKeyboardButton(
-                    text={"tgs": "⚡ TGS", "video": "🎞 WEBM", "static": "🖼 PNG"}.get(opts.fmt, "🎞 Format")
+                    text={"tgs": "⚡ Moving", "video": "🎞 Video", "static": "🖼 Still"}.get(opts.fmt, "🎞 Type")
                     if lang != "am"
                     else {"tgs": "⚡ ተንቀሳቃሽ", "video": "🎞 ቪዲዮ", "static": "🖼 ምስል"}.get(opts.fmt, "🎞 አይነት"),
                     callback_data="pick:fmt",
@@ -126,12 +126,20 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
 
 
 def fmt_picker_kb(lang: str, current: str, video_available: bool = True) -> InlineKeyboardMarkup:
-    webm_lbl = "🎞 Video (WEBM)" if video_available else "🎞 Video (Not on server)"
-    options = [
-        ("tgs", "⚡ Animated (Smooth)"),
-        ("static", "🖼 Still Image"),
-        ("video", webm_lbl),
-    ]
+    if lang == "am":
+        webm_lbl = "🎞 ቪዲዮ" if video_available else "🎞 ቪዲዮ (የለም)"
+        options = [
+            ("tgs", "⚡ ተንቀሳቃሽ"),
+            ("static", "🖼 ቋሚ ምስል"),
+            ("video", webm_lbl),
+        ]
+    else:
+        webm_lbl = "🎞 Video" if video_available else "🎞 Video (Unavailable)"
+        options = [
+            ("tgs", "⚡ Animated"),
+            ("static", "🖼 Still Image"),
+            ("video", webm_lbl),
+        ]
     rows = [
         [InlineKeyboardButton(text=("✓ " if k == current else "") + lbl, callback_data=f"set:fmt:{k}")]
         for k, lbl in options
@@ -387,7 +395,11 @@ def settings_kb(lang: str, default_fmt: str, default_style: str, default_color: 
     st_lbl = STYLES.get(default_style, STYLES["pill"])
     f_lbl = FONTS.get(default_font, FONTS["impact"])
     a_lbl = ANIMATIONS.get(default_anim, ANIMATIONS["shimmer"])
-    fmt_lbl = {"tgs": "⚡ Animated", "video": "🎞 Video", "static": "🖼 Still"}.get(default_fmt, "⚡ Animated")
+    fmt_lbl = (
+        {"tgs": "⚡ ተንቀሳቃሽ", "video": "🎞 ቪዲዮ", "static": "🖼 ምስል"}.get(default_fmt, "⚡ ተንቀሳቃሽ")
+        if lang == "am"
+        else {"tgs": "⚡ Animated", "video": "🎞 Video", "static": "🖼 Still"}.get(default_fmt, "⚡ Animated")
+    )
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=tr(lang, "btn_toggle_lang"), callback_data="cfg:lang")],
@@ -428,7 +440,8 @@ def image_studio_kb(lang: str, opts) -> InlineKeyboardMarkup:
     bg_icon = "✂️" if opts.bg_remove else "⬜"
     sh_lbl = tr(lang, "ist_shadow")
     sh_icon = "🌗" if opts.shadow else "⬜"
-    cap_lbl = f"✍️ {opts.caption[:8]}" if opts.caption else f"✍️ {tr(lang, 'ist_text')}"
+    cap_short = (opts.caption[:6] + "…") if len(opts.caption) > 6 else opts.caption
+    cap_lbl = f"✍️ {cap_short}" if opts.caption else f"✍️ {tr(lang, 'ist_text')}"
     out_lbl = f"🏷 {tr(lang, 'ist_sticker')}" if opts.output == "sticker" else f"💎 {tr(lang, 'ist_emoji')}"
     build_lbl = tr(lang, "ist_build_sticker" if opts.output == "sticker" else "ist_build_emoji")
     em_lbl = f"{opts.emoji} {tr(lang, 'ist_icon')}"
