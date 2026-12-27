@@ -298,9 +298,11 @@ def pack_done_kb(
         ],
     ]
     if pack_id is not None:
+        no_wm_lbl = "✨ ያለ ቦት ስም" if lang == "am" else "✨ No Watermark"
         rows.append(
             [
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack_id}"),
+                InlineKeyboardButton(text=no_wm_lbl, callback_data="nav:invite"),
             ]
         )
     rows.append(
@@ -557,8 +559,8 @@ def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
                 for t in vip_t[i : i + 2]
             ]
         )
-    if not is_vip:
-        rows.append([InlineKeyboardButton(text=tr(lang, "btn_invite"), callback_data="nav:invite", style="primary")])
+    rewards_lbl = "🎁 ሽልማቶች: 3 · 5 · 10" if lang == "am" else "🎁 Unlock: 3 · 5 · 10"
+    rows.append([InlineKeyboardButton(text=rewards_lbl, callback_data="nav:invite", style="primary")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
