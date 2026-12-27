@@ -7,22 +7,81 @@
 from __future__ import annotations
 
 import logging
-from collections import deque
+import time
+from collections import OrderedDict, deque
 
 import aiohttp
 
 logger = logging.getLogger(__name__)
 
-GEMINI_MODEL = "gemini-3.5-flash-lite"
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+GEMINI_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
+)
 ADMIN_HANDLE = "@atomisterx"
-MAX_HISTORY_TURNS = 8  # user+model pairs per user kept in RAM
+MAX_HISTORY_TURNS = 6   # user+model pairs per user kept in RAM
+MAX_CACHED_USERS = 200  # hard LRU cap (< 1 MB RAM on 256 MiB free containers)
+HISTORY_TTL_SEC = 1800  # drop idle conversations after 30 minutes
 
-_history: dict[int, deque[dict[str, object]]] = {}
+# user_id -> (last_active_ts, deque_of_messages)
+_history: OrderedDict[int, tuple[float, deque[dict[str, object]]]] = OrderedDict()
 
 
 def clear_support_history(user_id: int) -> None:
     _history.pop(user_id, None)
+
+
+def _prune_history(now: float) -> None:
+    expired = [uid for uid, (ts, _) in _history.items() if now - ts > HISTORY_TTL_SEC]
+    for uid in expired:
+        _history.pop(uid, None)
+    while len(_history) > MAX_CACHED_USERS:
+        _history.popitem(last=False)
+
+
+def _get_user_deque(user_id: int) -> deque[dict[str, object]]:
+    now = time.monotonic()
+    _prune_history(now)
+    entry = _history.get(user_id)
+    if entry is not None:
+        _, dq = entry
+        _history[user_id] = (now, dq)
+        _history.move_to_end(user_id)
+        return dq
+    dq: deque[dict[str, object]] = deque(maxlen=MAX_HISTORY_TURNS * 2)
+    _history[user_id] = (now, dq)
+    _prune_history(now)
+    return dq
+
+
+async def _call_gemini_with_fallback(api_key: str, payload: dict[str, object], timeout_sec: float = 20.0) -> str:
+    timeout = aiohttp.ClientTimeout(total=timeout_sec)
+    last_err = ""
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        for model in GEMINI_MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            try:
+                async with session.post(url, json=payload, headers={"Content-Type": "application/json"}) as resp:
+                    data = await resp.json(content_type=None)
+                    if resp.status == 200:
+                        candidates = (data or {}).get("candidates") or []
+                        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+                        reply = "".join(str(p.get("text") or "") for p in parts).strip()
+                        if reply:
+                            return reply
+                        last_err = f"{model}: empty response"
+                        continue
+                    err_msg = str((data or {}).get("error", {}).get("message", ""))[:160]
+                    last_err = f"{model} HTTP {resp.status}: {err_msg}"
+                    logger.warning("Support AI %s", last_err)
+                    # Only fall back on missing/unavailable/overloaded models
+                    if resp.status not in (404, 429, 500, 503):
+                        break
+            except Exception as exc:
+                last_err = f"{model} {type(exc).__name__}: {exc}"
+                logger.warning("Support AI attempt failed: %s", last_err)
+    raise RuntimeError(last_err or "All Gemini models failed")
 
 
 def _system_prompt(bot_username: str) -> str:
@@ -88,7 +147,7 @@ async def ask_support_ai(
             f"If it's urgent or a serious issue, please reach out to {ADMIN_HANDLE}."
         )
 
-    hist = _history.setdefault(user_id, deque(maxlen=MAX_HISTORY_TURNS * 2))
+    hist = _get_user_deque(user_id)
     contents: list[dict[str, object]] = list(hist)
     contents.append({"role": "user", "parts": [{"text": user_text[:1500]}]})
 
@@ -102,25 +161,7 @@ async def ask_support_ai(
     }
 
     try:
-        timeout = aiohttp.ClientTimeout(total=20)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post(
-                f"{GEMINI_URL}?key={api_key}",
-                json=payload,
-                headers={"Content-Type": "application/json"},
-            ) as resp:
-                data = await resp.json(content_type=None)
-                if resp.status != 200:
-                    err_msg = str((data or {}).get("error", {}).get("message", ""))[:180]
-                    logger.warning("Support AI HTTP %d: %s", resp.status, err_msg)
-                    raise RuntimeError(f"AI HTTP {resp.status}")
-
-        candidates = (data or {}).get("candidates") or []
-        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
-        reply = "".join(str(p.get("text") or "") for p in parts).strip()
-        if not reply:
-            raise RuntimeError("Empty AI response")
-
+        reply = await _call_gemini_with_fallback(api_key, payload, timeout_sec=20.0)
         hist.append({"role": "user", "parts": [{"text": user_text[:1500]}]})
         hist.append({"role": "model", "parts": [{"text": reply[:1800]}]})
         return reply
@@ -151,19 +192,7 @@ async def translate_text_ai(api_key: str, text: str, target_lang_name: str) -> s
         "generationConfig": {"temperature": 0.3, "maxOutputTokens": 600},
     }
     try:
-        timeout = aiohttp.ClientTimeout(total=18)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post(
-                f"{GEMINI_URL}?key={api_key}",
-                json=payload,
-                headers={"Content-Type": "application/json"},
-            ) as resp:
-                if resp.status != 200:
-                    return text
-                data = await resp.json(content_type=None)
-        candidates = (data or {}).get("candidates") or []
-        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
-        out = "".join(str(p.get("text") or "") for p in parts).strip()
+        out = await _call_gemini_with_fallback(api_key, payload, timeout_sec=18.0)
         return out or text
     except Exception as exc:
         logger.warning("Broadcast translate failed (%s): %s", target_lang_name, exc)

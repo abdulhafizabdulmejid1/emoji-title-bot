@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -45,6 +46,7 @@ class Database:
         self.path = path
         self.default_lang = default_lang
         self._conn: aiosqlite.Connection | None = None
+        self._meta_lock = asyncio.Lock()
 
     async def connect(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -298,16 +300,17 @@ class Database:
     async def record_referral(self, new_user_id: int, referrer_id: int) -> tuple[bool, int]:
         if new_user_id <= 0 or referrer_id <= 0 or new_user_id == referrer_id:
             return False, 0
-        meta = await self._load_meta()
-        refs: dict[str, int] = meta.setdefault("refs", {})
-        uid_k = str(int(new_user_id))
-        if uid_k in refs:
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            refs: dict[str, int] = meta.setdefault("refs", {})
+            uid_k = str(int(new_user_id))
+            if uid_k in refs:
+                cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
+                return False, cnt
+            refs[uid_k] = int(referrer_id)
+            await self._save_meta(meta)
             cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
-            return False, cnt
-        refs[uid_k] = int(referrer_id)
-        await self._save_meta(meta)
-        cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
-        return True, cnt
+            return True, cnt
 
     async def get_referral_info(self, user_id: int) -> tuple[int, int | None, bool]:
         meta = await self._load_meta()
@@ -340,11 +343,12 @@ class Database:
         return {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
 
     async def add_admin_chat_id(self, user_id: int) -> None:
-        meta = await self._load_meta()
-        admins = {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
-        admins.add(int(user_id))
-        meta["admins"] = sorted(admins)
-        await self._save_meta(meta)
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            admins = {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
+            admins.add(int(user_id))
+            meta["admins"] = sorted(admins)
+            await self._save_meta(meta)
 
 
 class SupabaseDatabase:
@@ -363,6 +367,8 @@ class SupabaseDatabase:
         self.default_lang = default_lang
         self._rest = f"{self.url}/rest/v1"
         self._session: aiohttp.ClientSession | None = None
+        self._meta_lock = asyncio.Lock()
+        self._has_referrals_table = False
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {
@@ -389,7 +395,21 @@ class SupabaseDatabase:
             if resp.status >= 400:
                 body = (await resp.text())[:240]
                 raise RuntimeError(f"Supabase health check failed (HTTP {resp.status}): {body}")
-        logger.info("Connected to Supabase Postgres (%s)", self.url)
+        # Auto-detect dedicated atomic public.referrals table if the user created it
+        try:
+            async with self._session.get(
+                f"{self._rest}/referrals",
+                headers=self._headers(),
+                params={"select": "new_user_id", "limit": "1"},
+            ) as r_ref:
+                self._has_referrals_table = r_ref.status == 200
+        except Exception:
+            self._has_referrals_table = False
+        logger.info(
+            "Connected to Supabase Postgres (%s, referrals_table=%s)",
+            self.url,
+            self._has_referrals_table,
+        )
 
     async def close(self) -> None:
         if self._session is not None:
@@ -687,18 +707,52 @@ class SupabaseDatabase:
     async def record_referral(self, new_user_id: int, referrer_id: int) -> tuple[bool, int]:
         if new_user_id <= 0 or referrer_id <= 0 or new_user_id == referrer_id:
             return False, 0
-        meta = await self._load_meta()
-        refs: dict[str, int] = meta.setdefault("refs", {})
-        uid_k = str(int(new_user_id))
-        if uid_k in refs:
+        # Path A: atomic Postgres PRIMARY KEY table (zero race condition even across multiple replicas!)
+        if self._has_referrals_table:
+            rows, _ = await self._req(
+                "POST",
+                "referrals",
+                params={"on_conflict": "new_user_id"},
+                json_body={
+                    "new_user_id": int(new_user_id),
+                    "referrer_id": int(referrer_id),
+                    "created_at": int(time.time()),
+                },
+                extra_headers={"Prefer": "resolution=ignore-duplicates,return=representation"},
+            )
+            is_new = bool(rows)
+            cnt, _, _ = await self.get_referral_info(referrer_id)
+            return is_new, cnt
+        # Path B: single-pod asyncio.Lock-protected metadata store (zero race inside 1 replica!)
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            refs: dict[str, int] = meta.setdefault("refs", {})
+            uid_k = str(int(new_user_id))
+            if uid_k in refs:
+                cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
+                return False, cnt
+            refs[uid_k] = int(referrer_id)
+            await self._save_meta(meta)
             cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
-            return False, cnt
-        refs[uid_k] = int(referrer_id)
-        await self._save_meta(meta)
-        cnt = sum(1 for v in refs.values() if int(v) == int(referrer_id))
-        return True, cnt
+            return True, cnt
 
     async def get_referral_info(self, user_id: int) -> tuple[int, int | None, bool]:
+        if self._has_referrals_table:
+            _, hdrs = await self._req(
+                "GET",
+                "referrals",
+                params={"referrer_id": f"eq.{int(user_id)}", "select": "new_user_id"},
+                extra_headers={"Prefer": "count=exact", "Range": "0-0"},
+            )
+            rng = hdrs.get("Content-Range", "*/0")
+            count = int(rng.split("/")[-1]) if "/" in rng and rng.split("/")[-1].isdigit() else 0
+            r_rows, _ = await self._req(
+                "GET",
+                "referrals",
+                params={"new_user_id": f"eq.{int(user_id)}", "select": "referrer_id", "limit": "1"},
+            )
+            referred_by = int(r_rows[0]["referrer_id"]) if r_rows else None
+            return count, referred_by, count >= 1
         meta = await self._load_meta()
         refs: dict[str, int] = meta.get("refs", {})
         uid = int(user_id)
@@ -707,8 +761,19 @@ class SupabaseDatabase:
         return count, (int(referred_by) if referred_by is not None else None), count >= 1
 
     async def top_referrers(self, limit: int = 10) -> list[tuple[int, int]]:
+        if self._has_referrals_table:
+            rows, _ = await self._req(
+                "GET",
+                "referrals",
+                params={"select": "referrer_id", "limit": "5000"},
+            )
+            counts: dict[int, int] = {}
+            for r in rows or []:
+                rid = int(r["referrer_id"])
+                counts[rid] = counts.get(rid, 0) + 1
+            return sorted(counts.items(), key=lambda x: x[1], reverse=True)[:limit]
         meta = await self._load_meta()
-        counts: dict[int, int] = {}
+        counts = {}
         for ref_id in meta.get("refs", {}).values():
             rid = int(ref_id)
             counts[rid] = counts.get(rid, 0) + 1
@@ -734,11 +799,12 @@ class SupabaseDatabase:
         return {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
 
     async def add_admin_chat_id(self, user_id: int) -> None:
-        meta = await self._load_meta()
-        admins = {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
-        admins.add(int(user_id))
-        meta["admins"] = sorted(admins)
-        await self._save_meta(meta)
+        async with self._meta_lock:
+            meta = await self._load_meta()
+            admins = {int(x) for x in meta.get("admins", []) if str(x).isdigit()}
+            admins.add(int(user_id))
+            meta["admins"] = sorted(admins)
+            await self._save_meta(meta)
 
 
 def create_database(

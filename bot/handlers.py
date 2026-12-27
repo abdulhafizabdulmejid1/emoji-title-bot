@@ -36,10 +36,11 @@ from .image_studio import (
     IMG_STYLES,
     ImageDraftOptions,
     build_image_pack_tile,
-    load_user_image_bytes,
+    ensure_user_image_bytes,
     render_image_preview_media,
     save_user_image_bytes,
 )
+from .rate_limit import RateLimiter
 from .keyboards import (
     anim_picker_kb,
     append_picker_kb,
@@ -99,6 +100,7 @@ from .telegram_packs import (
 
 logger = logging.getLogger(__name__)
 _preview_seq: dict[int, int] = {}
+_limiter = RateLimiter(max_users=1000)
 
 
 def _progress_bar(done: int, total: int, width: int = 8) -> str:
@@ -208,8 +210,9 @@ async def _send_or_update_preview(
         except TelegramBadRequest as exc:
             logger.debug("loader edit_media skipped: %s", exc)
 
-    # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) and swap it in-place
-    res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
+    # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) guarded by render_semaphore (OOM safe!)
+    async with _limiter.render_semaphore:
+        res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
     if uid is not None and _preview_seq.get(uid) != my_seq:
         return  # Newer tap arrived — skip stale frame!
 
@@ -748,12 +751,13 @@ def build_router(
 
     async def _send_or_update_image_preview(
         target_message: Message,
+        bot: Bot,
         uid: int,
         lang: str,
         opts: ImageDraftOptions,
         edit_existing: bool = False,
     ) -> None:
-        raw = await asyncio.to_thread(load_user_image_bytes, uid)
+        raw = await ensure_user_image_bytes(bot, uid, opts.photo_file_id)
         if not raw:
             await target_message.answer(
                 "⚠️ Send a photo or image first." if lang == "en" else "⚠️ መጀመሪያ ፎቶ ወይም ምስል ይላኩ።"
@@ -797,8 +801,9 @@ def build_router(
             except TelegramBadRequest as exc:
                 logger.debug("image loader edit_media skipped: %s", exc)
 
-        # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) and replace the loader in-place
-        pm = await asyncio.to_thread(render_image_preview_media, raw, opts, renderer.fonts)
+        # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) guarded by render_semaphore
+        async with _limiter.render_semaphore:
+            pm = await asyncio.to_thread(render_image_preview_media, raw, opts, renderer.fonts)
         if _preview_seq.get(uid) != my_seq:
             return  # Newer tap arrived — skip stale frame!
 
@@ -840,10 +845,10 @@ def build_router(
             buf = io.BytesIO()
             await bot.download_file(tg_file.file_path, destination=buf)
             await asyncio.to_thread(save_user_image_bytes, uid, buf.getvalue())
-            opts = ImageDraftOptions()
+            opts = ImageDraftOptions(photo_file_id=file_id)
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await wait_msg.delete()
-            await _send_or_update_image_preview(message, uid, prefs.lang, opts, edit_existing=False)
+            await _send_or_update_image_preview(message, bot, uid, prefs.lang, opts, edit_existing=False)
         except Exception as exc:
             logger.exception("Image load failed for user %d", uid)
             await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
@@ -920,6 +925,21 @@ def build_router(
             return
 
         if pending == "support":
+            wait_s = _limiter.check_cooldown("ai", uid, 3.0)
+            if wait_s > 0:
+                await message.answer(
+                    f"⏳ እባክዎ {wait_s:.0f} ሰከንድ ጠብቀው ይላኩ።"
+                    if prefs.lang == "am"
+                    else f"⏳ Please wait {wait_s:.0f}s before sending another message."
+                )
+                return
+            if not _limiter.check_daily("ai_day", uid, 40):
+                await message.answer(
+                    "⚠️ የዛሬው የAI ድጋፍ ገደብ (40 መልዕክቶች) አልቋል። ነገ እንደገና ይሞክሩ!"
+                    if prefs.lang == "am"
+                    else "⚠️ You reached today's AI Support limit (40 messages). Please try again tomorrow!"
+                )
+                return
             try:
                 await bot.send_chat_action(message.chat.id, "typing")
             except Exception:
@@ -991,7 +1011,7 @@ def build_router(
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             wait_msg = await message.answer("⏳ Updating GIF…" if prefs.lang == "en" else "⏳ ምስሉ እየታደሰ ነው…")
             try:
-                await _send_or_update_image_preview(message, uid, prefs.lang, opts, edit_existing=False)
+                await _send_or_update_image_preview(message, bot, uid, prefs.lang, opts, edit_existing=False)
                 await wait_msg.delete()
             except Exception as exc:
                 await wait_msg.edit_text(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
@@ -1049,7 +1069,8 @@ def build_router(
         if pending and pending.startswith("img_studio:"):
             opts = ImageDraftOptions.from_json(pending.split(":", 1)[1])
         else:
-            if not load_user_image_bytes(uid):
+            raw_check = await ensure_user_image_bytes(bot, uid)
+            if not raw_check:
                 await callback.answer(
                     "Send an image first!" if lang == "en" else "መጀመሪያ ምስል ይላኩ!", show_alert=True
                 )
@@ -1059,6 +1080,11 @@ def build_router(
         parts = callback.data.split(":")
         action = parts[1]
 
+        if action in ("style", "border", "flt", "anim", "bg", "sh", "out"):
+            if _limiter.check_cooldown("img_step", uid, 0.8) > 0:
+                await callback.answer("⏳", show_alert=False)
+                return
+
         def _step_key(keys: list[str], cur: str, direction: str) -> str:
             idx = keys.index(cur) if cur in keys else 0
             return keys[(idx + (1 if direction == "next" else -1)) % len(keys)]
@@ -1067,28 +1093,28 @@ def build_router(
             opts.style = _step_key(list(IMG_STYLES.keys()), opts.style, parts[2])
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "border":
             opts.border = _step_key(list(IMG_BORDERS.keys()), opts.border, parts[2])
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "flt":
             opts.flt = _step_key(list(IMG_FILTERS.keys()), opts.flt, parts[2])
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "anim":
             opts.anim = _step_key(list(IMG_ANIMS.keys()), opts.anim, parts[2])
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "bg":
@@ -1099,7 +1125,7 @@ def build_router(
                 if lang == "am"
                 else ("BG Remove ON" if opts.bg_remove else "BG Remove OFF")
             )
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "sh":
@@ -1110,7 +1136,7 @@ def build_router(
                 if lang == "am"
                 else ("Shadow ON" if opts.shadow else "Shadow OFF")
             )
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "cap" and len(parts) > 2 and parts[2] == "ask":
@@ -1139,21 +1165,21 @@ def build_router(
                     opts.emoji = em
                 await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
                 await callback.answer(opts.emoji)
-                await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+                await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
                 return
 
         if action == "out":
             opts.output = "emoji" if opts.output == "sticker" else "sticker"
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=True)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=True)
             return
 
         if action == "back":
             await db.set_pending_action(uid, f"img_studio:{opts.to_json()}")
             await callback.answer()
             is_anim_msg = bool(callback.message.animation or callback.message.photo or callback.message.document)
-            await _send_or_update_image_preview(callback.message, uid, lang, opts, edit_existing=is_anim_msg)
+            await _send_or_update_image_preview(callback.message, bot, uid, lang, opts, edit_existing=is_anim_msg)
             return
 
         if action == "grid":
@@ -1163,9 +1189,15 @@ def build_router(
             return
 
         if action == "build":
-            raw = await asyncio.to_thread(load_user_image_bytes, uid)
+            if _limiter.check_cooldown("build", uid, 10.0) > 0:
+                await callback.answer(
+                    "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before building another pack.",
+                    show_alert=True,
+                )
+                return
+            raw = await ensure_user_image_bytes(bot, uid, opts.photo_file_id)
             if not raw:
-                await callback.answer("Send an image first!", show_alert=True)
+                await callback.answer("Send an image first!" if lang == "en" else "መጀመሪያ ምስል ይላኩ!", show_alert=True)
                 return
             await callback.answer("⏳")
             is_emoji = opts.output == "emoji"
@@ -1418,6 +1450,9 @@ def build_router(
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
+        if _limiter.check_cooldown("txt_step", uid, 0.8) > 0:
+            await callback.answer("⏳", show_alert=False)
+            return
         _, field, direction = callback.data.split(":", 2)
         delta = 1 if direction == "next" else -1
         d = dict(draft.__dict__)
@@ -1567,12 +1602,20 @@ def build_router(
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return
 
+        wait_b = _limiter.check_cooldown("build", uid, 10.0)
+        if wait_b > 0:
+            await callback.answer(
+                f"⏳ እባክዎ {wait_b:.0f} ሰከንድ ይጠብቁ!" if lang == "am" else f"⏳ Please wait {wait_b:.0f}s before building another pack.",
+                show_alert=True,
+            )
+            return
         await callback.answer("⏳")
         est = renderer.estimate_count(draft)
         status_msg = await callback.message.answer(tr(lang, "rendering", bar=_progress_bar(0, est), done=0, total=est))
 
         try:
-            res = await asyncio.to_thread(renderer.render_pack_assets, draft)
+            async with _limiter.render_semaphore:
+                res = await asyncio.to_thread(renderer.render_pack_assets, draft)
             await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(0, res.tile_count), done=0, total=res.tile_count))
 
             async def on_prog(done: int, total: int) -> None:
@@ -1677,7 +1720,9 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
-        raw_bytes = await asyncio.to_thread(load_user_image_bytes, uid)
+        pending_img = await db.get_pending_action(uid)
+        fid = ImageDraftOptions.from_json(pending_img.split(":", 1)[1]).photo_file_id if (pending_img and pending_img.startswith("img_studio:")) else ""
+        raw_bytes = await ensure_user_image_bytes(bot, uid, fid)
         if not raw_bytes:
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return

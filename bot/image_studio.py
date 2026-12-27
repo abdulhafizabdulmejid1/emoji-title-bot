@@ -111,6 +111,7 @@ class ImageDraftOptions:
     emoji: str = "💎"
     output: str = "sticker"  # "sticker" (512x512) | "emoji" (100x100)
     append_pack_name: str = ""
+    photo_file_id: str = ""  # Permanent Telegram file_id stored in Supabase so restarts never lose drafts!
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), separators=(",", ":"), ensure_ascii=False)
@@ -132,7 +133,31 @@ class ImageDraftOptions:
             emoji=str(d.get("emoji", "💎"))[:8] or "💎",
             output="emoji" if d.get("output") == "emoji" else "sticker",
             append_pack_name=str(d.get("append_pack_name", ""))[:64],
+            photo_file_id=str(d.get("photo_file_id", ""))[:200],
         )
+
+
+def cleanup_old_image_drafts(max_age_sec: int = 900, max_files: int = 20) -> None:
+    """Keep container disk near zero by pruning stale cached PNGs (Telegram holds originals permanently!)."""
+    import time
+
+    if not DRAFT_DIR.exists():
+        return
+    try:
+        now = time.time()
+        files = sorted(
+            (p for p in DRAFT_DIR.glob("*.png") if p.is_file()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for idx, p in enumerate(files):
+            if idx >= max_files or (now - p.stat().st_mtime) > max_age_sec:
+                try:
+                    p.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    except OSError:
+        pass
 
 
 def save_user_image_bytes(user_id: int, raw_bytes: bytes) -> Path:
@@ -142,6 +167,7 @@ def save_user_image_bytes(user_id: int, raw_bytes: bytes) -> Path:
         im.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
         out_path = DRAFT_DIR / f"{int(user_id)}.png"
         im.save(out_path, format="PNG", optimize=True)
+    cleanup_old_image_drafts()
     return out_path
 
 
@@ -150,6 +176,28 @@ def load_user_image_bytes(user_id: int) -> bytes | None:
     if not p.exists():
         return None
     return p.read_bytes()
+
+
+async def ensure_user_image_bytes(bot, user_id: int, file_id: str = "") -> bytes | None:
+    """Load cached PNG or seamlessly re-fetch the photo from Telegram using its saved file_id."""
+    import asyncio
+
+    raw = await asyncio.to_thread(load_user_image_bytes, user_id)
+    if raw:
+        return raw
+    if not file_id:
+        return None
+    try:
+        tg_file = await bot.get_file(file_id)
+        buf = io.BytesIO()
+        await bot.download_file(tg_file.file_path, destination=buf)
+        data = buf.getvalue()
+        if data:
+            await asyncio.to_thread(save_user_image_bytes, user_id, data)
+            return data
+    except Exception:
+        return None
+    return None
 
 
 def _horizontal_gradient(w: int, h: int, c1: tuple[int, int, int], c2: tuple[int, int, int]) -> Image.Image:
