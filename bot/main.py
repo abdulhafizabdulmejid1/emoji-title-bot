@@ -122,7 +122,6 @@ async def run_bot() -> None:
                 BotCommand(command="import", description="ያለ ፓክ አስገባ"),
                 BotCommand(command="merge", description="ፓኮችን አዋህድ"),
                 BotCommand(command="my_emoji", description="የኔ ፓኮች"),
-                BotCommand(command="effect", description="የማስጌጫ ርችቶች"),
                 BotCommand(command="settings", description="ቋንቋና ቅንብሮች"),
                 BotCommand(command="help", description="የአጠቃቀም መመሪያ"),
             ]

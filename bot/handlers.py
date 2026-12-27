@@ -25,7 +25,6 @@ from .effects import (
     EFFECT_CONFETTI,
     EFFECT_FIRE,
     EFFECT_HEART,
-    EFFECT_OPTIONS,
     send_with_effect,
 )
 from .i18n import tr
@@ -525,61 +524,6 @@ def build_router(
         packs = await db.list_packs(uid)
         await _set_merge_selection(uid, set())
         await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=merge_picker_kb(prefs.lang, packs, set()))
-
-    @router.message(Command("effect", "effects", "fx"))
-    async def cmd_effect(message: Message) -> None:
-        if not await guard_message(message):
-            return
-        prefs = await db.ensure_user(message.from_user.id)
-        lang = prefs.lang
-        fx_labels_am = {
-            "confetti": "ርችት",
-            "fire": "እሳት",
-            "heart": "ልብ",
-            "like": "ላይክ",
-            "dislike": "አልወደድኩም",
-            "poop": "አስቂኝ",
-        }
-        rows = [
-            [
-                InlineKeyboardButton(
-                    text=f"{em} {fx_labels_am.get(name, name.title()) if lang == 'am' else name.title()}",
-                    callback_data=f"fx:{name}",
-                )
-                for name, (em, _eid) in list(EFFECT_OPTIONS.items())[i : i + 3]
-            ]
-            for i in range(0, len(EFFECT_OPTIONS), 3)
-        ]
-        msg_txt = (
-            "✨ <b>ነፃ የመልዕክት ርችቶች</b>\n<blockquote>ከታች ካሉት አንዱን ሲጫኑ ሙሉ ስክሪን ላይ ይፈነዳል!</blockquote>"
-            if lang == "am"
-            else "✨ <b>Free Telegram Message Effects</b>\n<blockquote>Tap any button below to fire a real full-screen effect!</blockquote>"
-        )
-        await send_with_effect(
-            message,
-            msg_txt,
-            effect_id=EFFECT_CONFETTI,
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-        )
-
-    @router.callback_query(F.data.startswith("fx:"))
-    async def cb_effect(callback: CallbackQuery) -> None:
-        if not await guard_callback(callback):
-            return
-        prefs = await db.ensure_user(callback.from_user.id)
-        lang = prefs.lang
-        key = callback.data.split(":", 1)[1]
-        if key not in EFFECT_OPTIONS:
-            await callback.answer("አልተገኘም" if lang == "am" else "Unknown effect", show_alert=True)
-            return
-        em, eid = EFFECT_OPTIONS[key]
-        await callback.answer(em)
-        txt = (
-            f"{em} <b>በማንኛውም ጊዜ ደግመው ለማየት ከሰዓቱ አጠገብ ያለውን ትንሽ ምልክት ይንኩ!</b>"
-            if lang == "am"
-            else f"{em} <b>{key.title()} Effect!</b>\n<i>Tap the tiny emoji next to the timestamp to replay it anytime.</i>"
-        )
-        await send_with_effect(callback.message, txt, effect_id=eid)
 
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
