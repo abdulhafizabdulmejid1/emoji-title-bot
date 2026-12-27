@@ -4,13 +4,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "am": {
         "welcome": (
             "💎 <b>የኢሞጂና ስቲከር ስቱዲዮ</b>\n\n"
-            "ማንኛውንም <b>አማርኛ፣ እንግሊዝኛ፣ ቁጥር እና ምልክት</b> ወደ ቆንጆ "
-            "<b>የቴሌግራም ኢሞጂ</b> እንቀይራለን — <b>ሙሉ በሙሉ በነፃና ያለገደብ</b>!\n\n"
-            "✨ <b>የሚንቀሳቀሱ ኢሞጂዎች</b> (በፍጥነትና በጥራት)\n"
-            "🖼 <b>ፎቶ ወደ ስቲከር</b> (ቅርጽ፣ ጠርዝ፣ ቀለም፣ ዳራ ማጥፊያና ጽሁፍ)\n"
-            "💎 <b>ሰማያዊ ዳይመንድ</b> ጨምሮ ብዙ ቆንጆ ቀለሞች\n"
-            "📥 <b>ያሉ ፓኮችን ማስገባትና ማዋሃድ</b> በ <code>t.me/addemoji/</code> ሊንክ\n\n"
-            "💡 <i>ጽሁፍ ወይም ፎቶ ብቻ ይላኩ — ወዲያውኑ አዘጋጅልዎታለሁ!</i>"
+            "ጽሁፍዎን ወደ <b>የሚንቀሳቀስ ኢሞጂ</b>፣ ፎቶዎን ወደ <b>ስቲከር</b> ይቀይሩ — <b>ነፃና ያለገደብ</b>!\n\n"
+            "✨ <i>ጽሁፍ ወይም ፎቶ ብቻ ይላኩ!</i>"
         ),
         "btn_create": "✨ ኢሞጂ ፍጠር",
         "btn_import": "📥 ፓክ አስገባ",
@@ -22,7 +17,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_support": "💬 ድጋፍ",
         "btn_invite": "🎁 ጓደኛ ይጋብዙ",
         "btn_edit_text": "✏️ ጽሁፍ ቀይር",
-        "ask_edit_text": "✏️ <b>አዲሱን ጽሁፍ ይላኩ፦</b>\nአሁን የመረጡት ልዩ ዲዛይን፣ ቀለምና እንቅስቃሴ አይቀየርም! (እስከ {max_len} ፊደል)",
+        "ask_edit_text": "✏️ <b>አዲሱን ጽሁፍ ይላኩ ✨</b>",
         "ist_bg_on": "ዳራ: ጠፍቷል",
         "ist_bg_off": "ዳራ: አለ",
         "ist_shadow": "ጥላ",
@@ -56,21 +51,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<i>ወደ መደበኛ ስቱዲዮ ለመመለስ ከታች «ዝጋ» የሚለውን ይጫኑ።</i>"
         ),
         "btn_support_exit": "❌ ድጋፍን ዝጋ",
-        "ask_text": (
-            "✍️ <b>ወደ ኢሞጂ የሚቀየር ጽሁፍ ይላኩ፦</b>\n"
-            "ምሳሌ፦ <code>ሰላም ኢትዮጵያ</code> ወይም <code>Diamond 2026!</code>\n"
-            "<i>ለ2 መስመር <code>|</code> ይጠቀሙ (እስከ {max_len} ፊደል)</i>"
-        ),
-        "ask_import": (
-            "📥 <b>ማስገባት የሚፈልጉትን የኢሞጂ ፓክ ሊንክ ይላኩ፦</b>\n"
-            "ምሳሌ፦ <code>https://t.me/addemoji/New_ie3e31_by_EmojiTitleBot</code>\n\n"
-            "• የፓኩን መረጃና መለያ ቁጥሮች በቀጥታ ከቴሌግራም አመጣለሁ።"
-        ),
-        "ask_merge_links": (
-            "🔀 <b>ለማዋሃድ ሁለት ወይም ከዚያ በላይ ፓኮችን ይምረጡ ወይም ሊንኮቻቸውን ይላኩ፦</b>\n"
-            "ምሳሌ፦\n<code>https://t.me/addemoji/pack_one\nhttps://t.me/addemoji/pack_two</code>\n\n"
-            "<i>ዋናዎቹ ኢሞጂዎች ሳይበላሹና ሳይጠፉ በአንድ አዲስ ፓክ ውስጥ ይሰበሰባሉ።</i>"
-        ),
+        "ask_text": "✍️ <b>ወደ ኢሞጂ የሚቀየር ጽሁፍ ይላኩ ✨</b>",
+        "ask_import": "📥 <b>የሚያስገቡትን የኢሞጂ ፓክ ሊንክ ይላኩ፦</b>",
+        "ask_merge_links": "🔀 <b>ፓኮችን ይምረጡ ወይም ሊንካቸውን ይላኩ፦</b>",
         "btn_cancel": "❌ ሰርዝ",
         "btn_back": "⬅️ ተመለስ",
         "btn_menu": "🏠 ዋና ማውጫ",
@@ -103,13 +86,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_pack_name": "🏷 የፓክ ስም",
         "btn_append_pack": "➕ ባለው ላይ ጨምር",
         "btn_custom_hex": "🖌 የራስ ቀለም ኮድ",
-        "ask_hex": (
-            "🖌 <b>የሚፈልጉትን የቀለም ኮድ ይላኩ፦</b>\n"
-            "• አንድ ቀለም፦ <code>#38BDF8</code> (ሰማያዊ ዳይመንድ)\n"
-            "• የሁለት ቀለም ውህድ፦ <code>#0284C7-#7DD3FC</code>"
-        ),
-        "invalid_hex": "⚠️ ያስገቡት የቀለም ኮድ ትክክል አይደለም። ምሳሌ፦ <code>#38BDF8</code>",
-        "ask_pack_title": "🏷 <b>ለፓኩ የሚፈልጉትን ስም ይላኩ</b> (እስከ 50 ፊደል)፦",
+        "ask_hex": "🖌 <b>የቀለም ኮድዎን ይላኩ</b>",
+        "invalid_hex": "⚠️ የቀለም ኮዱ ትክክል አይደለም።",
+        "ask_pack_title": "🏷 <b>ለፓኩ ስም ይላኩ</b>",
         "rendering": "⏳ ኢሞጂዎቹን እያዘጋጀሁ ነው…\n<code>{bar}</code> {done}/{total}",
         "downloading": "📥 ኢሞጂዎቹን እያወረድኩ ነው…\n<code>{bar}</code> {done}/{total}",
         "uploading": "☁️ ወደ ቴሌግራም እየጫንኩ ነው…\n<code>{bar}</code> {done}/{total}",
@@ -227,15 +206,9 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "en": {
         "welcome": (
-            "💎 <b>EmojiTitle Studio Pro</b>\n\n"
-            "Turn any <b>English, Amharic, numbers & symbols</b> into real "
-            "<b>Telegram Custom Emoji</b> — <b>free & unlimited</b>!\n\n"
-            "⚡ <b>60 FPS Animated .TGS Vector</b> (runs smoothly on 256MB!)\n"
-            "🖼 <b>Static PNG (100×100)</b> & 🎞 <b>Video WEBM</b>\n"
-            "💎 <b>Diamond Ice</b> + 10 more palettes + custom Hex\n"
-            "🎭 <b>Adaptive Color</b> (<code>needs_repainting</code>)\n"
-            "📥 <b>Import</b> & 🔀 <b>Merge</b> packs via <code>t.me/addemoji/</code>\n\n"
-            "💡 <i>Send any text to design, or paste a <code>t.me/addemoji/</code> link!</i>"
+            "💎 <b>Emoji Studio</b>\n\n"
+            "Turn any text into <b>animated emoji</b>, or any photo into a <b>pro sticker</b> — <b>free &amp; unlimited</b>!\n\n"
+            "✨ <i>Just send text or a photo to start!</i>"
         ),
         "btn_create": "✨ Create Emoji",
         "btn_import": "📥 Import Pack",
@@ -247,7 +220,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_support": "💬 Support",
         "btn_invite": "🎁 Invite Friends",
         "btn_edit_text": "✏️ Edit Text",
-        "ask_edit_text": "✏️ <b>Send your new text:</b>\nYour design, FX, color &amp; motion stay the same! (up to {max_len} chars)",
+        "ask_edit_text": "✏️ <b>Send your new text ✨</b>",
         "ist_bg_on": "No BG",
         "ist_bg_off": "With BG",
         "ist_shadow": "Shadow",
@@ -280,19 +253,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<i>Tap the button below anytime to exit support mode.</i>"
         ),
         "btn_support_exit": "❌ Exit Support",
-        "ask_text": (
-            "✍️ <b>Send any text to turn into animated emoji:</b>\n"
-            "Examples: <code>Diamond 2026!</code> or <code>HELLO</code>\n"
-            "<i>Use <code>|</code> for 2 lines (up to {max_len} chars)</i>"
-        ),
-        "ask_import": (
-            "📥 <b>Send an emoji pack link to import:</b>\n"
-            "Example: <code>https://t.me/addemoji/pack_name</code>"
-        ),
-        "ask_merge_links": (
-            "🔀 <b>Pick 2+ packs below, or paste their links:</b>\n"
-            "<i>We keep the original emojis and combine them into one new pack.</i>"
-        ),
+        "ask_text": "✍️ <b>Send any text to turn into animated emoji ✨</b>",
+        "ask_import": "📥 <b>Send the emoji pack link to import:</b>",
+        "ask_merge_links": "🔀 <b>Pick 2+ packs below, or paste their links:</b>",
         "btn_cancel": "❌ Cancel",
         "btn_back": "⬅️ Back",
         "btn_menu": "🏠 Main Menu",
@@ -325,13 +288,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_pack_name": "🏷 Title",
         "btn_append_pack": "➕ Save To",
         "btn_custom_hex": "🖌 Type Color Code",
-        "ask_hex": (
-            "🖌 <b>Type a color code:</b>\n"
-            "• Single: <code>#38BDF8</code>\n"
-            "• 2 colors: <code>#0284C7-#7DD3FC</code>"
-        ),
-        "invalid_hex": "⚠️ Please type a valid color code (example: <code>#38BDF8</code>).",
-        "ask_pack_title": "🏷 <b>Send a name for your pack</b> (up to 50 chars):",
+        "ask_hex": "🖌 <b>Send your color code</b>",
+        "invalid_hex": "⚠️ Please send a valid color code.",
+        "ask_pack_title": "🏷 <b>Send a name for your pack</b>",
         "rendering": "⏳ Rendering emojis…\n<code>{bar}</code> {done}/{total}",
         "downloading": "📥 Downloading original artwork…\n<code>{bar}</code> {done}/{total}",
         "uploading": "☁️ Uploading to Telegram Custom Emoji pack…\n<code>{bar}</code> {done}/{total}",

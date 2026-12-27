@@ -26,6 +26,7 @@ from .effects import (
     EFFECT_CONFETTI,
     EFFECT_FIRE,
     EFFECT_HEART,
+    send_alt_effect,
     send_with_effect,
 )
 from .i18n import tr
@@ -656,7 +657,8 @@ def build_router(
         prefs = await db.ensure_user(uid)
         _, _, is_vip = await db.get_referral_info(uid)
         is_vip = is_vip or (uid in settings.admin_ids)
-        await message.answer(
+        await send_alt_effect(
+            message,
             tr(prefs.lang, "templates_title"),
             reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
         )
@@ -670,7 +672,8 @@ def build_router(
         _, _, is_vip = await db.get_referral_info(uid)
         is_vip = is_vip or (uid in settings.admin_ids)
         await callback.answer()
-        await callback.message.answer(
+        await send_alt_effect(
+            callback.message,
             tr(prefs.lang, "templates_title"),
             reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
         )
@@ -709,7 +712,8 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
-        await message.answer(
+        await send_alt_effect(
+            message,
             text,
             reply_markup=invite_kb(prefs.lang, invite_url),
             disable_web_page_preview=True,
@@ -816,7 +820,8 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, "text")
-        await message.answer(
+        await send_alt_effect(
+            message,
             tr(prefs.lang, "ask_text", max_len=settings.max_text_len),
             reply_markup=reply_menu_kb(prefs.lang),
         )
@@ -832,7 +837,7 @@ def build_router(
             await _run_import_pack(message, bot, db, uid, prefs.lang, parts[1], bot_username)
             return
         await db.set_pending_action(uid, "import")
-        await message.answer(tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
+        await send_alt_effect(message, tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
 
     @router.message(Command("merge", "join"))
     async def cmd_merge(message: Message, bot: Bot) -> None:
@@ -848,7 +853,7 @@ def build_router(
                 return
         packs = await db.list_packs(uid)
         await _set_merge_selection(uid, set())
-        await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=merge_picker_kb(prefs.lang, packs, set()))
+        await send_alt_effect(message, tr(prefs.lang, "ask_merge_links"), reply_markup=merge_picker_kb(prefs.lang, packs, set()))
 
     @router.message(Command("my_emoji", "my_packs", "packs"))
     async def cmd_packs(message: Message) -> None:
@@ -1064,24 +1069,27 @@ def build_router(
                 await cmd_packs(message)
             elif menu_action == "import":
                 await db.set_pending_action(uid, "import")
-                await message.answer(tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
+                await send_alt_effect(message, tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
             elif menu_action == "merge":
                 packs = await db.list_packs(uid)
                 await _set_merge_selection(uid, set())
-                await message.answer(
+                await send_alt_effect(
+                    message,
                     tr(prefs.lang, "ask_merge_links"),
                     reply_markup=merge_picker_kb(prefs.lang, packs, set()),
                 )
             elif menu_action == "templates":
                 _, _, is_vip = await db.get_referral_info(uid)
                 is_vip = is_vip or (uid in settings.admin_ids)
-                await message.answer(
+                await send_alt_effect(
+                    message,
                     tr(prefs.lang, "templates_title"),
                     reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
                 )
             elif menu_action == "invite":
                 text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
-                await message.answer(
+                await send_alt_effect(
+                    message,
                     text,
                     reply_markup=invite_kb(prefs.lang, invite_url),
                     disable_web_page_preview=True,
@@ -1089,7 +1097,8 @@ def build_router(
             elif menu_action == "support":
                 clear_support_history(uid)
                 await db.set_pending_action(uid, "support")
-                await message.answer(
+                await send_alt_effect(
+                    message,
                     tr(prefs.lang, "support_intro"),
                     reply_markup=support_exit_kb(prefs.lang),
                 )
@@ -1521,10 +1530,10 @@ def build_router(
             await _safe_edit_text(callback.message, tr(lang, "welcome"), reply_markup=main_menu_kb(lang))
         elif action == "create":
             await db.set_pending_action(uid, "text")
-            await callback.message.answer(tr(lang, "ask_text", max_len=settings.max_text_len), reply_markup=cancel_kb(lang))
+            await send_alt_effect(callback.message, tr(lang, "ask_text", max_len=settings.max_text_len), reply_markup=cancel_kb(lang))
         elif action == "import":
             await db.set_pending_action(uid, "import")
-            await callback.message.answer(tr(lang, "ask_import"), reply_markup=cancel_kb(lang))
+            await send_alt_effect(callback.message, tr(lang, "ask_import"), reply_markup=cancel_kb(lang))
         elif action == "merge":
             packs = await db.list_packs(uid)
             await _set_merge_selection(uid, set())
@@ -1881,13 +1890,13 @@ def build_router(
         await callback.answer()
         if what == "hex":
             await db.set_pending_action(uid, "hex")
-            await callback.message.answer(tr(prefs.lang, "ask_hex"), reply_markup=cancel_kb(prefs.lang))
+            await send_alt_effect(callback.message, tr(prefs.lang, "ask_hex"), reply_markup=cancel_kb(prefs.lang))
         elif what == "text":
             await db.set_pending_action(uid, "edit_text")
-            await callback.message.answer(tr(prefs.lang, "ask_edit_text", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
+            await send_alt_effect(callback.message, tr(prefs.lang, "ask_edit_text", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
         elif what == "title":
             await db.set_pending_action(uid, "title")
-            await callback.message.answer(tr(prefs.lang, "ask_pack_title"), reply_markup=cancel_kb(prefs.lang))
+            await send_alt_effect(callback.message, tr(prefs.lang, "ask_pack_title"), reply_markup=cancel_kb(prefs.lang))
 
     @router.callback_query(F.data == "act:studio")
     async def cb_studio(callback: CallbackQuery) -> None:

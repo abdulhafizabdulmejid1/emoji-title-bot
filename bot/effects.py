@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
 
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import Message
@@ -16,6 +17,33 @@ EFFECT_THUMBS_UP = "5107584321108051014"    # 👍
 EFFECT_THUMBS_DOWN = "5104858069142078462"  # 👎
 EFFECT_FIRE = "5104841245755180586"         # 🔥
 EFFECT_POOP = "5046589136895476101"         # 💩
+
+EFFECT_ROTATION: tuple[str, ...] = (
+    EFFECT_HEART,
+    EFFECT_CONFETTI,
+    EFFECT_FIRE,
+    EFFECT_THUMBS_UP,
+)
+
+# Per-chat alternating counter ("one jump, one add, one jump, one add")
+_MAX_TRACKED_CHATS = 1000
+_chat_turns: OrderedDict[int, int] = OrderedDict()
+
+
+def _next_alternating_effect(chat_id: int, preferred: str | None = None) -> str | None:
+    """Alternate strictly per chat: skip (None), add, skip (None), add, ..."""
+    turn = _chat_turns.get(chat_id, 0) + 1
+    _chat_turns[chat_id] = turn
+    _chat_turns.move_to_end(chat_id)
+    while len(_chat_turns) > _MAX_TRACKED_CHATS:
+        _chat_turns.popitem(last=False)
+    if turn % 2 == 1:
+        # Jump (no effect on odd messages)
+        return None
+    if preferred:
+        return preferred
+    # Rotate smoothly through ❤️, 🎉, 🔥, 👍 on even messages
+    return EFFECT_ROTATION[(turn // 2 - 1) % len(EFFECT_ROTATION)]
 
 EFFECT_OPTIONS: dict[str, tuple[str, str]] = {
     "confetti": ("🎉", EFFECT_CONFETTI),
@@ -55,12 +83,19 @@ async def send_with_effect(
     effect_id: str | None = None,
     reply_markup=None,
     disable_web_page_preview: bool = True,
+    *,
+    alternate: bool = False,
 ) -> Message:
     """Send a message with a Telegram full-screen effect in private chats, with safe fallback.
 
     Note: `message_effect_id` only works on newly sent messages in private chats (not edit_text).
+    When `alternate=True`, effects strictly alternate per chat (one jump, one add).
     """
-    use_effect = bool(effect_id and target_message.chat and target_message.chat.type == "private")
+    is_private = bool(target_message.chat and target_message.chat.type == "private")
+    chosen_effect = effect_id
+    if is_private and alternate:
+        chosen_effect = _next_alternating_effect(target_message.chat.id, effect_id)
+    use_effect = bool(chosen_effect and is_private)
     if use_effect:
         try:
             sent = await _answer_with_retry(
@@ -68,17 +103,35 @@ async def send_with_effect(
                 text,
                 reply_markup=reply_markup,
                 disable_web_page_preview=disable_web_page_preview,
-                message_effect_id=effect_id,
+                message_effect_id=chosen_effect,
             )
-            logger.info("Sent message with effect_id=%s chat_id=%s", effect_id, target_message.chat.id)
+            logger.info("Sent message with effect_id=%s chat_id=%s", chosen_effect, target_message.chat.id)
             return sent
         except TelegramBadRequest as exc:
-            logger.warning("message_effect_id rejected (%s): %s", effect_id, exc)
+            logger.warning("message_effect_id rejected (%s): %s", chosen_effect, exc)
     else:
-        logger.info("Skipping effect_id=%s (chat_type=%s)", effect_id, target_message.chat.type if target_message.chat else None)
+        logger.debug("Skipping effect (alternate=%s chat_type=%s)", alternate, target_message.chat.type if target_message.chat else None)
     return await _answer_with_retry(
         target_message,
         text,
         reply_markup=reply_markup,
         disable_web_page_preview=disable_web_page_preview,
+    )
+
+
+async def send_alt_effect(
+    target_message: Message,
+    text: str,
+    effect_id: str | None = None,
+    reply_markup=None,
+    disable_web_page_preview: bool = True,
+) -> Message:
+    """Send a message with alternating effects per chat (skip, add, skip, add...)."""
+    return await send_with_effect(
+        target_message,
+        text,
+        effect_id=effect_id,
+        reply_markup=reply_markup,
+        disable_web_page_preview=disable_web_page_preview,
+        alternate=True,
     )
