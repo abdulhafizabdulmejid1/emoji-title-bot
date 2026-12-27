@@ -342,7 +342,9 @@ def _grad_fill(
     mid = _mix(c1, c2, 0.5)
     # 3 color stops: [offset, r, g, b, ...]
     if shimmer:
-        stops = [0, *_rgb_norm(c1), 0.5, *_rgb_norm((255, 255, 255)), 1, *_rgb_norm(c2)]
+        # Soft tinted highlight instead of harsh pure-white washout so text stays crystal clear
+        highlight = _mix(mid, (255, 255, 255), 0.28)
+        stops = [0, *_rgb_norm(c1), 0.5, *_rgb_norm(highlight), 1, *_rgb_norm(c2)]
         s_prop: dict[str, Any] = {
             "a": 1,
             "k": [

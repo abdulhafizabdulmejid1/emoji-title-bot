@@ -745,11 +745,11 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         # Smooth medium ambient halo + luminance pulse
         g_wave = 0.5 + 0.5 * math.sin(2.0 * math.pi * t)
         alpha = base_rgba.getchannel("A")
-        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=11)).point(lambda v: int(v * (0.28 + 0.56 * g_wave)))
+        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda v: int(v * (0.12 + 0.24 * g_wave)))
         halo = Image.new("RGBA", (w, h), (125, 211, 252, 255))
         halo.putalpha(halo_a)
         lit = base_rgba.copy()
-        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(90 * g_wave))))
+        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(32 * g_wave))))
         lift.putalpha(ImageChops.darker(lift.getchannel("A"), alpha))
         lit.alpha_composite(lift)
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -768,10 +768,10 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         cx = int((-0.25 + t * 1.50) * w)
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
-        bw = max(16, int(h * 0.20))
+        bw = max(12, int(h * 0.12))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 3, h), (cx - bw * 1.7, h)],
-            fill=(255, 255, 255, 175),
+            fill=(255, 255, 255, 45),
         )
         band = band.filter(ImageFilter.GaussianBlur(6))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
@@ -849,10 +849,10 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         cx = int((-0.25 + t * 1.5) * w)
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
-        bw = max(24, int(h * 0.30))
+        bw = max(14, int(h * 0.16))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 2, h), (cx - bw * 2, h)],
-            fill=(255, 255, 255, 165),
+            fill=(255, 255, 255, 42),
         )
         band = band.filter(ImageFilter.GaussianBlur(10))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
@@ -939,9 +939,9 @@ def _apply_animation_frame_np(base_rgba: Image.Image, anim: str, frame_idx: int,
             return base_rgba.copy()
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
         center = (-0.25 * w) + sweep_t * (1.5 * w)
-        band_w = max(24.0, h * 0.42)
+        band_w = max(18.0, h * 0.28)
         dist = (xx - center) + (yy - h * 0.5) * 0.55
-        strength = np.exp(-0.5 * (dist / (band_w * 0.42)) ** 2) * 0.72 * (alpha.astype(np.float32) / 255.0)
+        strength = np.exp(-0.5 * (dist / (band_w * 0.42)) ** 2) * 0.22 * (alpha.astype(np.float32) / 255.0)
         out = arr.astype(np.float32)
         for ch in range(3):
             out[:, :, ch] += (255.0 - out[:, :, ch]) * strength
@@ -958,11 +958,11 @@ def _apply_animation_frame_np(base_rgba: Image.Image, anim: str, frame_idx: int,
         # Zero movement — gentle ambient light halo + soft inner luminance pulse (visible on light & dark!)
         g_wave = 0.5 + 0.5 * math.sin(2.0 * math.pi * t)
         alpha = base_rgba.getchannel("A")
-        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda v: int(v * (0.18 + 0.42 * g_wave)))
+        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=8)).point(lambda v: int(v * (0.10 + 0.20 * g_wave)))
         halo = Image.new("RGBA", (w, h), (125, 211, 252, 255))
         halo.putalpha(halo_a)
         lit = base_rgba.copy()
-        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(52 * g_wave))))
+        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(22 * g_wave))))
         lift.putalpha(ImageChops.darker(lift.getchannel("A"), alpha))
         lit.alpha_composite(lift)
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -984,7 +984,7 @@ def _apply_animation_frame_np(base_rgba: Image.Image, anim: str, frame_idx: int,
         bw = max(10, int(h * 0.13))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 3, h), (cx - bw * 1.7, h)],
-            fill=(255, 255, 255, 110),
+            fill=(255, 255, 255, 38),
         )
         band = band.filter(ImageFilter.GaussianBlur(5))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
