@@ -226,8 +226,10 @@ def build_admin_router(
         if not mode:
             await message.answer("Use /admin to open the control panel.", reply_markup=_admin_menu_kb())
             return
+        import time as _t
+
         users = await db.list_all_users()
-        bc_pending[uid] = {"mode": mode, "text": text, "photo_id": photo_id}
+        bc_pending[uid] = {"mode": mode, "text": text, "photo_id": photo_id, "ts": _t.time()}
         mode_lbl = "🌍 AI Auto-Translate" if mode == "ai" else "📢 Original"
         kind_lbl = "🖼 Photo + Caption" if photo_id else "📝 Text"
         preview = html.escape(text[:500]) if text else "<i>(no caption)</i>"
@@ -272,9 +274,11 @@ def build_admin_router(
         if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
             return
         uid = callback.from_user.id
+        import time as _t
+
         staged = bc_pending.pop(uid, None)
-        if not staged:
-            await callback.answer("Nothing staged to send.", show_alert=True)
+        if not staged or (_t.time() - float(staged.get("ts") or 0)) > 1800:
+            await callback.answer("Expired or nothing staged. Start Broadcast again.", show_alert=True)
             return
         mode = str(staged["mode"])
         raw_text = str(staged["text"])

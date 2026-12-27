@@ -1133,20 +1133,26 @@ def _compose_letters_preview(tiles_img: list[Image.Image]) -> Image.Image:
 
 
 def _chunk_text_for_tgs(lines: list[str], max_chunk: int = 6) -> list[str]:
-    """Split long sentences cleanly into readable TGS word/chunk tokens (never blows up into 100+ tiles)."""
+    """Split long sentences cleanly into readable TGS word/chunk tokens.
+
+    Preserves RTL Arabic/Persian words intact so cursive joining & reading order never break!
+    """
+    from .bidi_text import has_rtl_script
+
     raw = " ".join(lines).strip()
     words = raw.split()
     if not words:
         return ["?"]
     tokens: list[str] = []
     for w in words:
-        if len(w) <= max_chunk:
+        # Never slice Arabic/Persian words mid-word!
+        if has_rtl_script(w) or len(w) <= max_chunk:
             tokens.append(w)
         else:
             for i in range(0, len(w), max_chunk):
                 tokens.append(w[i : i + max_chunk])
-    # For short single/multi-word phrases (<= 16 non-space chars), prefer crisp per-word if multi-word
-    if len(words) == 1 and len(words[0]) <= 12:
+    # Single short non-RTL word -> crisp per-letter pack; keep RTL word whole!
+    if len(words) == 1 and len(words[0]) <= 12 and not has_rtl_script(words[0]):
         return _extract_letter_chars(words[0], False) or ["?"]
     return tokens[:120]
 

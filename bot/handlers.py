@@ -186,6 +186,8 @@ async def _send_or_update_preview(
 ) -> None:
     caption = _format_preview_caption(lang, opts, 1)
     kb = studio_kb(lang, opts, renderer.video_available)
+    if len(_preview_seq) > 1000:
+        _preview_seq.clear()
     my_seq = 0
     if uid is not None:
         my_seq = _preview_seq.get(uid, 0) + 1
@@ -256,7 +258,20 @@ async def _send_or_update_preview(
         await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
 
 
-async def _run_import_pack(message: Message, bot: Bot, db: Database, uid: int, lang: str, raw_link: str) -> None:
+async def _run_import_pack(
+    message: Message,
+    bot: Bot,
+    db: Database,
+    uid: int,
+    lang: str,
+    raw_link: str,
+    bot_username: str = "",
+) -> None:
+    if _limiter.check_cooldown("import", uid, 8.0) > 0:
+        await message.answer(
+            "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before importing another pack."
+        )
+        return
     status_msg = await message.answer(tr(lang, "confirming"))
     try:
         fetched = await fetch_custom_emoji_pack(bot, raw_link)
@@ -288,7 +303,7 @@ async def _run_import_pack(message: Message, bot: Bot, db: Database, uid: int, l
                 link=f"https://t.me/addemoji/{fetched.short_name}",
             ),
             effect_id=EFFECT_FIRE,
-            reply_markup=pack_done_kb(lang, fetched.short_name, fetched.title, saved.id if saved else None),
+            reply_markup=pack_done_kb(lang, fetched.short_name, fetched.title, saved.id if saved else None, bot_username),
             disable_web_page_preview=True,
         )
     except Exception as exc:
@@ -310,19 +325,24 @@ async def _run_merge_packs(
     source_names: list[str],
     title: str = "",
 ) -> None:
+    if _limiter.check_cooldown("merge", uid, 12.0) > 0:
+        await message.answer(
+            "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before merging again."
+        )
+        return
     status_msg = await message.answer(tr(lang, "confirming"))
     try:
         async def on_prog(done: int, total: int, phase: str) -> None:
             key = "downloading" if phase == "downloading" else "uploading"
             try:
                 await status_msg.edit_text(tr(lang, key, bar=_progress_bar(done, total), done=done, total=total))
-            except TelegramBadRequest:
+            except Exception:
                 pass
 
         async def on_flood(sec: int) -> None:
             try:
                 await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
-            except TelegramBadRequest:
+            except Exception:
                 pass
 
         merge_title = build_pack_title(
@@ -656,7 +676,7 @@ def build_router(
         prefs = await db.ensure_user(uid)
         parts = (message.text or "").split(maxsplit=1)
         if len(parts) > 1 and parse_pack_short_name(parts[1]):
-            await _run_import_pack(message, bot, db, uid, prefs.lang, parts[1])
+            await _run_import_pack(message, bot, db, uid, prefs.lang, parts[1], bot_username)
             return
         await db.set_pending_action(uid, "import")
         await message.answer(tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
@@ -690,7 +710,7 @@ def build_router(
         header = tr(prefs.lang, "packs_header", count=len(packs))
         if len(packs) >= 4:
             items_txt = "\n".join(
-                f"• <a href='https://t.me/addemoji/{p.short_name}'>{html.escape(p.title)}</a> ({p.emoji_count})"
+                f"• <a href='https://t.me/{'addstickers' if p.source == 'sticker' else 'addemoji'}/{p.short_name}'>{html.escape(p.title)}</a> ({p.emoji_count})"
                 for p in packs[:40]
             )
             if len(packs) > 40:
@@ -978,7 +998,7 @@ def build_router(
 
         if pending == "import":
             await db.set_pending_action(uid, None)
-            await _run_import_pack(message, bot, db, uid, prefs.lang, raw)
+            await _run_import_pack(message, bot, db, uid, prefs.lang, raw, bot_username)
             return
 
         if pending == "merge_links":
@@ -1041,7 +1061,7 @@ def build_router(
             if len(names) >= 2:
                 await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
             elif len(names) == 1:
-                await _run_import_pack(message, bot, db, uid, prefs.lang, names[0])
+                await _run_import_pack(message, bot, db, uid, prefs.lang, names[0], bot_username)
             return
 
         if not is_text_allowed(raw):
@@ -1217,7 +1237,8 @@ def build_router(
                 else ("⏳ የኢሞጂ ፓክ እያዘጋጀሁ ነው…" if is_emoji else "⏳ ስቲከርዎን እያዘጋጀሁ ነው…")
             )
             try:
-                tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
+                async with _limiter.render_semaphore:
+                    tile = await asyncio.to_thread(build_image_pack_tile, raw, opts, renderer.fonts)
                 stype = "custom_emoji" if is_emoji else "regular"
                 st_name = IMG_STYLES[opts.style][1]
                 pack_title = build_pack_title(
@@ -1320,7 +1341,16 @@ def build_router(
             if not packs:
                 await _safe_edit_text(callback.message, tr(lang, "packs_empty"), reply_markup=back_menu_kb(lang))
             else:
-                await _safe_edit_text(callback.message, tr(lang, "packs_header", count=len(packs)), reply_markup=packs_list_kb(lang, packs))
+                header = tr(lang, "packs_header", count=len(packs))
+                if len(packs) >= 4:
+                    items_txt = "\n".join(
+                        f"• <a href='https://t.me/{'addstickers' if p.source == 'sticker' else 'addemoji'}/{p.short_name}'>{html.escape(p.title)}</a> ({p.emoji_count})"
+                        for p in packs[:40]
+                    )
+                    if len(packs) > 40:
+                        items_txt += f"\n… +{len(packs) - 40} more"
+                    header += f"\n<blockquote expandable>{items_txt}</blockquote>"
+                await _safe_edit_text(callback.message, header, reply_markup=packs_list_kb(lang, packs))
         elif action == "styles":
             await _safe_edit_text(
                 callback.message,
@@ -1638,13 +1668,13 @@ def build_router(
             async def on_prog(done: int, total: int) -> None:
                 try:
                     await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
-                except TelegramBadRequest:
+                except Exception:
                     pass
 
             async def on_flood(sec: int) -> None:
                 try:
                     await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
-                except TelegramBadRequest:
+                except Exception:
                     pass
 
             fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
@@ -1744,6 +1774,12 @@ def build_router(
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return
 
+        if _limiter.check_cooldown("build", uid, 10.0) > 0:
+            await callback.answer(
+                "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before building another pack.",
+                show_alert=True,
+            )
+            return
         _, cols_s, rows_s = callback.data.split(":")
         cols, rows = int(cols_s), int(rows_s)
         await db.set_pending_action(uid, None)
@@ -1751,12 +1787,13 @@ def build_router(
 
         status_msg = await callback.message.answer(tr(lang, "photo_splitting", cols=cols, rows=rows))
         try:
-            res = await asyncio.to_thread(renderer.split_image_to_tiles, raw_bytes, cols, rows)
+            async with _limiter.render_semaphore:
+                res = await asyncio.to_thread(renderer.split_image_to_tiles, raw_bytes, cols, rows)
 
             async def on_prog(done: int, total: int) -> None:
                 try:
                     await status_msg.edit_text(tr(lang, "uploading", bar=_progress_bar(done, total), done=done, total=total))
-                except TelegramBadRequest:
+                except Exception:
                     pass
 
             pack_title = build_pack_title(f"Photo Grid {cols}x{rows}", settings.watermark_suffix, bot_username)

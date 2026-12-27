@@ -143,12 +143,23 @@ async def run_bot() -> None:
         )
         admin_dp = Dispatcher()
         admin_dp.include_router(build_admin_router(db, bot, settings, bot_username))
-        try:
-            adm_me = await admin_bot.get_me()
+        adm_me = None
+        for attempt in range(1, 7):
+            try:
+                adm_me = await admin_bot.get_me()
+                break
+            except Exception as exc:
+                wait = min(20, 2**attempt)
+                logger.warning("Admin bot get_me attempt %d failed (%s); retrying in %ds", attempt, exc, wait)
+                await asyncio.sleep(wait)
+        if adm_me is not None:
             logger.info("Admin panel bot ready: @%s (id=%d)", adm_me.username, adm_me.id)
-            await admin_bot.delete_webhook(drop_pending_updates=True)
-        except Exception as exc:
-            logger.warning("Admin bot startup warning (continuing without admin bot): %s", exc)
+            try:
+                await admin_bot.delete_webhook(drop_pending_updates=True)
+            except Exception as exc:
+                logger.warning("Admin bot delete_webhook warning: %s", exc)
+        else:
+            logger.warning("Admin bot unavailable after retries (continuing with main bot only)")
             await admin_bot.session.close()
             admin_bot = None
             admin_dp = None

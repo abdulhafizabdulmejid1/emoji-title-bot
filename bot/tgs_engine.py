@@ -589,7 +589,15 @@ def render_tgs_emoji(
             fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles
         )
         if len(raw_bytes) <= MAX_TGS_BYTES:
-            return raw_bytes
+            try:
+                validate_tgs(raw_bytes)
+                return raw_bytes
+            except ValueError:
+                continue
+    # Final safety net: minimal single-layer fallback guarantees Telegram never rejects an oversized .tgs
+    safe = _build_tgs_bytes(fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False)
+    if len(safe) <= MAX_TGS_BYTES:
+        return safe
     return raw_bytes
 
 

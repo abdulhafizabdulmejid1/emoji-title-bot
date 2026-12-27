@@ -775,15 +775,27 @@ class SupabaseDatabase:
 
     async def top_referrers(self, limit: int = 10) -> list[tuple[int, int]]:
         if self._has_referrals_table:
-            rows, _ = await self._req(
-                "GET",
-                "referrals",
-                params={"select": "referrer_id", "limit": "5000"},
-            )
             counts: dict[int, int] = {}
-            for r in rows or []:
-                rid = int(r["referrer_id"])
-                counts[rid] = counts.get(rid, 0) + 1
+            page_size = 1000
+            offset = 0
+            while True:
+                rows, _ = await self._req(
+                    "GET",
+                    "referrals",
+                    params={
+                        "select": "referrer_id",
+                        "order": "new_user_id.asc",
+                        "limit": str(page_size),
+                        "offset": str(offset),
+                    },
+                )
+                batch = rows or []
+                for r in batch:
+                    rid = int(r["referrer_id"])
+                    counts[rid] = counts.get(rid, 0) + 1
+                if len(batch) < page_size:
+                    break
+                offset += page_size
             return sorted(counts.items(), key=lambda x: x[1], reverse=True)[:limit]
         meta = await self._load_meta()
         counts = {}
