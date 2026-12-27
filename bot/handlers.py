@@ -934,9 +934,9 @@ def build_router(
             )
         else:
             caption = (
-                f"🎬 <b>Image → Sticker Studio (Live GIF)</b>\n"
+                f"🎬 <b>Photo → Sticker Studio</b>\n"
                 f"<blockquote>{st_em} <b>{st_en}</b> · {an_em} <b>{an_en}</b> · {opts.emoji} "
-                f"{'512px Sticker' if opts.output == 'sticker' else '100px Emoji'}{cap_line}</blockquote>"
+                f"{'Big Sticker' if opts.output == 'sticker' else 'Small Emoji'}{cap_line}</blockquote>"
             )
         kb = image_studio_kb(lang, opts)
         my_seq = _preview_seq.get(uid, 0) + 1

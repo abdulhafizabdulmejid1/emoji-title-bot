@@ -86,9 +86,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "<i>እንደሚፈልጉት አስተካክለው «ፓክ ፍጠር» የሚለውን ይጫኑ 👇</i>"
         ),
         "mode_letters": "ፊደል በፊደል",
-        "mode_banner": "ሙሉ ባነር",
-        "mode_badge": "ነጠላ ባጅ",
-        "fmt_tgs": "⚡ የሚንቀሳቀስ ምስል",
+        "mode_banner": "ረጅም ባነር",
+        "mode_badge": "1 ኢሞጂ ብቻ",
+        "fmt_tgs": "⚡ የሚንቀሳቀስ",
         "fmt_static": "🖼 ቋሚ ምስል",
         "fmt_video": "🎞 ቪዲዮ",
         "btn_build": "✅ ፓክ ፍጠር",
@@ -154,8 +154,8 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "btn_add_emoji": "➕ ወደ ቴሌግራም ጨምር",
         "btn_share": "📤 ለሌሎች አጋራ",
-        "btn_ids": "🆔 መለያ ቁጥሮች",
-        "btn_preview_ent": "✨ በቻት አሳይ",
+        "btn_ids": "🆔 ኮዶች ቅዳ",
+        "btn_preview_ent": "✨ በቻት ሞክር",
         "btn_delete_pack": "🗑 ፓክ ሰርዝ",
         "btn_new_one": "✨ ሌላ ፍጠር",
         "btn_do_merge": "🔀 አሁን አዋህድ ({n})",
@@ -171,9 +171,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "pick_font": "🔤 <b>የፊደል አይነት ይምረጡ፦</b>",
         "pick_fmt": "🎞 <b>የኢሞጂ አይነት ይምረጡ፦</b>",
         "pick_anim": "⚡ <b>እንቅስቃሴ ይምረጡ፦</b>",
-        "pick_tiles": "🔢 <b>የባነር ስፋት ይምረጡ፦</b>",
-        "pick_mode": "📐 <b>አቀማመጥ ይምረጡ፦</b>",
-        "pick_append": "➕ <b>የሚጨመርበትን ፓክ ይምረጡ፦</b>",
+        "pick_tiles": "🔢 <b>የባነሩ ስፋት ምን ያህል ይሁን?</b>",
+        "pick_mode": (
+            "📐 <b>ጽሁፍዎ እንዴት ይውጣ?</b>\n\n"
+            "• <b>ፊደል በፊደል</b> — እያንዳንዱ ፊደል ለብቻው 1 ኢሞጂ (H, E, L, L, O)\n"
+            "• <b>ረጅም ባነር</b> — ሙሉው ቃል ተያይዞ ርዕስ ይሆናል (ለቻናል ርዕስ)\n"
+            "• <b>1 ኢሞጂ ብቻ</b> — ሙሉው ቃል በ1 ትንሽ ኢሞጂ ውስጥ ይገባል"
+        ),
+        "pick_append": "➕ <b>በአዲስ ፓክ ይቀመጥ ወይስ ባለው ላይ ይጨመር?</b>",
         "opt_new_pack": "🆕 አዲስ ፓክ ፍጠር",
         "opt_auto": "🤖 በራስ-ሰር",
         "settings_text": (
@@ -243,12 +248,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_invite": "🎁 Invite Friends",
         "btn_edit_text": "✏️ Edit Text",
         "ask_edit_text": "✏️ <b>Send your new text:</b>\nYour design, FX, color &amp; motion stay the same! (up to {max_len} chars)",
-        "ist_bg_on": "BG: OFF",
-        "ist_bg_off": "BG: ON",
+        "ist_bg_on": "No BG",
+        "ist_bg_off": "With BG",
         "ist_shadow": "Shadow",
         "ist_text": "Text",
-        "ist_sticker": "512px",
-        "ist_emoji": "100px",
+        "ist_sticker": "Sticker",
+        "ist_emoji": "Emoji",
         "ist_grid": "Grid",
         "ist_icon": "Emoji",
         "ist_build_sticker": "✅ Create Sticker",
@@ -302,31 +307,31 @@ STRINGS: dict[str, dict[str, str]] = {
             "🎞 Format: <b>{fmt}</b>{anim_line}{repaint_line}{append_line}\n\n"
             "<i>Customize below, then tap Create Pack 👇</i>"
         ),
-        "mode_letters": "Per Character",
-        "mode_banner": "Title Banner",
-        "mode_badge": "Single Badge (1×1)",
-        "fmt_tgs": "⚡ Animated TGS (60fps Vector)",
-        "fmt_static": "🖼 Static PNG (100×100)",
-        "fmt_video": "🎞 Video WEBM (VP9 Alpha)",
-        "btn_build": "✅ Create Pack & Add to Telegram",
-        "btn_style": "🎭 Style",
+        "mode_letters": "Separate Letters",
+        "mode_banner": "Long Banner",
+        "mode_badge": "1 Emoji Only",
+        "fmt_tgs": "⚡ Animated (Smooth)",
+        "fmt_static": "🖼 Still Image",
+        "fmt_video": "🎞 Video (WEBM)",
+        "btn_build": "✅ Create Pack",
+        "btn_style": "🎭 Shape",
         "btn_color": "💎 Color",
         "btn_font": "🔤 Font",
-        "btn_mode": "📐 Mode",
-        "btn_fmt": "🎞 Format",
-        "btn_anim": "⚡ Animation",
-        "btn_tiles": "🔢 Tiles",
+        "btn_mode": "📐 Layout",
+        "btn_fmt": "🎞 Type",
+        "btn_anim": "⚡ Motion",
+        "btn_tiles": "🔢 Width",
         "btn_lines": "↩️ Lines",
-        "btn_pack_name": "🏷 Pack Title",
-        "btn_append_pack": "➕ Add to Pack",
-        "btn_custom_hex": "🖌 Custom Hex Color",
+        "btn_pack_name": "🏷 Title",
+        "btn_append_pack": "➕ Save To",
+        "btn_custom_hex": "🖌 Type Color Code",
         "ask_hex": (
-            "🖌 <b>Send a Hex color:</b>\n"
-            "• Single: <code>#38BDF8</code> (💎 Diamond)\n"
-            "• Gradient: <code>#0284C7-#7DD3FC</code>"
+            "🖌 <b>Type a color code:</b>\n"
+            "• Single: <code>#38BDF8</code>\n"
+            "• 2 colors: <code>#0284C7-#7DD3FC</code>"
         ),
-        "invalid_hex": "⚠️ Invalid hex color. Example: <code>#38BDF8</code>",
-        "ask_pack_title": "🏷 <b>Send a display title for the pack</b> (up to 50 chars):",
+        "invalid_hex": "⚠️ Please type a valid color code (example: <code>#38BDF8</code>).",
+        "ask_pack_title": "🏷 <b>Send a name for your pack</b> (up to 50 chars):",
         "rendering": "⏳ Rendering emojis…\n<code>{bar}</code> {done}/{total}",
         "downloading": "📥 Downloading original artwork…\n<code>{bar}</code> {done}/{total}",
         "uploading": "☁️ Uploading to Telegram Custom Emoji pack…\n<code>{bar}</code> {done}/{total}",
@@ -363,33 +368,38 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "pack_detail": (
             "📦 <b>{title}</b>\n"
-            "🆔 Short name: <code>{short_name}</code>\n"
-            "🧩 Count: <b>{count}</b> | 🎞 Format: <b>{fmt}</b>\n"
+            "🆔 Pack link ID: <code>{short_name}</code>\n"
+            "🧩 Count: <b>{count}</b> | 🎞 Type: <b>{fmt}</b>\n"
             "📌 Source: <b>{source}</b>{repaint_tag}\n"
             "🔗 https://t.me/addemoji/{short_name}"
         ),
-        "btn_add_emoji": "➕ Add Emoji Pack",
+        "btn_add_emoji": "➕ Add to Telegram",
         "btn_share": "📤 Share Pack",
-        "btn_ids": "🆔 Emoji IDs",
-        "btn_preview_ent": "✨ Preview Entities",
+        "btn_ids": "🆔 Copy IDs",
+        "btn_preview_ent": "✨ Test in Chat",
         "btn_delete_pack": "🗑 Delete Pack",
         "btn_new_one": "✨ Create Another",
         "btn_do_merge": "🔀 Merge Selected ({n})",
-        "btn_merge_links": "🔗 Merge by Links",
-        "packs_empty": "📦 No packs yet.\nSend text to create one, or tap «Import Pack»!",
-        "packs_header": "📦 <b>Your Custom Emoji Packs ({count}):</b>",
+        "btn_merge_links": "🔗 Paste Pack Links",
+        "packs_empty": "📦 No packs yet.\nSend text or a photo to start!",
+        "packs_header": "📦 <b>Your Packs ({count}):</b>",
         "pack_deleted": "🗑 Pack deleted.",
         "pack_delete_confirm": "⚠️ Delete pack <b>{title}</b>?",
         "btn_yes_delete": "Yes, Delete",
-        "no_active_draft": "⚠️ Send some text first or use /create.",
-        "pick_style": "🎭 <b>Choose a style:</b>",
-        "pick_color": "💎 <b>Choose a color palette (Diamond Ice included!):</b>",
-        "pick_font": "🔤 <b>Choose a font:</b>",
-        "pick_fmt": "🎞 <b>Choose emoji format:</b>",
-        "pick_anim": "⚡ <b>Choose an animation:</b>",
-        "pick_tiles": "🔢 <b>Choose banner width (tiles):</b>",
-        "pick_mode": "📐 <b>Choose generation mode:</b>",
-        "pick_append": "➕ <b>Choose a pack to append to:</b>",
+        "no_active_draft": "⚠️ Send some text first or tap /create.",
+        "pick_style": "🎭 <b>Pick a shape:</b>",
+        "pick_color": "💎 <b>Pick a color:</b>",
+        "pick_font": "🔤 <b>Pick a font:</b>",
+        "pick_fmt": "🎞 <b>Pick emoji type:</b>",
+        "pick_anim": "⚡ <b>Pick a motion:</b>",
+        "pick_tiles": "🔢 <b>How wide should the banner be?</b>",
+        "pick_mode": (
+            "📐 <b>How should your text appear?</b>\n\n"
+            "• <b>Separate Letters</b> — each letter is its own emoji (H, E, L, L, O)\n"
+            "• <b>Long Banner</b> — full word joined side-by-side (best for channel titles)\n"
+            "• <b>1 Emoji Only</b> — whole word squeezed inside 1 tiny emoji"
+        ),
+        "pick_append": "➕ <b>Save as a new pack or add to an old one:</b>",
         "opt_new_pack": "🆕 Create New Pack",
         "opt_auto": "🤖 Auto",
         "settings_text": (

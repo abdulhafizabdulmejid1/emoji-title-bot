@@ -78,7 +78,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
         create_txt = "✅ Create Pack"
         edit_txt = tr(lang, "btn_edit_text")
     mode_lbl = tr(lang, "mode_letters" if opts.mode == "letters" else ("mode_badge" if opts.mode == "badge" else "mode_banner"))
-    lines_lbl = f"{opts.lines}L"
+    lines_lbl = f"{opts.lines} {'መስመር' if lang == 'am' else ('Line' if opts.lines == 1 else 'Lines')}"
     title_lbl = tr(lang, "btn_pack_name")
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -116,10 +116,10 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
 
 
 def fmt_picker_kb(lang: str, current: str, video_available: bool = True) -> InlineKeyboardMarkup:
-    webm_lbl = "🎞 Video WEBM (VP9 Alpha)" if video_available else "🎞 Video WEBM (PyAV N/A)"
+    webm_lbl = "🎞 Video (WEBM)" if video_available else "🎞 Video (Not on server)"
     options = [
-        ("tgs", "⚡ Animated TGS (60fps Vector)"),
-        ("static", "🖼 Static PNG (100×100)"),
+        ("tgs", "⚡ Animated (Smooth)"),
+        ("static", "🖼 Still Image"),
         ("video", webm_lbl),
     ]
     rows = [
@@ -386,7 +386,7 @@ def settings_kb(lang: str, default_fmt: str, default_style: str, default_color: 
     st_lbl = STYLES.get(default_style, STYLES["pill"])
     f_lbl = FONTS.get(default_font, FONTS["impact"])
     a_lbl = ANIMATIONS.get(default_anim, ANIMATIONS["shimmer"])
-    fmt_lbl = {"tgs": "⚡ TGS", "video": "🎞 WEBM", "static": "🖼 PNG"}.get(default_fmt, "⚡ TGS")
+    fmt_lbl = {"tgs": "⚡ Animated", "video": "🎞 Video", "static": "🖼 Still"}.get(default_fmt, "⚡ Animated")
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=tr(lang, "btn_toggle_lang"), callback_data="cfg:lang")],
