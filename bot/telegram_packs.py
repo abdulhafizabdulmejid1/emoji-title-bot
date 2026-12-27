@@ -169,10 +169,13 @@ def build_pack_title(
 ) -> str:
     """Build a Telegram pack title (<= 64 chars).
 
-    By default carries `• @bot_username`; pass `allow_empty=True` with empty `suffix`
-    for users spending a referral No-Watermark credit.
+    By default shows `Created in 👉🏻 @bot_username` so the bot username is never truncated
+    in Telegram's "Sets of used emoji" popup; pass `allow_empty=True` with empty `suffix`
+    for users spending a referral No-Watermark credit (or `• @channel` for custom branding).
     """
     title = " ".join(label.replace("|", " ").split()).strip() or "Emoji Title"
+    if not allow_empty and not suffix.strip() and bot_username:
+        return f"Created in 👉🏻 @{bot_username}"[:64]
     brand = (suffix if allow_empty else (suffix or (f"• @{bot_username}" if bot_username else ""))).strip()
     if brand:
         max_label = max(8, 64 - len(brand) - 1)
