@@ -355,10 +355,10 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "styles_overview": (
             "💎 <b>Styles, Colors & Animations</b>\n\n"
-            "<b>Styles (8):</b> {styles}\n"
-            "<b>Colors (11 + Hex):</b> {colors}\n"
-            "<b>Animations (6):</b> {anims}\n"
-            "<b>Fonts (8 + Amharic):</b> {fonts}\n\n"
+            "<b>Styles:</b> {styles}\n"
+            "<b>Colors (+ custom Hex):</b> {colors}\n"
+            "<b>Animations (incl. low-movement):</b> {anims}\n"
+            "<b>Fonts (English + Amharic):</b> {fonts}\n\n"
             "<i>Send any text to preview live!</i>"
         ),
         "photo_menu": "🖼 <b>Photo-to-Emoji Grid Splitter</b>\nPick a grid size (cols × rows):",

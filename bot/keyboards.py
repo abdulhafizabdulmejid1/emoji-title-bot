@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 
 from .db import PackRecord
 from .i18n import tr
@@ -506,3 +511,50 @@ def lang_more_kb(current: str = "") -> InlineKeyboardMarkup:
         )
     rows.append([InlineKeyboardButton(text="⬅️ Back", callback_data="lang:back")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+_MENU_BUTTON_KEYS: tuple[tuple[str, str], ...] = (
+    ("create", "btn_create"),
+    ("packs", "btn_packs"),
+    ("import", "btn_import"),
+    ("merge", "btn_merge"),
+    ("styles", "btn_styles"),
+    ("settings", "btn_settings"),
+    ("help", "btn_help"),
+)
+
+
+def reply_menu_kb(lang: str) -> ReplyKeyboardMarkup:
+    """Persistent bottom reply keyboard shown in Telegram's 4-dots (::) button slot."""
+    placeholder = "ጽሁፍ ወይም ፎቶ ይላኩ…" if lang == "am" else "Send text or a photo…"
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=tr(lang, "btn_create")), KeyboardButton(text=tr(lang, "btn_packs"))],
+            [KeyboardButton(text=tr(lang, "btn_import")), KeyboardButton(text=tr(lang, "btn_merge"))],
+            [
+                KeyboardButton(text=tr(lang, "btn_styles")),
+                KeyboardButton(text=tr(lang, "btn_settings")),
+                KeyboardButton(text=tr(lang, "btn_help")),
+            ],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder=placeholder,
+    )
+
+
+def match_reply_menu_action(text: str) -> str | None:
+    """Match a tapped reply-keyboard button label in ANY supported language."""
+    from .i18n import STRINGS
+    from .languages import ALL_LANGS
+
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return None
+    for action, key in _MENU_BUTTON_KEYS:
+        for code in ALL_LANGS:
+            if cleaned == tr(code, key).strip():
+                return action
+        if cleaned == STRINGS["en"].get(key, "").strip():
+            return action
+    return None

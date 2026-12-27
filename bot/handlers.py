@@ -54,12 +54,14 @@ from .keyboards import (
     lang_more_kb,
     lang_picker_kb,
     main_menu_kb,
+    match_reply_menu_action,
     merge_picker_kb,
     mode_picker_kb,
     pack_detail_kb,
     pack_done_kb,
     packs_list_kb,
     photo_grid_kb,
+    reply_menu_kb,
     settings_kb,
     studio_kb,
     style_picker_kb,
@@ -478,7 +480,13 @@ def build_router(
                     "I convert any text into beautiful animated custom emoji, and photos into pro stickers — free & unlimited! "
                     "Just send me text or an image to start."
                 )
-            await _safe_edit_text(callback.message, welcome, reply_markup=None)
+            await _safe_edit_text(callback.message, f"✅ <b>{lang_label(code)}</b>", reply_markup=None)
+            await send_with_effect(
+                callback.message,
+                welcome,
+                effect_id=EFFECT_HEART,
+                reply_markup=reply_menu_kb(code),
+            )
 
     @router.message(Command("help"))
     async def cmd_help(message: Message) -> None:
@@ -711,6 +719,31 @@ def build_router(
         raw = (message.text or "").strip()
         if not raw:
             await message.answer(tr(prefs.lang, "text_empty"))
+            return
+
+        menu_action = match_reply_menu_action(raw)
+        if menu_action:
+            await db.set_pending_action(uid, None)
+            if menu_action == "create":
+                await cmd_create(message)
+            elif menu_action == "packs":
+                await cmd_packs(message)
+            elif menu_action == "import":
+                await db.set_pending_action(uid, "import")
+                await message.answer(tr(prefs.lang, "ask_import"), reply_markup=cancel_kb(prefs.lang))
+            elif menu_action == "merge":
+                packs = await db.list_packs(uid)
+                await _set_merge_selection(uid, set())
+                await message.answer(
+                    tr(prefs.lang, "ask_merge_links"),
+                    reply_markup=merge_picker_kb(prefs.lang, packs, set()),
+                )
+            elif menu_action == "styles":
+                await cmd_styles(message)
+            elif menu_action == "settings":
+                await cmd_settings(message)
+            elif menu_action == "help":
+                await cmd_help(message)
             return
 
         if pending == "import":
