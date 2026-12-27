@@ -39,6 +39,10 @@ IMG_STYLES: dict[str, tuple[str, str, str]] = {
     "diamond": ("💎", "Diamond Glow", "ሰማያዊ ብርሃን"),
     "circle": ("⚪", "Circle Ring", "ክብ"),
     "rounded": ("💟", "Squircle", "ክብ ማዕዘን"),
+    "hexagon": ("⬡", "Hexagon", "ባለ 6 ጎን"),
+    "badge": ("🏷", "Stamp Tag", "ቲኬት ፍሬም"),
+    "double": ("🖼", "Double Ring", "ድርብ ፍሬም"),
+    "neoncard": ("💡", "Neon Card", "አንጸባራቂ ካርድ"),
     "polaroid": ("📸", "Polaroid", "ፖላሮይድ"),
     "glass": ("🪟", "Glass Card", "መስታወት"),
     "square": ("🟪", "Frame", "ካሬ ፍሬም"),
@@ -47,19 +51,29 @@ IMG_STYLES: dict[str, tuple[str, str, str]] = {
 
 IMG_BORDERS: dict[str, tuple[str, str, tuple[tuple[int, int, int], tuple[int, int, int]] | None]] = {
     "diamond": ("💎", "Diamond", ((44, 136, 207), (87, 171, 231))),
+    "cyber": ("💠", "Cyber Cyan", ((8, 145, 178), (34, 211, 238))),
+    "aurora": ("🌌", "Aurora", ((5, 150, 105), (99, 102, 241))),
     "white": ("🤍", "White", ((255, 255, 255), (226, 232, 240))),
     "gold": ("🟡", "Gold", ((245, 158, 11), (254, 240, 138))),
+    "rosegold": ("🌹", "Rose Gold", ((190, 24, 93), (251, 113, 133))),
     "emerald": ("🟢", "Emerald", ((16, 185, 129), (52, 211, 153))),
+    "purple": ("🟣", "Purple", ((109, 40, 217), (192, 132, 252))),
     "pink": ("💗", "Neon Pink", ((236, 72, 153), (244, 114, 182))),
+    "crimson": ("🔴", "Crimson", ((153, 27, 27), (239, 68, 68))),
     "sunset": ("🌅", "Sunset", ((249, 115, 22), (236, 72, 153))),
+    "silver": ("🩶", "Silver", ((71, 85, 105), (148, 163, 184))),
     "obsidian": ("🖤", "Obsidian", ((15, 23, 42), (51, 65, 85))),
     "none": ("🚫", "No Border", None),
 }
 
 IMG_FILTERS: dict[str, tuple[str, str, str]] = {
     "none": ("🚫", "Original", "መደበኛ"),
+    "crisp": ("✨", "Crisp HD", "ጥርት ያለ"),
     "vivid": ("🌈", "Vivid", "ደማቅ"),
     "bright": ("☀️", "Bright", "ብሩህ"),
+    "cinema": ("🎬", "Cinema", "ሲኒማ"),
+    "pastel": ("🌸", "Soft Pastel", "ለስላሳ"),
+    "sepia": ("☕", "Sepia", "ሴፒያ"),
     "gray": ("🖤", "B&W", "ጥቁርና ነጭ"),
     "warm": ("🔥", "Warm", "ሞቃት"),
     "cool": ("❄️", "Cool", "ቀዝቃዛ"),
@@ -68,6 +82,11 @@ IMG_FILTERS: dict[str, tuple[str, str, str]] = {
 
 IMG_ANIMS: dict[str, tuple[str, str, str]] = {
     "shine": ("✨", "Shine", "አንጸባራቂ"),
+    "breathe": ("🫁", "Soft Breathe", "ረጋ ያለ ትንፋሽ"),
+    "glow": ("🌟", "Soft Glow", "ለስላሳ ብርሃን"),
+    "drift": ("🍃", "Micro Drift", "ቀስ ያለ ንፋስ"),
+    "tilt": ("🪶", "Feather Tilt", "ቀስ ያለ ማዘንበል"),
+    "fade": ("🌫️", "Silk Fade", "ለስላሳ መደብዘዝ"),
     "pulse": ("💎", "Glow Pulse", "የሚያበራ"),
     "float": ("🎈", "Float", "ተንሳፋፊ"),
     "heartbeat": ("💓", "Heartbeat", "ምት"),
@@ -259,6 +278,35 @@ def _apply_filter(img: Image.Image, flt: str) -> Image.Image:
             "RGB",
             (r.point(lambda v: int(v * 0.86)), g.point(lambda v: min(255, int(v * 1.05))), b.point(lambda v: min(255, int(v * 1.15)))),
         )
+    elif flt == "crisp":
+        rgb = ImageEnhance.Sharpness(rgb).enhance(1.65)
+        rgb = ImageEnhance.Contrast(rgb).enhance(1.14)
+        rgb = ImageEnhance.Color(rgb).enhance(1.08)
+    elif flt == "cinema":
+        r, g, b = rgb.split()
+        rgb = Image.merge(
+            "RGB",
+            (
+                r.point(lambda v: min(255, int(v * 1.06 + (12 if v > 128 else -6)))),
+                g.point(lambda v: min(255, int(v * 1.02 + 2))),
+                b.point(lambda v: min(255, int(v * 0.94 + (14 if v < 110 else -4)))),
+            ),
+        )
+        rgb = ImageEnhance.Contrast(rgb).enhance(1.16)
+        rgb = _apply_vignette(rgb, 0.28)
+    elif flt == "pastel":
+        rgb = ImageEnhance.Color(rgb).enhance(0.78)
+        rgb = ImageEnhance.Brightness(rgb).enhance(1.12)
+        rgb = ImageEnhance.Contrast(rgb).enhance(0.88)
+        tint = Image.new("RGB", rgb.size, (255, 240, 246))
+        rgb = Image.blend(rgb, tint, 0.14)
+    elif flt == "sepia":
+        gray = ImageOps.grayscale(rgb)
+        r = gray.point(lambda v: min(255, int(v * 1.12 + 12)))
+        g = gray.point(lambda v: min(255, int(v * 0.96 + 4)))
+        b = gray.point(lambda v: int(v * 0.72))
+        rgb = Image.merge("RGB", (r, g, b))
+        rgb = ImageEnhance.Contrast(rgb).enhance(1.08)
     elif flt == "retro":
         r, g, b = rgb.split()
         rgb = Image.merge(
@@ -418,6 +466,128 @@ def _compose_shape(img: Image.Image, opts: ImageDraftOptions, fonts: FontManager
         cropped.putalpha(Image.composite(cropped.getchannel("A"), Image.new("L", (inner, inner), 0), inner_mask))
         canvas.alpha_composite(cropped, (pad, pad))
 
+    elif opts.style == "hexagon":
+        pad = 46
+        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
+        cx, cy = CANVAS / 2.0, CANVAS / 2.0
+        r_out = (CANVAS - pad * 2) / 2.0
+        r_in = r_out - (20 if border_spec is not None else 0)
+
+        def _hex_pts(radius: float) -> list[tuple[float, float]]:
+            return [
+                (cx + radius * math.cos(math.radians(60 * k - 30)), cy + radius * math.sin(math.radians(60 * k - 30)))
+                for k in range(6)
+            ]
+
+        layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+        if border_spec is not None:
+            om = Image.new("L", (CANVAS, CANVAS), 0)
+            ImageDraw.Draw(om).polygon(_hex_pts(r_out), fill=255)
+            grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+            grad.putalpha(om)
+            layer.alpha_composite(grad)
+        inner_sz = int(r_in * 2)
+        cropped = ImageOps.fit(img, (inner_sz, inner_sz), method=Image.Resampling.LANCZOS)
+        holder = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+        holder.alpha_composite(cropped, ((CANVAS - inner_sz) // 2, (CANVAS - inner_sz) // 2))
+        im_mask = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(im_mask).polygon(_hex_pts(r_in), fill=255)
+        holder.putalpha(Image.composite(holder.getchannel("A"), Image.new("L", (CANVAS, CANVAS), 0), im_mask))
+        layer.alpha_composite(holder)
+        if opts.shadow:
+            layer = _add_drop_shadow(layer, offset=(0, 12), blur=15, opacity=115)
+        canvas = layer
+
+    elif opts.style == "badge":
+        pad = 48
+        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
+        card_mask = Image.new("L", (CANVAS, CANVAS), 0)
+        md = ImageDraw.Draw(card_mask)
+        md.rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=34, fill=255)
+        notch = 30
+        for nx, ny in [(pad, CANVAS // 2), (CANVAS - pad, CANVAS // 2)]:
+            md.ellipse((nx - notch, ny - notch, nx + notch, ny + notch), fill=0)
+        layer = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+        layer.putalpha(card_mask)
+        inset_x, inset_y = 32, 22
+        iw, ih = CANVAS - (pad + inset_x) * 2, CANVAS - (pad + inset_y) * 2
+        cropped = ImageOps.fit(img, (iw, ih), method=Image.Resampling.LANCZOS)
+        pm = Image.new("L", (iw, ih), 0)
+        ImageDraw.Draw(pm).rounded_rectangle((0, 0, iw - 1, ih - 1), radius=24, fill=255)
+        cropped.putalpha(Image.composite(cropped.getchannel("A"), Image.new("L", (iw, ih), 0), pm))
+        layer.alpha_composite(cropped, (pad + inset_x, pad + inset_y))
+        # Crisp white inner rim clipped cleanly to the ticket silhouette
+        rim_m = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(rim_m).rounded_rectangle(
+            (pad + 10, pad + 10, CANVAS - pad - 10, CANVAS - pad - 10),
+            radius=28,
+            outline=255,
+            width=4,
+        )
+        rim = Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 205))
+        rim.putalpha(Image.composite(rim_m, Image.new("L", (CANVAS, CANVAS), 0), card_mask))
+        layer.alpha_composite(rim)
+        if opts.shadow:
+            layer = _add_drop_shadow(layer, offset=(0, 12), blur=15, opacity=115)
+        canvas = layer
+
+    elif opts.style == "double":
+        pad = 42
+        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
+        outer_mask = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(outer_mask).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=82, outline=255, width=10)
+        ring1 = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+        ring1.putalpha(outer_mask)
+        mid_pad = pad + 18
+        inner_sz = CANVAS - (mid_pad + 10) * 2
+        cropped = ImageOps.fit(img, (inner_sz, inner_sz), method=Image.Resampling.LANCZOS)
+        im_mask = Image.new("L", (inner_sz, inner_sz), 0)
+        ImageDraw.Draw(im_mask).rounded_rectangle((0, 0, inner_sz - 1, inner_sz - 1), radius=60, fill=255)
+        cropped.putalpha(Image.composite(cropped.getchannel("A"), Image.new("L", (inner_sz, inner_sz), 0), im_mask))
+        inner_ring = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(inner_ring).rounded_rectangle((mid_pad, mid_pad, CANVAS - mid_pad, CANVAS - mid_pad), radius=68, fill=255)
+        white_base = Image.new("RGBA", (CANVAS, CANVAS), (255, 255, 255, 245))
+        white_base.putalpha(inner_ring)
+        layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+        layer.alpha_composite(ring1)
+        layer.alpha_composite(white_base)
+        layer.alpha_composite(cropped, (mid_pad + 10, mid_pad + 10))
+        if opts.shadow:
+            layer = _add_drop_shadow(layer, offset=(0, 12), blur=15, opacity=120)
+        canvas = layer
+
+    elif opts.style == "neoncard":
+        pad = 54
+        c1, c2 = border_spec if border_spec is not None else ((34, 211, 238), (99, 102, 241))
+        grad = _horizontal_gradient(CANVAS, CANVAS, c1, c2)
+        glow_m = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(glow_m).rounded_rectangle(
+            (pad - 6, pad - 6, CANVAS - pad + 6, CANVAS - pad + 6), radius=76, outline=255, width=22
+        )
+        glow_m = glow_m.filter(ImageFilter.GaussianBlur(radius=16))
+        glow_l = grad.copy()
+        glow_l.putalpha(glow_m)
+        canvas.alpha_composite(glow_l)
+
+        dark_m = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(dark_m).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=70, fill=248)
+        dark_bg = Image.new("RGBA", (CANVAS, CANVAS), (11, 18, 32, 255))
+        dark_bg.putalpha(dark_m)
+        canvas.alpha_composite(dark_bg)
+
+        inner_sz = CANVAS - (pad + 18) * 2
+        cropped = ImageOps.fit(img, (inner_sz, inner_sz), method=Image.Resampling.LANCZOS)
+        pm = Image.new("L", (inner_sz, inner_sz), 0)
+        ImageDraw.Draw(pm).rounded_rectangle((0, 0, inner_sz - 1, inner_sz - 1), radius=54, fill=255)
+        cropped.putalpha(Image.composite(cropped.getchannel("A"), Image.new("L", (inner_sz, inner_sz), 0), pm))
+        canvas.alpha_composite(cropped, (pad + 18, pad + 18))
+
+        rim_m = Image.new("L", (CANVAS, CANVAS), 0)
+        ImageDraw.Draw(rim_m).rounded_rectangle((pad, pad, CANVAS - pad, CANVAS - pad), radius=70, outline=255, width=8)
+        rim = grad.copy()
+        rim.putalpha(rim_m)
+        canvas.alpha_composite(rim)
+
     elif opts.style == "polaroid":
         card_w, card_h = 376, 424
         card = Image.new("RGBA", (card_w, card_h), (255, 255, 255, 255))
@@ -551,6 +721,47 @@ def _render_anim_frame(base: Image.Image, anim: str, phase: float, size: int) ->
         clipped_a = Image.composite(sheen.getchannel("A"), Image.new("L", (size, size), 0), alpha)
         sheen.putalpha(clipped_a)
         out.alpha_composite(sheen)
+        return out
+
+    if anim == "breathe":
+        # Ultra-low-movement serene scale breath (1.8%)
+        s = 0.991 + 0.018 * (0.5 + 0.5 * math.sin(t))
+        ns = max(1, int(size * s))
+        resized = base.resize((ns, ns), Image.Resampling.LANCZOS)
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.alpha_composite(resized, ((size - ns) // 2, (size - ns) // 2))
+        return out
+
+    if anim == "glow":
+        # Zero displacement — gentle pulsing ambient halo behind the sticker
+        glow_strength = 0.18 + 0.62 * (0.5 + 0.5 * math.sin(t))
+        alpha = base.getchannel("A")
+        aura_a = alpha.filter(ImageFilter.GaussianBlur(radius=11))
+        aura_a = aura_a.point(lambda v: int(v * glow_strength * 0.72))
+        aura = Image.new("RGBA", (size, size), (125, 211, 252, 255))
+        aura.putalpha(aura_a)
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.alpha_composite(aura)
+        out.alpha_composite(base)
+        return out
+
+    if anim == "drift":
+        # Micro 1.5% vertical float — whisper-soft motion
+        dy = int(round(math.sin(t) * (size * 0.015)))
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.alpha_composite(base, (0, dy))
+        return out
+
+    if anim == "tilt":
+        # Feather-light ±2° slow pendulum tilt
+        angle = math.sin(t) * 2.0
+        return base.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
+
+    if anim == "fade":
+        # Zero movement — silky soft 80% <-> 100% opacity wave
+        factor = 0.80 + 0.20 * (0.5 + 0.5 * math.sin(t))
+        out = base.copy()
+        out.putalpha(out.getchannel("A").point(lambda v: int(v * factor)))
         return out
 
     if anim == "pulse":

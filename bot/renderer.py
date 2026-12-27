@@ -380,13 +380,17 @@ def _render_styled_canvas(
     glow_rgb = hex_to_rgb(palette.glow)
 
     sc = h / 300.0
-    has_bg = style in ("pill", "rounded", "square", "ticket", "ribbon", "luxury", "glass")
+    has_bg = style in (
+        "pill", "rounded", "square", "ticket", "ribbon",
+        "chatbubble", "shield", "banner3d", "dashed", "stripe", "double",
+        "luxury", "glass",
+    )
     margin_x = max(4, int(round((14 if has_bg else 18) * sc)))
-    margin_y = max(6, int(round((66 if style in ("pill", "rounded", "square", "ticket") else (56 if style == "ribbon" else (22 if has_bg else 20))) * sc)))
+    margin_y = max(6, int(round((66 if style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe") else (52 if style in ("ribbon", "shield", "double") else (22 if has_bg else 20))) * sc)))
     # Multi-line long text needs more vertical breathing room inside the capsule/box
-    if len(lines) >= 2 and style in ("pill", "rounded", "square", "ticket"):
+    if len(lines) >= 2 and style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe", "double"):
         margin_y = max(6, int(round(24 * sc)))
-    elif len(lines) >= 2 and style == "ribbon":
+    elif len(lines) >= 2 and style in ("ribbon", "shield"):
         margin_y = max(6, int(round(28 * sc)))
 
     if style == "pill":
@@ -427,6 +431,131 @@ def _render_styled_canvas(
         ]:
             md.ellipse((cx - notch_r, cy - notch_r, cx + notch_r, cy + notch_r), fill=0)
         canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+
+    elif style == "chatbubble":
+        # Sleek speech bubble pill with soft bottom-left pointer tail
+        tail_h = max(12, int(round(28 * sc)))
+        b_bot = h - margin_y - tail_h // 2
+        b_top = max(8, margin_y - tail_h // 2)
+        box = (margin_x, b_top, w - margin_x, b_bot)
+        radius = min(int(round(56 * sc)), max(12, (b_bot - b_top) // 2))
+        mask = Image.new("L", (w, h), 0)
+        md = ImageDraw.Draw(mask)
+        md.rounded_rectangle(box, radius=radius, fill=255)
+        tx = margin_x + min(w // 4, int(round(82 * sc)))
+        md.polygon(
+            [(tx, b_bot - 6), (tx + int(round(44 * sc)), b_bot - 6), (tx - int(round(12 * sc)), b_bot + tail_h)],
+            fill=255,
+        )
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+
+    elif style == "shield":
+        # Modern chevron/shield crest banner with beveled side points
+        top_y = margin_y
+        bot_y = h - margin_y
+        mid_y = (top_y + bot_y) // 2
+        notch = min(w // 7, int(round(52 * sc)))
+        poly = [
+            (margin_x + notch, top_y),
+            (w - margin_x - notch, top_y),
+            (w - margin_x, mid_y),
+            (w - margin_x - notch, bot_y),
+            (margin_x + notch, bot_y),
+            (margin_x, mid_y),
+        ]
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).polygon(poly, fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(rim).polygon(poly, outline=(255, 255, 255, 175), width=max(2, int(round(4 * sc))))
+        canvas.alpha_composite(rim)
+
+    elif style == "banner3d":
+        # Crisp extruded offset pill badge with subtle top sheen
+        dx = max(4, int(round(10 * sc)))
+        dy = max(5, int(round(12 * sc)))
+        radius = max(12, (h - 2 * margin_y - dy) // 2)
+        depth_box = (margin_x + dx, margin_y + dy, w - margin_x, h - margin_y)
+        d_mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(d_mask).rounded_rectangle(depth_box, radius=radius, fill=255)
+        canvas.alpha_composite(_colorize_mask(d_mask, (*outline_rgb, 255)))
+        front_box = (margin_x, margin_y, w - margin_x - dx, h - margin_y - dy)
+        f_mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(f_mask).rounded_rectangle(front_box, radius=radius, fill=255)
+        canvas.alpha_composite(_colorize_mask(f_mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        sheen = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(sheen).rounded_rectangle(
+            (margin_x + int(10 * sc), margin_y + int(6 * sc), w - margin_x - dx - int(10 * sc), (margin_y + h - margin_y - dy) // 2),
+            radius=max(8, radius // 2),
+            fill=48,
+        )
+        sheen = ImageChops.darker(sheen, f_mask)
+        canvas.alpha_composite(_colorize_mask(sheen, (255, 255, 255, 255)))
+
+    elif style == "dashed":
+        # Stitched patch badge with crisp dashed white inner border
+        box = (margin_x, margin_y, w - margin_x, h - margin_y)
+        radius = min(int(round(44 * sc)), (h - 2 * margin_y) // 3)
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        inset = max(6, int(round(12 * sc)))
+        x0, y0, x1, y1 = margin_x + inset, margin_y + inset, w - margin_x - inset, h - margin_y - inset
+        sd = ImageDraw.Draw(canvas)
+        sw = max(2, int(round(4 * sc)))
+        dash = max(8, int(round(16 * sc)))
+        gap = max(6, int(round(11 * sc)))
+        x = x0 + radius // 2
+        while x < x1 - radius // 2:
+            x_end = min(x1 - radius // 2, x + dash)
+            sd.line([(x, y0), (x_end, y0)], fill=(255, 255, 255, 225), width=sw)
+            sd.line([(x, y1), (x_end, y1)], fill=(255, 255, 255, 225), width=sw)
+            x += dash + gap
+        y = y0 + max(8, int(round(14 * sc)))
+        while y < y1 - max(8, int(round(14 * sc))):
+            y_end = min(y1 - max(8, int(round(14 * sc))), y + dash)
+            sd.line([(x0, y), (x0, y_end)], fill=(255, 255, 255, 225), width=sw)
+            sd.line([(x1, y), (x1, y_end)], fill=(255, 255, 255, 225), width=sw)
+            y += dash + gap
+
+    elif style == "stripe":
+        # Dark modern card with bold glowing palette accent bar on the left
+        box = (margin_x, margin_y, w - margin_x, h - margin_y)
+        radius = min(int(round(36 * sc)), (h - 2 * margin_y) // 3)
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, (15, 23, 42), (30, 41, 59), horizontal=False)))
+        bar_w = max(12, int(round(30 * sc)))
+        bar_m = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(bar_m).rectangle((margin_x, margin_y, margin_x + bar_w, h - margin_y), fill=255)
+        bar_m = ImageChops.darker(bar_m, mask)
+        canvas.alpha_composite(_colorize_mask(bar_m, _linear_gradient(w, h, bg1, bg2, horizontal=False)))
+        rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(*glow_rgb, 150), width=max(2, int(round(3 * sc))))
+        canvas.alpha_composite(rim)
+
+    elif style == "double":
+        # Double-framed refined badge with crisp outer border + white halo gap
+        box = (margin_x, margin_y, w - margin_x, h - margin_y)
+        radius = min(int(round(46 * sc)), (h - 2 * margin_y) // 3)
+        outer_m = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(outer_m).rounded_rectangle(box, radius=radius, fill=255)
+        canvas.alpha_composite(_colorize_mask(outer_m, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        gap1 = max(5, int(round(11 * sc)))
+        gap2 = max(9, int(round(18 * sc)))
+        frame_d = ImageDraw.Draw(canvas)
+        frame_d.rounded_rectangle(
+            (margin_x + gap1, margin_y + gap1, w - margin_x - gap1, h - margin_y - gap1),
+            radius=max(6, radius - gap1),
+            outline=(255, 255, 255, 220),
+            width=max(2, int(round(4 * sc))),
+        )
+        frame_d.rounded_rectangle(
+            (margin_x + gap2, margin_y + gap2, w - margin_x - gap2, h - margin_y - gap2),
+            radius=max(4, radius - gap2),
+            outline=(255, 255, 255, 110),
+            width=max(1, int(round(2 * sc))),
+        )
 
     elif style == "ribbon":
         # Waving curved ribbon banner (00:24 in recording)
@@ -500,9 +629,9 @@ def _render_styled_canvas(
         ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 195), width=6)
         canvas.alpha_composite(rim)
 
-    flat_badge = style in ("pill", "rounded", "square", "ticket", "ribbon")
-    pad_inner_x = max(14, int(round((64 if style in ("pill", "ticket") else (48 if has_bg else 28)) * sc)))
-    pad_inner_y = max(10, int(round(((margin_y + 18 * sc) if flat_badge else (58 * sc if has_bg else 34 * sc)))))
+    flat_badge = style in ("pill", "rounded", "square", "ticket", "ribbon", "chatbubble", "shield", "banner3d", "dashed", "stripe", "double")
+    pad_inner_x = max(14, int(round((72 if style == "shield" else (68 if style in ("pill", "ticket", "stripe", "double") else (54 if has_bg else 32))) * sc)))
+    pad_inner_y = max(10, int(round(((margin_y + (28 if style in ("chatbubble", "double", "dashed") else 18) * sc) if flat_badge else (64 * sc if style == "outline" else (58 * sc if has_bg else 44 * sc))))))
     avail_w = max(80, w - 2 * pad_inner_x)
     avail_h = max(48, h - 2 * pad_inner_y)
     font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h)
@@ -541,11 +670,13 @@ def _render_styled_canvas(
         top_mask = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
         canvas.alpha_composite(_colorize_mask(top_mask, _linear_gradient(w, h, fg1, glow_rgb, horizontal=False)))
     elif style == "outline":
-        outer = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=22)
-        mid = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=10)
+        ow = max(6, int(round(20 * sc)))
+        mw = max(3, int(round(9 * sc)))
+        outer = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=ow)
+        mid = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=mw)
         core = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
-        sh = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=22, y_shift=10)
-        canvas.alpha_composite(_add_alpha_glow(sh, (0, 0, 0), radius=8, intensity=0.55))
+        sh = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=ow, y_shift=max(3, int(round(9 * sc))))
+        canvas.alpha_composite(_add_alpha_glow(sh, (0, 0, 0), radius=max(2.0, 7 * sc), intensity=0.52))
         canvas.alpha_composite(_colorize_mask(outer, (*outline_rgb, 255)))
         canvas.alpha_composite(_colorize_mask(mid, (255, 255, 255, 255)))
         canvas.alpha_composite(_colorize_mask(core, _linear_gradient(w, h, bg2, glow_rgb, horizontal=True)))
@@ -589,6 +720,66 @@ def _image_to_png_bytes(img: Image.Image) -> bytes:
 def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_idx: int, total_frames: int) -> Image.Image:
     t = frame_idx / float(total_frames)
     w, h = base_rgba.size
+    if anim == "breathe":
+        # Ultra-low-movement serene 1.6% scale breath
+        s = 0.992 + 0.016 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        nw, nh = max(1, int(round(w * s))), max(1, int(round(h * s)))
+        scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
+        return out
+    if anim == "glow":
+        # Zero movement — gentle ambient light halo + soft inner luminance pulse (visible on light & dark!)
+        g_wave = 0.5 + 0.5 * math.sin(2.0 * math.pi * t)
+        alpha = base_rgba.getchannel("A")
+        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda v: int(v * (0.18 + 0.42 * g_wave)))
+        halo = Image.new("RGBA", (w, h), (125, 211, 252, 255))
+        halo.putalpha(halo_a)
+        lit = base_rgba.copy()
+        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(52 * g_wave))))
+        lift.putalpha(ImageChops.darker(lift.getchannel("A"), alpha))
+        lit.alpha_composite(lift)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.alpha_composite(halo)
+        out.alpha_composite(lit)
+        return out
+    if anim == "drift":
+        # Micro whisper-soft vertical float (±2.5px)
+        dy = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.alpha_composite(base_rgba, (0, dy))
+        return out
+    if anim == "sheen":
+        # Zero movement — thin razor-clean mirror highlight sliding gently across
+        out = base_rgba.copy()
+        cx = int((-0.20 + t * 1.40) * w)
+        band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(band)
+        bw = max(10, int(h * 0.13))
+        bd.polygon(
+            [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 3, h), (cx - bw * 1.7, h)],
+            fill=(255, 255, 255, 110),
+        )
+        band = band.filter(ImageFilter.GaussianBlur(5))
+        band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
+        out.alpha_composite(band)
+        return out
+    if anim == "fade":
+        # Zero movement — slow silky opacity pulse (78% <-> 100%)
+        fade = 0.78 + 0.22 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        out = base_rgba.copy()
+        out.putalpha(out.getchannel("A").point(lambda v: int(v * fade)))
+        return out
+    if anim == "tilt":
+        # Ultra-gentle feather-light ±1.8° tilt
+        angle = math.sin(2.0 * math.pi * t) * 1.8
+        return base_rgba.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
+    if anim == "sway":
+        # Calm slow ±2.5px horizontal glide
+        dx = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.alpha_composite(base_rgba, (dx, 0))
+        return out
     if anim == "pulse":
         s = 1.0 + 0.035 * math.sin(2.0 * math.pi * t)
         nw, nh = max(1, int(w * s)), max(1, int(h * s))
@@ -681,6 +872,43 @@ def _apply_animation_frame_np(base_rgba: Image.Image, anim: str, frame_idx: int,
     w, h = base_rgba.size
     arr = np.array(base_rgba, dtype=np.uint8)
     alpha = arr[:, :, 3]
+    if anim == "breathe":
+        s = 0.992 + 0.016 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        nw, nh = max(1, int(round(w * s))), max(1, int(round(h * s)))
+        scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
+        canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        canvas.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
+        return canvas
+    if anim == "glow":
+        g_lvl = 0.14 + 0.30 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        alpha_ch = base_rgba.getchannel("A")
+        halo_a = alpha_ch.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda v: int(v * g_lvl))
+        halo = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+        halo.putalpha(halo_a)
+        canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        canvas.alpha_composite(halo)
+        canvas.alpha_composite(base_rgba)
+        return canvas
+    if anim == "drift":
+        dy = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        canvas.alpha_composite(base_rgba, (0, dy))
+        return canvas
+    if anim == "sheen":
+        return _apply_preview_anim_frame_pillow(base_rgba, "sheen", frame_idx, total_frames)
+    if anim == "fade":
+        fade = 0.78 + 0.22 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        out = base_rgba.copy()
+        out.putalpha(out.getchannel("A").point(lambda v: int(v * fade)))
+        return out
+    if anim == "tilt":
+        angle = math.sin(2.0 * math.pi * t) * 1.8
+        return base_rgba.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
+    if anim == "sway":
+        dx = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        canvas.alpha_composite(base_rgba, (dx, 0))
+        return canvas
     if anim == "shimmer":
         sweep_t = min(1.0, t / 0.72) if t <= 0.72 else -1.0
         if sweep_t < 0:
@@ -694,6 +922,66 @@ def _apply_animation_frame_np(base_rgba: Image.Image, anim: str, frame_idx: int,
         for ch in range(3):
             out[:, :, ch] += (255.0 - out[:, :, ch]) * strength
         return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), mode="RGBA")
+    if anim == "breathe":
+        # Ultra-low-movement serene 1.6% scale breath
+        s = 0.992 + 0.016 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        nw, nh = max(1, int(round(w * s))), max(1, int(round(h * s)))
+        scaled = base_rgba.resize((nw, nh), Image.Resampling.BILINEAR)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.paste(scaled, ((w - nw) // 2, (h - nh) // 2))
+        return out
+    if anim == "glow":
+        # Zero movement — gentle ambient light halo + soft inner luminance pulse (visible on light & dark!)
+        g_wave = 0.5 + 0.5 * math.sin(2.0 * math.pi * t)
+        alpha = base_rgba.getchannel("A")
+        halo_a = alpha.filter(ImageFilter.GaussianBlur(radius=9)).point(lambda v: int(v * (0.18 + 0.42 * g_wave)))
+        halo = Image.new("RGBA", (w, h), (125, 211, 252, 255))
+        halo.putalpha(halo_a)
+        lit = base_rgba.copy()
+        lift = Image.new("RGBA", (w, h), (255, 255, 255, int(round(52 * g_wave))))
+        lift.putalpha(ImageChops.darker(lift.getchannel("A"), alpha))
+        lit.alpha_composite(lift)
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.alpha_composite(halo)
+        out.alpha_composite(lit)
+        return out
+    if anim == "drift":
+        # Micro whisper-soft vertical float (±2.5px)
+        dy = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.alpha_composite(base_rgba, (0, dy))
+        return out
+    if anim == "sheen":
+        # Zero movement — thin razor-clean mirror highlight sliding gently across
+        out = base_rgba.copy()
+        cx = int((-0.20 + t * 1.40) * w)
+        band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(band)
+        bw = max(10, int(h * 0.13))
+        bd.polygon(
+            [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 3, h), (cx - bw * 1.7, h)],
+            fill=(255, 255, 255, 110),
+        )
+        band = band.filter(ImageFilter.GaussianBlur(5))
+        band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
+        out.alpha_composite(band)
+        return out
+    if anim == "fade":
+        # Zero movement — slow silky opacity pulse (78% <-> 100%)
+        fade = 0.78 + 0.22 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))
+        out = base_rgba.copy()
+        out.putalpha(out.getchannel("A").point(lambda v: int(v * fade)))
+        return out
+    if anim == "tilt":
+        # Ultra-gentle feather-light ±1.8° tilt
+        angle = math.sin(2.0 * math.pi * t) * 1.8
+        return base_rgba.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
+    if anim == "sway":
+        # Calm slow ±2.5px horizontal glide
+        dx = int(round(math.sin(2.0 * math.pi * t) * 2.5))
+        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        out.alpha_composite(base_rgba, (dx, 0))
+        return out
     if anim == "pulse":
         s = 1.0 + 0.055 * math.sin(2.0 * math.pi * t)
         glow_boost = 0.22 * (0.5 + 0.5 * math.sin(2.0 * math.pi * t))

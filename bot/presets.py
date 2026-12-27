@@ -107,6 +107,54 @@ PALETTES: dict[str, ColorPalette] = {
         "white", "White", "ነጭ", "⚪",
         "#0F172A", "#1E293B", "#FFFFFF", "#F1F5F9", "#CBD5E1", "#E2E8F0"
     ),
+    "cyber": ColorPalette(
+        "cyber", "Cyber Cyan", "ሳይበር ሰማያዊ", "💠",
+        "#FFFFFF", "#ECFEFF", "#0891B2", "#22D3EE", "#164E63", "#67E8F9"
+    ),
+    "teal": ColorPalette(
+        "teal", "Mint Teal", "ሚንት አረንጓዴ", "🩵",
+        "#FFFFFF", "#F0FDFA", "#0D9488", "#2DD4BF", "#115E59", "#5EEAD4"
+    ),
+    "ocean": ColorPalette(
+        "ocean", "Deep Ocean", "ጥልቅ ውቅያኖስ", "🌊",
+        "#FFFFFF", "#E0F2FE", "#0369A1", "#38BDF8", "#0C4A6E", "#7DD3FC"
+    ),
+    "aurora": ColorPalette(
+        "aurora", "Aurora", "አውሮራ", "🌌",
+        "#FFFFFF", "#EEF2FF", "#059669", "#6366F1", "#064E3B", "#818CF8"
+    ),
+    "lavender": ColorPalette(
+        "lavender", "Lavender", "ላቬንደር", "🪻",
+        "#FFFFFF", "#F5F3FF", "#7C3AED", "#C084FC", "#4C1D95", "#DDD6FE"
+    ),
+    "rose": ColorPalette(
+        "rose", "Rose Gold", "ሮዝ ጎልድ", "🌹",
+        "#FFFFFF", "#FFF1F2", "#BE185D", "#FB7185", "#831843", "#FECDD3"
+    ),
+    "coral": ColorPalette(
+        "coral", "Coral Reef", "ኮራል", "🪸",
+        "#FFFFFF", "#FFF7ED", "#EA580C", "#FB7185", "#7C2D12", "#FDBA74"
+    ),
+    "orange": ColorPalette(
+        "orange", "Solar Orange", "ብርቱካናማ", "🟠",
+        "#FFFFFF", "#FFF7ED", "#C2410C", "#F97316", "#7C2D12", "#FDBA74"
+    ),
+    "lime": ColorPalette(
+        "lime", "Electric Lime", "ሎሚ አረንጓዴ", "🍋",
+        "#FFFFFF", "#F7FEE7", "#4D7C0F", "#84CC16", "#365314", "#BEF264"
+    ),
+    "champagne": ColorPalette(
+        "champagne", "Champagne", "ሻምፓኝ ወርቅ", "🥂",
+        "#FFFFFF", "#FFFBEB", "#B45309", "#FDE68A", "#78350F", "#FEF3C7"
+    ),
+    "silver": ColorPalette(
+        "silver", "Chrome Silver", "ብር ቀለም", "🩶",
+        "#FFFFFF", "#F8FAFC", "#475569", "#94A3B8", "#1E293B", "#E2E8F0"
+    ),
+    "crimson": ColorPalette(
+        "crimson", "Crimson Noir", "ጥልቅ ቀይ", "🍷",
+        "#FFFFFF", "#FEF2F2", "#7F1D1D", "#DC2626", "#450A0A", "#F87171"
+    ),
 }
 
 # Shapes ordered to match the exact video stepper!
@@ -117,6 +165,13 @@ STYLES: dict[str, StylePreset] = {
     "square": StylePreset("square", "Square Box", "ካሬ ሳጥን", "🟪"),
     "ticket": StylePreset("ticket", "Ticket Stamp", "ቲኬት", "🎟️"),
     "ribbon": StylePreset("ribbon", "Ribbon Wave", "ሪባን", "🚩"),
+    "chatbubble": StylePreset("chatbubble", "Chat Bubble", "መልዕክት አረፋ", "💬"),
+    "shield": StylePreset("shield", "Shield Badge", "ጋሻ ባጅ", "🛡️"),
+    "banner3d": StylePreset("banner3d", "3D Banner", "ባለ ጥልቀት ባነር", "🏷️"),
+    "dashed": StylePreset("dashed", "Stitched Patch", "ስፌት ፍሬም", "🧵"),
+    "stripe": StylePreset("stripe", "Split Accent", "ዘመናዊ ካርድ", "⚡"),
+    "double": StylePreset("double", "Double Frame", "ድርብ ፍሬም", "🖼️"),
+    "outline": StylePreset("outline", "Double Outline", "ድርብ ጠርዝ", "🔲"),
     "neon": StylePreset("neon", "Neon Glow", "አንጸባራቂ", "💡"),
     "block3d": StylePreset("block3d", "3D Block", "ባለ ጥልቀት", "🧊"),
     "luxury": StylePreset("luxury", "Luxury Frame", "ወርቃማ ፍሬም", "👑"),
@@ -125,11 +180,18 @@ STYLES: dict[str, StylePreset] = {
     "adaptive": StylePreset("adaptive", "Adaptive", "ራስ-ቀለም", "🎭", needs_repainting=True),
 }
 
-# Animations ordered to match the exact video stepper (🚫 None first, 🚩 Flag/Wave second!)
+# Animations: 🚫 None first, ultra-calm LOW-MOVEMENT presets right up front, then classic motion!
 ANIMATIONS: dict[str, AnimationPreset] = {
     "none": AnimationPreset("none", "None", "የለም", "🚫"),
-    "wave": AnimationPreset("wave", "Wave", "ሞገድ", "🚩"),
+    "breathe": AnimationPreset("breathe", "Soft Breathe", "ረጋ ያለ ትንፋሽ", "🫁"),
+    "glow": AnimationPreset("glow", "Soft Glow", "ለስላሳ ብርሃን", "🌟"),
+    "drift": AnimationPreset("drift", "Gentle Drift", "ቀስ ያለ ንፋስ", "🍃"),
+    "sheen": AnimationPreset("sheen", "Mirror Sheen", "መስታወት ብልጭታ", "🪞"),
+    "fade": AnimationPreset("fade", "Silk Fade", "ለስላሳ መደብዘዝ", "🌫️"),
+    "tilt": AnimationPreset("tilt", "Feather Tilt", "ቀስ ያለ ማዘንበል", "🪶"),
+    "sway": AnimationPreset("sway", "Calm Sway", "ረጋ ያለ መወዛወዝ", "🌊"),
     "shimmer": AnimationPreset("shimmer", "Shimmer", "ብልጭታ", "✨"),
+    "wave": AnimationPreset("wave", "Wave", "ሞገድ", "🚩"),
     "pulse": AnimationPreset("pulse", "Pulse", "ትንፋሽ", "💓"),
     "rgb": AnimationPreset("rgb", "Color Cycle", "ቀለም ቅየራ", "🌈"),
     "reveal": AnimationPreset("reveal", "Pop", "መገለጥ", "🎬"),

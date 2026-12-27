@@ -334,7 +334,73 @@ def _build_anim_ks(animation: str) -> tuple[dict[str, Any], dict[str, Any], dict
     r: dict[str, Any] = {"a": 0, "k": 0}
     o: dict[str, Any] = {"a": 0, "k": 100}
 
-    if animation == "pulse":
+    if animation == "breathe":
+        # Ultra-low-movement serene 1.8% breath over full 3.0s loop
+        s = {
+            "a": 1,
+            "k": [
+                _kf(0, [99, 99, 100], [101.8, 101.8, 100]),
+                _kf(90, [101.8, 101.8, 100], [99, 99, 100]),
+                {"t": TGS_FRAMES, "s": [99, 99, 100]},
+            ],
+        }
+    elif animation == "drift":
+        # Whisper-soft ±6px vertical glide (no bounce, zero rotation)
+        p = {
+            "a": 1,
+            "k": [
+                _kf(0, [256, 256, 0], [256, 250, 0]),
+                _kf(45, [256, 250, 0], [256, 262, 0]),
+                _kf(135, [256, 262, 0], [256, 256, 0]),
+                {"t": TGS_FRAMES, "s": [256, 256, 0]},
+            ],
+        }
+    elif animation == "sway":
+        # Calm ±7px horizontal glide over full 3.0s
+        p = {
+            "a": 1,
+            "k": [
+                _kf(0, [256, 256, 0], [249, 256, 0]),
+                _kf(45, [249, 256, 0], [263, 256, 0]),
+                _kf(135, [263, 256, 0], [256, 256, 0]),
+                {"t": TGS_FRAMES, "s": [256, 256, 0]},
+            ],
+        }
+    elif animation == "tilt":
+        # Feather-light ±2° slow pendulum tilt
+        r = {
+            "a": 1,
+            "k": [
+                _kf(0, [0], [-2]),
+                _kf(45, [-2], [2]),
+                _kf(135, [2], [0]),
+                {"t": TGS_FRAMES, "s": [0]},
+            ],
+        }
+    elif animation == "fade":
+        # Zero displacement — slow silky 78% <-> 100% opacity wave
+        o = {
+            "a": 1,
+            "k": [
+                _kf(0, [100], [78]),
+                _kf(90, [78], [100]),
+                {"t": TGS_FRAMES, "s": [100]},
+            ],
+        }
+    elif animation == "glow":
+        # Zero movement — tiny ambient shimmer via gentle gradient shift only
+        o = {
+            "a": 1,
+            "k": [
+                _kf(0, [94], [100]),
+                _kf(90, [100], [94]),
+                {"t": TGS_FRAMES, "s": [94]},
+            ],
+        }
+    elif animation == "sheen":
+        # Zero movement — crisp diagonal shimmer gradient handles the sweep
+        pass
+    elif animation == "pulse":
         # One ultra-slow, gentle breath over the full 3.0s loop
         s = {
             "a": 1,
@@ -517,7 +583,11 @@ def _build_tgs_bytes(
     decimals: int,
     include_sparkles: bool,
 ) -> bytes:
-    has_bg = style in ("pill", "rounded", "square", "ticket", "ribbon", "luxury", "glass")
+    has_bg = style in (
+        "pill", "rounded", "square", "ticket", "ribbon",
+        "chatbubble", "shield", "banner3d", "dashed", "stripe", "double",
+        "luxury", "glass",
+    )
     text_box_w = 320.0 if has_bg else 360.0
     text_box_h = 220.0 if has_bg else 350.0
     contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals)
@@ -538,7 +608,7 @@ def _build_tgs_bytes(
     ind = 1
 
     # Twinkling diamond stars for Diamond Ice / Luxury / Shimmer styles
-    if include_sparkles and not needs_repainting and (palette.key == "diamond" or style == "luxury" or animation == "shimmer"):
+    if include_sparkles and not needs_repainting and (palette.key == "diamond" or style == "luxury" or animation in ("shimmer", "glow")):
         star_col = (240, 249, 255) if palette.key == "diamond" else glow_rgb
         layers.append(_sparkle_layer(ind, 96, 108, 34, star_col, phase=8))
         ind += 1
@@ -757,6 +827,36 @@ def _build_tgs_bytes(
             bg_stroke = None
             rad = 70.0
             rw, rh = 420, 310
+        elif style == "stripe":
+            bg_fill = _grad_fill((15, 23, 42), (30, 41, 59), [0, -160], [0, 160])
+            bg_stroke = _stroke(glow_rgb, 10, 90)
+            rad = 56.0
+            rw, rh = 420, 310
+        elif style == "double":
+            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            bg_stroke = _stroke((255, 255, 255), 14, 92)
+            rad = 64.0
+            rw, rh = 420, 310
+        elif style == "dashed":
+            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            bg_stroke = _stroke((255, 255, 255), 8, 88)
+            rad = 56.0
+            rw, rh = 420, 310
+        elif style == "banner3d":
+            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            bg_stroke = _stroke(outline_rgb, 16, 100)
+            rad = 155.0
+            rw, rh = 430, 300
+        elif style == "shield":
+            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            bg_stroke = _stroke((255, 255, 255), 10, 82)
+            rad = 28.0
+            rw, rh = 420, 310
+        elif style == "chatbubble":
+            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            bg_stroke = None
+            rad = 110.0
+            rw, rh = 430, 300
         elif style == "ticket":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = _stroke(bg2, 8, 90)
