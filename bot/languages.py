@@ -4,8 +4,8 @@ Every phrase is written in natural, conversational, everyday wording — never s
 """
 from __future__ import annotations
 
-PRIMARY_LANGS: tuple[str, ...] = ("en",)
-MORE_LANGS: tuple[str, ...] = ("am", "ar", "zh", "om", "ti", "fr", "es", "ru", "pt", "hi", "tr", "de", "it", "fa", "id")
+PRIMARY_LANGS: tuple[str, ...] = ("en", "ar")
+MORE_LANGS: tuple[str, ...] = ("am", "zh", "om", "ti", "fr", "es", "ru", "pt", "hi", "tr", "de", "it", "fa", "id")
 ALL_LANGS: tuple[str, ...] = PRIMARY_LANGS + MORE_LANGS
 
 LANG_META: dict[str, tuple[str, str]] = {
@@ -29,7 +29,7 @@ LANG_META: dict[str, tuple[str, str]] = {
 
 LANG_PICKER_HEADER = (
     "🌍 <b>Choose your language</b>\n"
-    "Tap <b>English</b> to start, or tap <b>More</b> for 15+ languages."
+    "Choose a language below, or tap <b>More Languages…</b> for 14+ languages."
 )
 
 # Natural, conversational native phrases for Arabic, Chinese & all 12 'More' languages.

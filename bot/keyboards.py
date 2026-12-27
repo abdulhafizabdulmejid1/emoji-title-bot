@@ -471,14 +471,13 @@ def image_emoji_picker_kb(lang: str, current: str) -> InlineKeyboardMarkup:
 
 
 def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarkup:
-    """Show English only up front; Amharic, Arabic, Chinese & 12 more stay hidden under More."""
+    """Show English and Arabic up front (no pre-selected checkmark); 14 more stay under More."""
     from .languages import PRIMARY_LANGS, lang_label
 
-    active = current or "en"
     rows: list[list[InlineKeyboardButton]] = [
         [
             InlineKeyboardButton(
-                text=("✓ " if code == active else "") + lang_label(code),
+                text=lang_label(code),
                 callback_data=f"lang:set:{code}",
             )
             for code in PRIMARY_LANGS
