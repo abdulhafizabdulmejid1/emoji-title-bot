@@ -516,7 +516,7 @@ def build_router(
                 await callback.answer("Unknown language", show_alert=True)
                 return
             await db.update_pref(uid, "lang", code)
-            await callback.answer(lang_label(code))
+            await callback.answer()
             if code == "am":
                 welcome = (
                     f"👋 ሰላም! እንኳን ወደ <b>@{bot_username}</b> በደህና መጡ።\n"
@@ -531,7 +531,13 @@ def build_router(
                     "I convert any text into beautiful animated custom emoji, and photos into pro stickers — free & unlimited! "
                     "Just send me text or an image to start."
                 )
-            await _safe_edit_text(callback.message, f"✅ <b>{lang_label(code)}</b>", reply_markup=None)
+            try:
+                await callback.message.delete()
+            except Exception:
+                try:
+                    await callback.message.edit_reply_markup(reply_markup=None)
+                except Exception:
+                    pass
             await send_with_effect(
                 callback.message,
                 welcome,
