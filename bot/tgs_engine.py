@@ -658,11 +658,18 @@ def render_tgs_emoji(
     needs_repainting: bool = False,
     template_fx: str = "",
     already_shaped: bool = False,
+    tile_index: int = 0,
+    tile_count: int = 1,
 ) -> bytes:
-    """Render a Telegram-compliant 512x512 60fps gzipped Lottie (.tgs) custom emoji for text/glyph."""
+    """Render a Telegram-compliant 512x512 60fps gzipped Lottie (.tgs) custom emoji for text/glyph.
+
+    When tile_count > 1, renders a seamless horizontal slice `tile_index` (0..tile_count-1)
+    of a continuous multi-tile Long Banner.
+    """
     for decimals, include_sparkles in ((1, True), (1, False), (0, False)):
         raw_bytes = _build_tgs_bytes(
-            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles, template_fx, already_shaped=already_shaped
+            fonts, text, style, palette, font_key, animation, needs_repainting, decimals, include_sparkles, template_fx,
+            already_shaped=already_shaped, tile_index=tile_index, tile_count=tile_count,
         )
         if len(raw_bytes) <= MAX_TGS_BYTES:
             try:
@@ -671,7 +678,10 @@ def render_tgs_emoji(
             except ValueError:
                 continue
     # Final safety net: minimal single-layer fallback guarantees Telegram never rejects an oversized .tgs
-    safe = _build_tgs_bytes(fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False, "", already_shaped=already_shaped)
+    safe = _build_tgs_bytes(
+        fonts, text[:2] or "?", "text", palette, font_key, "none", needs_repainting, 0, False, "",
+        already_shaped=already_shaped, tile_index=0, tile_count=1,
+    )
     if len(safe) <= MAX_TGS_BYTES:
         return safe
     return raw_bytes
@@ -689,14 +699,26 @@ def _build_tgs_bytes(
     include_sparkles: bool,
     template_fx: str = "",
     already_shaped: bool = False,
+    tile_index: int = 0,
+    tile_count: int = 1,
 ) -> bytes:
+    tile_count = max(1, int(tile_count))
+    tile_index = max(0, min(int(tile_index), tile_count - 1))
+    is_multi = tile_count > 1
+    dx_banner = (tile_count * TGS_SIZE) * 0.5 - (tile_index * TGS_SIZE) - (TGS_SIZE * 0.5)
+    banner_w = tile_count * TGS_SIZE - 72 if is_multi else 0
+
     has_bg = style in (
         "pill", "rounded", "square", "ticket", "ribbon",
         "chatbubble", "shield", "banner3d", "dashed", "stripe", "double",
         "luxury", "glass",
     )
-    text_box_w = 320.0 if has_bg else 360.0
-    text_box_h = 220.0 if has_bg else 350.0
+    if is_multi:
+        text_box_w = float(banner_w) - (140.0 if has_bg else 80.0)
+        text_box_h = 220.0 if has_bg else 340.0
+    else:
+        text_box_w = 320.0 if has_bg else 360.0
+        text_box_h = 220.0 if has_bg else 350.0
     contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals, already_shaped=already_shaped)
     if not contours:
         # Clean diamond fallback vector if a character has no vector outline in any font
@@ -714,11 +736,16 @@ def _build_tgs_bytes(
     glow_rgb = hex_to_rgb(palette.glow)
 
     p_ks, s_ks, r_ks, o_ks = _build_anim_ks(animation)
+    if is_multi:
+        # Keep adjacent banner tiles locked seamlessly: no per-tile scale or rotation
+        p_ks = _offset_pos_prop(p_ks, dx_banner, 0.0)
+        s_ks = {"a": 0, "k": [100, 100, 100]}
+        r_ks = {"a": 0, "k": 0}
     layers: list[dict[str, Any]] = []
     ind = 1
 
     # Twinkling diamond stars for Diamond Ice / Luxury / Shimmer styles
-    if include_sparkles and not needs_repainting and (palette.key == "diamond" or style == "luxury" or animation in ("shimmer", "glow")):
+    if include_sparkles and not is_multi and not needs_repainting and (palette.key == "diamond" or style == "luxury" or animation in ("shimmer", "glow")):
         star_col = (240, 249, 255) if palette.key == "diamond" else glow_rgb
         layers.append(_sparkle_layer(ind, 96, 108, 34, star_col, phase=8))
         ind += 1
@@ -924,33 +951,33 @@ def _build_tgs_bytes(
             bg_fill = _grad_fill(d1, d2, [0, -210], [0, 210])
             bg_stroke = _stroke(glow_rgb, 16, 100)
             rad = 115.0
-            rw, rh = 420, 420
+            rw, rh = (banner_w if is_multi else 420), (340 if is_multi else 420)
         elif style == "glass":
             bg_fill = _grad_fill(bg1, bg2, [-210, -210], [210, 210], shimmer=(animation == "shimmer"))
             bg_fill["o"] = {"a": 0, "k": 68}
             bg_stroke = _stroke((255, 255, 255), 10, 80)
             rad = 160.0
-            rw, rh = 420, 320
+            rw, rh = (banner_w if is_multi else 420), 320
         elif style == "square":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = None
             rad = 22.0
-            rw, rh = 420, 320
+            rw, rh = (banner_w if is_multi else 420), 320
         elif style == "rounded":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = None
             rad = 70.0
-            rw, rh = 420, 310
+            rw, rh = (banner_w if is_multi else 420), 310
         elif style == "stripe":
             bg_fill = _grad_fill((15, 23, 42), (30, 41, 59), [0, -160], [0, 160])
             bg_stroke = _stroke(glow_rgb, 10, 90)
             rad = 56.0
-            rw, rh = 420, 310
+            rw, rh = (banner_w if is_multi else 420), 310
         elif style == "double":
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             bg_stroke = _stroke((255, 255, 255), 14, 92)
             rad = 64.0
-            rw, rh = 420, 310
+            rw, rh = (banner_w if is_multi else 420), 310
         elif style == "dashed":
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             dash_st = _stroke((255, 255, 255), 7, 92)
@@ -959,7 +986,7 @@ def _build_tgs_bytes(
                 {"n": "g", "nm": "gap", "v": {"a": 0, "k": 18}},
             ]
             rad = 56.0
-            rw, rh = 420, 310
+            rw, rh = (banner_w if is_multi else 420), 310
             layers.append(
                 {
                     "ddd": 0,
@@ -983,7 +1010,7 @@ def _build_tgs_bytes(
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             bg_stroke = None
             rad = 155.0
-            rw, rh = 416, 286
+            rw, rh = (banner_w - 24 if is_multi else 416), 286
             layers.append(
                 {
                     "ddd": 0,
@@ -1021,13 +1048,15 @@ def _build_tgs_bytes(
             has_bg = False
         elif style == "shield":
             # True pointed hexagon/chevron shield crest polygon matching Preview!
+            sh_outer = banner_w * 0.5 if is_multi else 220.0
+            sh_inner = max(120.0, sh_outer - 55.0)
             sh_poly = {
                 "c": True,
-                "v": [[-165, -145], [165, -145], [220, 0], [165, 145], [-165, 145], [-220, 0]],
+                "v": [[-sh_inner, -145], [sh_inner, -145], [sh_outer, 0], [sh_inner, 145], [-sh_inner, 145], [-sh_outer, 0]],
                 "i": [[0, 0]] * 6,
                 "o": [[0, 0]] * 6,
             }
-            sh_fill = _grad_fill(bg1, bg2, [-220, -145], [220, 145], shimmer=(animation in ("shimmer", "sheen", "glow")))
+            sh_fill = _grad_fill(bg1, bg2, [-sh_outer, -145], [sh_outer, 145], shimmer=(animation in ("shimmer", "sheen", "glow")))
             layers.append(
                 {
                     "ddd": 0,
@@ -1063,7 +1092,7 @@ def _build_tgs_bytes(
             # Speech bubble: pill FIRST (higher z-order), pointer tail BEHIND it so gradients never clash!
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             rad = 110.0
-            rw, rh = 426, 276
+            rw, rh = (banner_w - 14 if is_multi else 426), 276
             layers.append(
                 {
                     "ddd": 0,
@@ -1120,12 +1149,12 @@ def _build_tgs_bytes(
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = _stroke(bg2, 8, 90)
             rad = 36.0
-            rw, rh = 420, 300
+            rw, rh = (banner_w if is_multi else 420), 300
         else:
-            bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation == "shimmer"))
+            bg_fill = _grad_fill(bg1, bg2, [-(banner_w * 0.5) if is_multi else -210, -140], [(banner_w * 0.5) if is_multi else 210, 140], shimmer=(animation == "shimmer"))
             bg_stroke = None
             rad = 160.0
-            rw, rh = 440, 300
+            rw, rh = (banner_w if is_multi else 440), 300
         if has_bg:
             layers.append(
                 {

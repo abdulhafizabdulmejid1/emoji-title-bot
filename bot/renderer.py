@@ -1175,9 +1175,7 @@ def _chunk_text_for_tgs(lines: list[str], max_chunk: int = 6) -> list[str]:
         else:
             for i in range(0, len(w), max_chunk):
                 tokens.append(w[i : i + max_chunk])
-    # Single short non-RTL word -> crisp per-letter pack; keep RTL word whole!
-    if len(words) == 1 and len(words[0]) <= 12 and not has_rtl_script(words[0]):
-        return _extract_letter_chars(words[0], False) or ["?"]
+    # Keep words whole in banner mode — never split a single word into individual letters!
     return tokens[:120]
 
 
@@ -1203,8 +1201,6 @@ class EmojiRenderer:
             return 1
         if opts.mode == "letters":
             return max(1, len(_extract_letter_chars(" ".join(lines), opts.unique_letters)))
-        if opts.animation != "none" and opts.fmt == "tgs":
-            return max(1, len(_chunk_text_for_tgs(lines)))
         return estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
 
     def _build_base_strip(self, opts: RenderOptions) -> tuple[list[Image.Image], list[str], Image.Image, int, int]:
@@ -1239,19 +1235,7 @@ class EmojiRenderer:
     def render_preview(self, opts: RenderOptions) -> RenderResult:
         needs_repaint = opts.style == "adaptive"
         sticker_fmt = self.resolve_format(opts)
-        if sticker_fmt == "animated" and opts.mode == "banner":
-            lines = _normalize_lines(opts.text, opts.lines, opts.uppercase, opts.lowercase)
-            palette = resolve_palette(opts.color)
-            tokens = _chunk_text_for_tgs(lines)
-            tiles_img = [
-                _render_styled_canvas(self.fonts, [tok], TILE_SIZE * 2, TILE_SIZE * 2, opts.style, palette, opts.font, template_fx=opts.template_fx).resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
-                for tok in tokens
-            ]
-            sheet = _compose_letters_preview(tiles_img)
-            cols = min(8, len(tiles_img))
-            rows = int(math.ceil(len(tiles_img) / cols))
-        else:
-            tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
+        tiles_img, _labels, sheet, cols, rows = self._build_base_strip(opts)
         dark_bg = needs_repaint or opts.color == "white" or opts.style in ("neon", "luxury") or bool(opts.template_fx)
 
         if sticker_fmt != "static" and opts.animation != "none" and not needs_repaint:
@@ -1339,14 +1323,35 @@ class EmojiRenderer:
         if sticker_fmt == "animated":
             if not TGS_AVAILABLE or render_tgs_emoji is None:
                 raise RuntimeError("TGS vector engine requires fontTools. Install requirements-lite.txt.")
+            rendered = []
+            if opts.mode == "banner":
+                n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
+                banner_text = " ".join(lines).strip() or "?"
+                for idx in range(n_tiles):
+                    tgs_bytes = render_tgs_emoji(
+                        fonts=self.fonts,
+                        text=banner_text,
+                        style=opts.style,
+                        palette=palette,
+                        font_key=opts.font,
+                        animation=opts.animation,
+                        needs_repainting=needs_repaint,
+                        template_fx=opts.template_fx,
+                        already_shaped=True,
+                        tile_index=idx,
+                        tile_count=n_tiles,
+                    )
+                    rendered.append(RenderedEmoji(f"banner_{idx + 1:02d}.tgs", tgs_bytes, "animated", opts.emoji_alt, f"tile_{idx + 1}"))
+                    if on_progress:
+                        on_progress(idx + 1, n_tiles)
+                prev_res = self.render_preview(opts)
+                return RenderResult(rendered, prev_res.preview_bytes, prev_res.preview_is_gif, needs_repaint, "animated", n_tiles, prev_res.width_tiles, prev_res.height_tiles)
+
             if opts.mode == "letters":
                 tokens = _extract_letter_chars(" ".join(lines), opts.unique_letters) or ["?"]
-            elif opts.mode == "badge":
-                tokens = [" ".join(lines).strip() or "?"]
             else:
-                tokens = _chunk_text_for_tgs(lines)
+                tokens = [" ".join(lines).strip() or "?"]
 
-            rendered = []
             total = len(tokens)
             for idx, tok in enumerate(tokens):
                 tgs_bytes = render_tgs_emoji(

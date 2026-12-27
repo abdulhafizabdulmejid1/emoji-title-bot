@@ -112,7 +112,7 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                 InlineKeyboardButton(text=create_txt, callback_data="act:build"),
             ],
             [
-                *([InlineKeyboardButton(text=tr(lang, "btn_tiles"), callback_data="pick:tiles")] if (opts.fmt != "tgs" and opts.mode == "banner") else []),
+                *([InlineKeyboardButton(text=tr(lang, "btn_tiles"), callback_data="pick:tiles")] if opts.mode == "banner" else []),
                 InlineKeyboardButton(text=tr(lang, "btn_append_pack"), callback_data="pick:append"),
                 InlineKeyboardButton(
                     text={"tgs": "⚡ Moving", "video": "🎞 Video", "static": "🖼 Still"}.get(opts.fmt, "🎞 Type")
