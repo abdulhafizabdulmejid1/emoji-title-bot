@@ -953,6 +953,54 @@ def build_router(
             disable_web_page_preview=True,
         )
 
+    @router.callback_query(F.data == "nav:nowm")
+    async def cb_nav_nowm(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        count, _, _, _, no_wm_left, _ = await _tier_info(db, settings, uid)
+        is_prem = await db.is_premium_user(uid)
+        invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
+        if is_prem or uid in settings.admin_ids:
+            text = (
+                "✨ <b>ያለ ቦት ስም (No-Watermark) ነቅቷል!</b>\n\n"
+                "ፓኮችዎ ያለ <code>@text2emojiibot</code> ስም <b>ያለ ገደብ</b> ይፈጠራሉ።"
+                if prefs.lang == "am"
+                else "✨ <b>No-Watermark is Active!</b>\n\n"
+                "Your packs are created cleanly without <code>@text2emojiibot</code> (unlimited)."
+            )
+        elif count >= GOLD_INVITES:
+            text = (
+                f"✨ <b>ያለ ቦት ስም (No-Watermark) ነቅቷል!</b>\n\n"
+                f"🎟 ቀሪ ክሬዲት: <b>{no_wm_left}</b> / {count}\n"
+                f"🔗 {invite_url}"
+                if prefs.lang == "am"
+                else f"✨ <b>No-Watermark Unlocked!</b>\n\n"
+                f"🎟 Credits left: <b>{no_wm_left}</b> / {count}\n"
+                f"🔗 {invite_url}"
+            )
+        else:
+            text = (
+                f"✨ <b>ያለ ቦት ስም (No-Watermark) ፓክ</b>\n\n"
+                f"<b>{GOLD_INVITES} ጓደኞችን</b> በሊንክዎ ይጋብዙና <code>@text2emojiibot</code> ስምን ከፓክዎ ያንሱ።\n"
+                f"እያንዳንዱ ግብዣ 1 ያለ ቦት ስም ፓክ ይሰጥዎታል።\n\n"
+                f"👥 የተጋበዙ: <b>{count} / {GOLD_INVITES}</b>\n"
+                f"🔗 {invite_url}"
+                if prefs.lang == "am"
+                else f"✨ <b>No-Watermark Packs</b>\n\n"
+                f"Invite <b>{GOLD_INVITES} friends</b> with your link to remove <code>@text2emojiibot</code> from your pack name.\n"
+                f"Each invite gives you 1 No-Watermark pack.\n\n"
+                f"👥 Friends invited: <b>{count} / {GOLD_INVITES}</b>\n"
+                f"🔗 {invite_url}"
+            )
+        await callback.answer()
+        await callback.message.answer(
+            text,
+            reply_markup=invite_kb(prefs.lang, invite_url),
+            disable_web_page_preview=True,
+        )
+
     @router.callback_query(F.data == "sup:exit")
     async def cb_support_exit(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):

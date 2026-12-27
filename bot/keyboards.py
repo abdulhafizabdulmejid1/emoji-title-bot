@@ -302,7 +302,7 @@ def pack_done_kb(
         rows.append(
             [
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack_id}"),
-                InlineKeyboardButton(text=no_wm_lbl, callback_data="nav:invite"),
+                InlineKeyboardButton(text=no_wm_lbl, callback_data="nav:nowm"),
             ]
         )
     rows.append(
