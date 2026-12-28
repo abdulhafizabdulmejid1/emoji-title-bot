@@ -133,6 +133,54 @@ TEMPLATE_LOCALIZATIONS: dict[str, dict[str, tuple[str, str]]] = {
         "ru": ("ЛИМИТ", "ЛИМИТ"), "pt": ("LIMITADO", "LIMITADO"), "hi": ("लिमिटेड", "लिमिटेड"), "tr": ("SINIRLI", "SINIRLI"),
         "de": ("LIMITIERT", "LIMITIERT"), "it": ("LIMITATO", "LIMITATO"), "fa": ("نسخه محدود", "محدود"), "id": ("TERBATAS", "TERBATAS"),
     },
+    "update": {
+        "en": ("UPDATE", "UPDATE"), "am": ("አዲስ መረጃ", "አዲስ መረጃ"), "ar": ("تحديث", "تحديث"), "zh": ("更新", "更新"),
+        "om": ("HAAROMSA", "UPDATE"), "ti": ("ሓድሽ ሓበሬታ", "ሓበሬታ"), "fr": ("MISE À JOUR", "UPDATE"), "es": ("ACTUALIZAR", "UPDATE"),
+        "ru": ("ОБНОВЛЕНИЕ", "ОБНОВА"), "pt": ("ATUALIZAR", "UPDATE"), "hi": ("अपडेट", "अपडेट"), "tr": ("GÜNCEL", "GÜNCEL"),
+        "de": ("UPDATE", "UPDATE"), "it": ("AGGIORNA", "UPDATE"), "fa": ("به‌روز", "آپدیت"), "id": ("UPDATE", "UPDATE"),
+    },
+    "soon": {
+        "en": ("COMING SOON", "COMING SOON"), "am": ("በቅርቡ", "በቅርቡ"), "ar": ("قريباً", "قريباً"), "zh": ("敬请期待", "即将推出"),
+        "om": ("DHIYOO", "DHIYOO"), "ti": ("ኣብ ቀረባ", "ኣብ ቀረባ"), "fr": ("BIENTÔT", "BIENTÔT"), "es": ("PRONTO", "PRONTO"),
+        "ru": ("СКОРО", "СКОРО"), "pt": ("EM BREVE", "EM BREVE"), "hi": ("जल्द आ रहा", "जल्द"), "tr": ("YAKINDA", "YAKINDA"),
+        "de": ("BALD", "BALD"), "it": ("A BREVE", "A BREVE"), "fa": ("به‌زودی", "به‌زودی"), "id": ("SEGERA", "SEGERA"),
+    },
+    "hot": {
+        "en": ("HOT DEAL", "HOT DEAL"), "am": ("ትልቅ ቅናሽ", "ትልቅ ቅናሽ"), "ar": ("عرض ساخن", "عرض ساخن"), "zh": ("热门优惠", "爆款优惠"),
+        "om": ("QABATTI", "HOT DEAL"), "ti": ("ዓቢ ቅናሽ", "ዓቢ ቅናሽ"), "fr": ("BON PLAN", "BON PLAN"), "es": ("OFERTÓN", "OFERTÓN"),
+        "ru": ("ХИТ", "ХИТ"), "pt": ("OFERTA", "OFERTA"), "hi": ("हॉट डील", "हॉट डील"), "tr": ("FIRSAT", "FIRSAT"),
+        "de": ("TOP DEAL", "TOP DEAL"), "it": ("AFFARE", "AFFARE"), "fa": ("پیشنهاد ویژه", "ویژه"), "id": ("PROMO", "PROMO"),
+    },
+    "join": {
+        "en": ("JOIN US", "JOIN US"), "am": ("ይቀላቀሉን", "ይቀላቀሉን"), "ar": ("انضم إلينا", "انضم"), "zh": ("加入我们", "加入我们"),
+        "om": ("NUUTTI MAKAMAA", "JOIN US"), "ti": ("ተጸንበሩና", "ተጸንበሩና"), "fr": ("REJOINS", "REJOINS"), "es": ("ÚNETE", "ÚNETE"),
+        "ru": ("ВСТУПАЙ", "ВСТУПАЙ"), "pt": ("ENTRE", "ENTRE"), "hi": ("जुड़ें", "जुड़ें"), "tr": ("KATIL", "KATIL"),
+        "de": ("BEITRETEN", "JOIN US"), "it": ("UNISCITI", "UNISCITI"), "fa": ("عضو شوید", "عضویت"), "id": ("GABUNG", "GABUNG"),
+    },
+    "verified": {
+        "en": ("VERIFIED", "VERIFIED"), "am": ("የተረጋገጠ", "የተረጋገጠ"), "ar": ("موثق", "موثق"), "zh": ("已认证", "已认证"),
+        "om": ("MIRKANAAWE", "VERIFIED"), "ti": ("ዝተረጋገጸ", "ዝተረጋገጸ"), "fr": ("VÉRIFIÉ", "VÉRIFIÉ"), "es": ("VERIFICADO", "VERIFICADO"),
+        "ru": ("ПРОВЕРЕНО", "ПРОВЕРЕНО"), "pt": ("VERIFICADO", "VERIFICADO"), "hi": ("वेरिफाइड", "वेरिफाइड"), "tr": ("ONAYLI", "ONAYLI"),
+        "de": ("GEPRÜFT", "GEPRÜFT"), "it": ("VERIFICATO", "VERIFICATO"), "fa": ("تأییدشده", "تأیید"), "id": ("RESMI", "RESMI"),
+    },
+    "exclusive": {
+        "en": ("EXCLUSIVE", "EXCLUSIVE"), "am": ("ልዩ እትም", "ልዩ እትም"), "ar": ("حصري جداً", "حصري"), "zh": ("独家", "独家"),
+        "om": ("ADDAA", "EXCLUSIVE"), "ti": ("ፍሉይ", "ፍሉይ"), "fr": ("EXCLUSIF", "EXCLUSIF"), "es": ("EXCLUSIVO", "EXCLUSIVO"),
+        "ru": ("ЭКСКЛЮЗИВ", "ЭКСКЛЮЗИВ"), "pt": ("EXCLUSIVO", "EXCLUSIVO"), "hi": ("एक्सक्लूसिव", "खास"), "tr": ("ÖZEL", "ÖZEL"),
+        "de": ("EXKLUSIV", "EXKLUSIV"), "it": ("ESCLUSIVO", "ESCLUSIVO"), "fa": ("اختصاصی", "اختصاصی"), "id": ("EKSKLUSIF", "EKSKLUSIF"),
+    },
+    "best": {
+        "en": ("BEST SELLER", "BEST"), "am": ("ተወዳጅ", "ተወዳጅ"), "ar": ("الأكثر طلباً", "الأفضل"), "zh": ("热卖爆款", "爆款"),
+        "om": ("FILATAMAA", "BEST"), "ti": ("ብሉጽ", "ብሉጽ"), "fr": ("TOP VENTE", "TOP"), "es": ("TOP VENTA", "TOP"),
+        "ru": ("ЛИДЕР", "ЛИДЕР"), "pt": ("TOP", "TOP"), "hi": ("बेस्ट", "बेस्ट"), "tr": ("EN İYİ", "EN İYİ"),
+        "de": ("BESTSELLER", "BEST"), "it": ("TOP", "TOP"), "fa": ("پرفروش", "برتر"), "id": ("TERLARIS", "TERLARIS"),
+    },
+    "urgent": {
+        "en": ("URGENT", "URGENT"), "am": ("አስቸኳይ", "አስቸኳይ"), "ar": ("هام جداً", "عاجل"), "zh": ("紧急通知", "紧急"),
+        "om": ("HIMAA", "URGENT"), "ti": ("ህጹጽ", "ህጹጽ"), "fr": ("URGENT", "URGENT"), "es": ("URGENTE", "URGENTE"),
+        "ru": ("ВАЖНО", "ВАЖНО"), "pt": ("URGENTE", "URGENTE"), "hi": ("जरूरी", "जरूरी"), "tr": ("ACİL", "ACİL"),
+        "de": ("WICHTIG", "WICHTIG"), "it": ("URGENTE", "URGENTE"), "fa": ("مهم", "فوری"), "id": ("PENTING", "PENTING"),
+    },
 }
 
 VIP_INVITES = 3
@@ -145,7 +193,7 @@ GOLD_STYLE_KEYS: frozenset[str] = frozenset({"luxury", "double", "banner3d"})
 TEMPLATES: tuple[EmojiTemplate, ...] = (
     # Featured VIP template — sits full-width GREEN on row 1 (unlocked at 3+ invites!)
     EmojiTemplate("vip", "👑", "VIP", "VIP", "rounded", "gold", "glow", "akira", "vip_crown", vip_only=True, featured_blue=True),
-    # Free signature templates (7)
+    # Free signature templates (11)
     EmojiTemplate("live", "🔴", "LIVE", "LIVE", "pill", "red", "pulse", "impact", "live_dot"),
     EmojiTemplate("sale", "🏷️", "SALE -50%", "SALE -50%", "stripe", "red", "sheen", "impact", "sale_slash"),
     EmojiTemplate("open", "🟢", "OPEN", "OPEN", "rounded", "emerald", "breathe", "bold", "open_marquee"),
@@ -153,11 +201,19 @@ TEMPLATES: tuple[EmojiTemplate, ...] = (
     EmojiTemplate("breaking", "⚡", "BREAKING", "BREAKING", "stripe", "orange", "shimmer", "impact", "bolt_flash"),
     EmojiTemplate("welcome", "✨", "WELCOME", "WELCOME", "pill", "diamond", "shimmer", "bold", "aurora_ribbon"),
     EmojiTemplate("fresh", "💠", "NEW DROP", "NEW DROP", "shield", "diamond", "glow", "impact", "diamond_crest"),
+    EmojiTemplate("update", "🔄", "UPDATE", "UPDATE", "pill", "cyber", "shimmer", "bold", "aurora_ribbon"),
+    EmojiTemplate("soon", "⏳", "COMING SOON", "COMING SOON", "stripe", "gold", "glow", "impact", "bolt_flash"),
+    EmojiTemplate("hot", "🔥", "HOT DEAL", "HOT DEAL", "rounded", "orange", "pulse", "impact", "sale_slash"),
+    EmojiTemplate("join", "📢", "JOIN US", "JOIN US", "pill", "emerald", "breathe", "bold", "open_marquee"),
     # Exclusive VIP Referral Reward templates (GREEN, unlocked at 3+ invites!)
     EmojiTemplate("official", "💎", "OFFICIAL", "OFFICIAL", "luxury", "diamond", "glow", "akira", "verified_seal", vip_only=True),
     EmojiTemplate("pro", "🔷", "PRO", "PRO", "double", "cyber", "sheen", "akira", "pro_circuit", vip_only=True),
     EmojiTemplate("king", "👑", "KING", "KING", "luxury", "gold", "breathe", "akira", "king_tiara", vip_only=True),
     EmojiTemplate("limited", "🌹", "LIMITED", "LIMITED", "neon", "rose", "fade", "impact", "limited_seal", vip_only=True),
+    EmojiTemplate("verified", "✅", "VERIFIED", "VERIFIED", "luxury", "emerald", "glow", "akira", "verified_seal", vip_only=True),
+    EmojiTemplate("exclusive", "💫", "EXCLUSIVE", "EXCLUSIVE", "double", "diamond", "shimmer", "akira", "diamond_crest", vip_only=True),
+    EmojiTemplate("best", "🏆", "BEST SELLER", "BEST", "luxury", "gold", "pulse", "akira", "king_tiara", vip_only=True),
+    EmojiTemplate("urgent", "🚨", "URGENT", "URGENT", "neon", "red", "pulse", "impact", "live_dot", vip_only=True),
 )
 
 TEMPLATE_MAP: dict[str, EmojiTemplate] = {t.key: t for t in TEMPLATES}

@@ -725,7 +725,10 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         await db.set_pending_action(uid, None)
-        detected = detect_telegram_lang(getattr(message.from_user, "language_code", None)) or ""
+        raw_tg_lang = getattr(message.from_user, "language_code", None)
+        detected = detect_telegram_lang(raw_tg_lang) or ""
+        if raw_tg_lang:
+            asyncio.create_task(db.remember_tg_lang(uid, raw_tg_lang))
         start_parts = (message.text or "").split(maxsplit=1)
         payload = start_parts[1].strip() if len(start_parts) > 1 else ""
 
@@ -876,10 +879,50 @@ def build_router(
             return
         await callback.answer(f"{tpl.emoji} {tpl.label_for(prefs.lang)}")
         opts = tpl.to_options(prefs.lang)
-        await db.save_draft(uid, opts)
+        # Flush synchronously to Supabase so editing right away (or after restart) never reverts to an older template!
+        await db.save_draft(uid, opts, sync=True)
         # Keep edit_text active so typing any word right away updates THIS template (keeps its FX)!
         await db.set_pending_action(uid, "edit_text")
         await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
+
+    _COUNTRY_CHOICES: tuple[tuple[str, str], ...] = (
+        ("ET", "🇪🇹 Ethiopia"), ("SA", "🇸🇦 Saudi"), ("AE", "🇦🇪 UAE"), ("EG", "🇪🇬 Egypt"),
+        ("KE", "🇰🇪 Kenya"), ("NG", "🇳🇬 Nigeria"), ("TR", "🇹🇷 Turkey"), ("RU", "🇷🇺 Russia"),
+        ("US", "🇺🇸 USA"), ("GB", "🇬🇧 UK"), ("DE", "🇩🇪 Germany"), ("FR", "🇫🇷 France"),
+        ("IN", "🇮🇳 India"), ("PK", "🇵🇰 Pakistan"), ("CN", "🇨🇳 China"), ("IR", "🇮🇷 Iran"),
+        ("ID", "🇮🇩 Indonesia"), ("BR", "🇧🇷 Brazil"), ("OTHER", "🌍 Other"),
+    )
+
+    @router.message(Command("country"))
+    async def cmd_country(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        rows = [
+            [InlineKeyboardButton(text=lbl, callback_data=f"country:{code}") for code, lbl in _COUNTRY_CHOICES[i : i + 2]]
+            for i in range(0, len(_COUNTRY_CHOICES), 2)
+        ]
+        prompt = "🌍 ሀገርዎን ይምረጡ (አማራጭ)፦" if prefs.lang == "am" else "🌍 Select your country (optional):"
+        await message.answer(prompt, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
+    @router.callback_query(F.data.startswith("country:"))
+    async def cb_country_pick(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        code = callback.data.split(":", 1)[1].upper()
+        valid = {c for c, _ in _COUNTRY_CHOICES}
+        if code not in valid:
+            await callback.answer("Invalid", show_alert=True)
+            return
+        await db.set_user_country(uid, code)
+        label = dict(_COUNTRY_CHOICES).get(code, code)
+        await callback.answer(f"✅ {label}")
+        try:
+            await callback.message.delete()
+        except TelegramBadRequest:
+            pass
 
     @router.message(Command("invite", "ref", "referral"))
     async def cmd_invite(message: Message) -> None:
@@ -1401,7 +1444,7 @@ def build_router(
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "color": parsed.key})
-            await db.save_draft(uid, updated)
+            await db.save_draft(uid, updated, sync=True)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
@@ -1450,7 +1493,7 @@ def build_router(
                     "lines": 2 if ("\n" in raw or "|" in raw) else 1,
                 }
             )
-            await db.save_draft(uid, updated)
+            await db.save_draft(uid, updated, sync=True)
             # Stay ready for quick re-edits if user is customizing a template!
             await db.set_pending_action(uid, "edit_text" if updated.template_fx else None)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
@@ -1466,7 +1509,7 @@ def build_router(
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "pack_title": raw[:50], "append_pack_name": ""})
-            await db.save_draft(uid, updated)
+            await db.save_draft(uid, updated, sync=True)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 

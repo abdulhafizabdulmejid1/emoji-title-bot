@@ -138,21 +138,40 @@ async def forward_escalation_to_admins(
             logger.warning("Could not deliver escalation alert to admin %d: %s", aid, exc)
 
 
+_COUNTRY_LABELS: dict[str, str] = {
+    "ET": "🇪🇹 Ethiopia", "SA": "🇸🇦 Saudi", "AE": "🇦🇪 UAE", "EG": "🇪🇬 Egypt",
+    "KE": "🇰🇪 Kenya", "NG": "🇳🇬 Nigeria", "TR": "🇹🇷 Turkey", "RU": "🇷🇺 Russia",
+    "US": "🇺🇸 USA", "GB": "🇬🇧 UK", "DE": "🇩🇪 Germany", "FR": "🇫🇷 France",
+    "IN": "🇮🇳 India", "PK": "🇵🇰 Pakistan", "CN": "🇨🇳 China", "IR": "🇮🇷 Iran",
+    "ID": "🇮🇩 Indonesia", "BR": "🇧🇷 Brazil", "OTHER": "🌍 Other",
+}
+
+
 async def _format_stats_text(db: Database, main_bot_username: str) -> str:
     users, packs, emojis = await db.stats()
     breakdown = await db.lang_breakdown()
+    tg_breakdown = await db.tg_lang_breakdown()
+    country_breakdown = await db.country_breakdown()
     total_refs = await db.total_referrals()
 
     lang_lines = "\n".join(
         f"• {lang_label(lg)}: <b>{cnt}</b>" for lg, cnt in breakdown
     ) or "• —"
+    tg_lines = "\n".join(
+        f"• <code>{html.escape(lg)}</code>: <b>{cnt}</b>" for lg, cnt in tg_breakdown[:12]
+    ) or "• —"
+    country_lines = "\n".join(
+        f"• {_COUNTRY_LABELS.get(cc, cc)}: <b>{cnt}</b>" for cc, cnt in country_breakdown[:12]
+    ) or "• — <i>(users can set with /country)</i>"
     return (
         f"👑 <b>Admin Panel — @{html.escape(main_bot_username)}</b>\n\n"
         f"👥 Total Users: <b>{users}</b>\n"
         f"📦 Total Packs: <b>{packs}</b>\n"
         f"🧩 Total Emojis: <b>{emojis}</b>\n"
         f"🎁 Total Referrals: <b>{total_refs}</b>\n\n"
-        f"<b>🌍 Users by Language:</b>\n{lang_lines}"
+        f"<b>🌍 Users by Bot Language:</b>\n{lang_lines}\n\n"
+        f"<b>📱 Telegram App Language (auto):</b>\n{tg_lines}\n\n"
+        f"<b>🗺 Users by Country (/country):</b>\n{country_lines}"
     )
 
 

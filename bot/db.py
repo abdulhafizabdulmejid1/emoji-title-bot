@@ -52,10 +52,12 @@ class _PremiumMetaMixin:
 
     _meta_lock: asyncio.Lock
     _seen_usernames: dict[int, str]
+    _seen_tg_langs: dict[int, str]
     _prem_cache: tuple[float, dict[str, Any]] | None
 
     def _init_premium_cache(self) -> None:
         self._seen_usernames = {}
+        self._seen_tg_langs = {}
         self._prem_cache = None
 
     async def _get_meta_cached(self, ttl: float = 10.0) -> dict[str, Any]:
@@ -123,6 +125,57 @@ class _PremiumMetaMixin:
         if len(self._seen_usernames) > 2000:
             self._seen_usernames.clear()
         self._seen_usernames[uid] = norm
+
+    async def remember_tg_lang(self, user_id: int, language_code: str | None) -> None:
+        """Record Telegram's automatic user.language_code (separate from chosen bot UI language)."""
+        uid = int(user_id)
+        if uid <= 0 or not language_code:
+            return
+        norm = language_code.strip().lower().replace("_", "-")[:12]
+        if not norm:
+            return
+        if self._seen_tg_langs.get(uid) == norm:
+            return
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            tg_langs: dict[str, str] = meta.setdefault("tg_langs", {})
+            if tg_langs.get(str(uid)) != norm:
+                tg_langs[str(uid)] = norm
+                await self._save_meta(meta)  # type: ignore[attr-defined]
+                self._invalidate_meta_cache()
+        if len(self._seen_tg_langs) > 2000:
+            self._seen_tg_langs.clear()
+        self._seen_tg_langs[uid] = norm
+
+    async def set_user_country(self, user_id: int, country_code: str) -> None:
+        uid = int(user_id)
+        if uid <= 0:
+            return
+        code = (country_code or "").strip().upper()[:8]
+        if not code:
+            return
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            countries: dict[str, str] = meta.setdefault("countries", {})
+            countries[str(uid)] = code
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+
+    async def tg_lang_breakdown(self) -> list[tuple[str, int]]:
+        meta = await self._get_meta_cached(ttl=15.0)
+        counts: dict[str, int] = {}
+        for lg in (meta.get("tg_langs") or {}).values():
+            key = str(lg or "unknown").lower()
+            counts[key] = counts.get(key, 0) + 1
+        return sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+
+    async def country_breakdown(self) -> list[tuple[str, int]]:
+        meta = await self._get_meta_cached(ttl=15.0)
+        counts: dict[str, int] = {}
+        for cc in (meta.get("countries") or {}).values():
+            key = str(cc or "OTHER").upper()
+            counts[key] = counts.get(key, 0) + 1
+        return sorted(counts.items(), key=lambda x: (-x[1], x[0]))
 
     async def grant_premium(self, raw_target: str, granted_by: int = 0) -> tuple[bool, str, int | None]:
         uname, uid = self._parse_premium_target(raw_target)
@@ -360,7 +413,7 @@ class Database(_PremiumMetaMixin):
         row = await cur.fetchone()
         return row["pending_action"] if row else None
 
-    async def save_draft(self, user_id: int, opts: RenderOptions) -> None:
+    async def save_draft(self, user_id: int, opts: RenderOptions, sync: bool = False) -> None:
         await self.ensure_user(user_id)
         payload = json.dumps(opts.__dict__, ensure_ascii=False)
         await self.conn.execute("UPDATE users SET draft_json = ? WHERE user_id = ?", (payload, user_id))
@@ -982,7 +1035,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
                     extra_headers={"Prefer": "return=minimal"},
                 )
         except Exception as exc:
-            logger.debug("Background draft patch skipped for %d: %s", uid, exc)
+            logger.warning("Background draft patch failed for %d: %s", uid, exc)
 
     async def set_pending_action(self, user_id: int, action: str | None) -> None:
         uid = int(user_id)
@@ -1015,14 +1068,17 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._pending_cache[uid] = (now_m, val)
         return val
 
-    async def save_draft(self, user_id: int, opts: RenderOptions) -> None:
+    async def save_draft(self, user_id: int, opts: RenderOptions, sync: bool = False) -> None:
         uid = int(user_id)
         self._draft_cache[uid] = (time.monotonic(), opts)
         ver = self._draft_ver.get(uid, 0) + 1
         self._draft_ver[uid] = ver
         await self.ensure_user(uid)
         payload = json.dumps(opts.__dict__, ensure_ascii=False)
-        self._spawn_bg(self._flush_draft(uid, ver, payload))
+        if sync:
+            await self._flush_draft(uid, ver, payload)
+        else:
+            self._spawn_bg(self._flush_draft(uid, ver, payload))
 
     async def get_draft(self, user_id: int) -> RenderOptions | None:
         uid = int(user_id)
