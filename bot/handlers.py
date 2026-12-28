@@ -137,16 +137,26 @@ def _fmt_wait_label(seconds: int, lang: str) -> str:
 def _format_rate_limit_msg(seconds: int, lang: str, retry_cb: str = "") -> tuple[str, InlineKeyboardMarkup]:
     wait_lbl = _fmt_wait_label(seconds, lang)
     if lang == "am":
+        action_hint = (
+            f"እባክዎ <b>{wait_lbl}</b> ቆይተው ከታች ያለውን <b>እንደገና ሞክር</b> ይንኩ።"
+            if retry_cb
+            else f"እባክዎ <b>{wait_lbl}</b> ቆይተው በድጋሚ ይሞክሩ።"
+        )
         text = (
             f"⏳ <b>በአሁኑ ሰዓት ብዙ ሰው ፓክ እየፈጠረ ነው።</b>\n\n"
-            f"እባክዎ <b>{wait_lbl}</b> ቆይተው ከታች ያለውን <b>እንደገና ሞክር</b> ይንኩ።\n"
+            f"{action_hint}\n"
             f"<i>ዲዛይንዎ አልጠፋም — ቦቱ ሳይዘጋ ዝግጁ ሆኖ ይጠብቅዎታል!</i>"
         )
         retry_lbl = "🔄 እንደገና ሞክር"
     else:
+        action_hint = (
+            f"Please wait <b>{wait_lbl}</b> and tap <b>Retry</b> below."
+            if retry_cb
+            else f"Please wait <b>{wait_lbl}</b> and try again."
+        )
         text = (
             f"⏳ <b>High traffic right now!</b>\n\n"
-            f"Please wait <b>{wait_lbl}</b> and tap <b>Retry</b> below.\n"
+            f"{action_hint}\n"
             f"<i>Your design is saved — no need to start over!</i>"
         )
         retry_lbl = "🔄 Retry Now"
@@ -634,14 +644,15 @@ async def _run_merge_packs(
             except Exception:
                 pass
         if pack_created and created_short_name:
+            saved_cnt = max(50, int(exc.uploaded or 0))
             try:
-                await db.record_pack(uid, created_short_name, merge_title, "mixed", 50, "merged", False, [])
+                await db.record_pack(uid, created_short_name, merge_title, "mixed", saved_cnt, "merged", False, [])
             except Exception:
                 pass
             partial_msg = (
-                f"✅ <b>ፓኩ በከፊል ተፈጥሯል!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                f"✅ <b>ፓኩ በከፊል ተፈጥሯል ({saved_cnt})!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
                 if lang == "am"
-                else f"✅ <b>Pack started!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                else f"✅ <b>Pack started ({saved_cnt} saved)!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
             )
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
             await _report_error(status_msg, message, partial_msg + rl_txt, reply_markup=rl_kb)
@@ -1005,7 +1016,7 @@ def build_router(
         count, _, _, _, no_wm_left, _ = await _tier_info(db, settings, uid)
         is_prem = await db.is_premium_user(uid)
         invite_url = f"https://t.me/{bot_username}?start=ref_{uid}"
-        if is_prem or uid in settings.admin_ids:
+        if is_prem:
             text = (
                 "✨ <b>ያለ ቦት ስም (No-Watermark) ነቅቷል!</b>\n\n"
                 "ፓኮችዎ ያለ <code>@text2emojiibot</code> ስም <b>ያለ ገደብ</b> ይፈጠራሉ።"
@@ -2455,9 +2466,25 @@ def build_router(
                     await asyncio.shield(db.release_no_wm_credit(uid))
                 except Exception:
                     pass
-            if pack_created and created_short_name:
+            if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
                 try:
-                    await db.record_pack(uid, created_short_name, pack_title, res_fmt, min(len(res.tiles), 50), "created", res_repaint, [])
+                    existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
+                    new_cnt = (existing_fb.emoji_count if existing_fb else 0) + exc.uploaded
+                    await db.update_pack_count(exc.short_name, new_cnt)
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>{exc.uploaded} ኢሞጂዎች ወደ ፓክዎ ተጨምረዋል!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>{exc.uploaded} emoji(s) added to your pack!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            if pack_created and created_short_name:
+                saved_cnt = max(int(exc.uploaded or 0), min(len(res.tiles), 50))
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, res_fmt, saved_cnt, "created", res_repaint, [])
                 except Exception:
                     pass
                 partial_msg = (
@@ -2635,9 +2662,25 @@ def build_router(
                     await asyncio.shield(db.release_no_wm_credit(uid))
                 except Exception:
                     pass
-            if pack_created and created_short_name:
+            if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
                 try:
-                    await db.record_pack(uid, created_short_name, pack_title, "static", min(len(res.tiles), 50), "created", False, [])
+                    existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
+                    new_cnt = (existing_fb.emoji_count if existing_fb else 0) + exc.uploaded
+                    await db.update_pack_count(exc.short_name, new_cnt)
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>{exc.uploaded} ኢሞጂዎች ወደ ፓክዎ ተጨምረዋል!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>{exc.uploaded} emoji(s) added to your pack!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            if pack_created and created_short_name:
+                saved_cnt = max(int(exc.uploaded or 0), min(len(res.tiles), 50))
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, "static", saved_cnt, "created", False, [])
                 except Exception:
                     pass
                 partial_msg = (
@@ -2695,39 +2738,6 @@ def build_router(
             detail_txt,
             reply_markup=pack_detail_kb(prefs.lang, pack),
         )
-
-    @router.callback_query(F.data.startswith("pk:ids:"))
-    async def cb_pack_ids(callback: CallbackQuery, bot: Bot) -> None:
-        if not await guard_callback(callback):
-            return
-        uid = callback.from_user.id
-        prefs = await db.ensure_user(uid)
-        pack = await db.get_pack_by_id(uid, int(callback.data.split(":")[2]))
-        if not pack:
-            await callback.answer("Not found", show_alert=True)
-            return
-        await callback.answer("🆔")
-        items = pack.emoji_items
-        if not items:
-            try:
-                fetched = await fetch_custom_emoji_pack(bot, pack.short_name)
-                items = [it.to_dict() for it in fetched.items]
-                await db.update_pack_count(pack.short_name, len(items), items)
-            except Exception as exc:
-                await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
-                return
-        id_lines: list[str] = []
-        for idx, it in enumerate(items[:40], start=1):
-            cid = it.get("custom_emoji_id") or ""
-            alt = html.escape(str(it.get("emoji") or "💎"))
-            fmt = it.get("format") or pack.sticker_format
-            id_lines.append(f"{idx:02d}. {alt} <code>{cid}</code> ({fmt})")
-        if len(items) > 40:
-            id_lines.append(f"… +{len(items) - 40} more")
-        header = f"🆔 <b>{html.escape(pack.title)}</b> — <code>custom_emoji_id</code> ({len(items)}):"
-        body = "\n".join(id_lines) if id_lines else "—"
-        msg_text = f"{header}\n<blockquote expandable>{body}</blockquote>"
-        await callback.message.answer(msg_text, reply_markup=pack_detail_kb(prefs.lang, pack))
 
     @router.callback_query(F.data.startswith("pk:ent:"))
     async def cb_pack_entities(callback: CallbackQuery, bot: Bot) -> None:

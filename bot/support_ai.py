@@ -112,7 +112,7 @@ def _system_prompt(bot_username: str) -> str:
         "11 filters, 12 live animations, Background Remove, Shadow toggle, Caption overlay (English/Amharic), Grid Split "
         "(2×1 up to 3×3), and export as 512px Sticker or 100px Custom Emoji.\n"
         "- Pack Management: Import existing packs via t.me/addemoji/ link (/import), merge 2+ packs (/merge or /join), "
-        "view/copy custom_emoji_ids & delete packs (/my_emoji), change language & defaults (/settings).\n"
+        "manage & delete packs (/my_emoji), change language & defaults (/settings).\n"
         "- Note on Telegram Premium: Telegram generally requires Premium to SEND custom emoji in regular chats/channels, "
         "but everyone (free or Premium) can VIEW them, and Sticker packs work for everyone without Premium.\n"
         "- Automatic message effects (❤️ on start, 🎉 on pack creation/merge, 🔥 on import) burst on private messages.\n"

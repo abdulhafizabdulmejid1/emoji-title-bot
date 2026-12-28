@@ -1326,7 +1326,7 @@ class EmojiRenderer:
             rendered = []
             if opts.mode == "banner":
                 n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
-                banner_text = " ".join(lines).strip() or "?"
+                banner_text = "\n".join(lines).strip() or "?"
                 for idx in range(n_tiles):
                     tgs_bytes = render_tgs_emoji(
                         fonts=self.fonts,

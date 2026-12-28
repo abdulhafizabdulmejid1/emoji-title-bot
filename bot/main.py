@@ -252,7 +252,7 @@ async def run_bot() -> None:
                 BotCommand(command="invite", description="Invite friends & unlock VIP"),
                 BotCommand(command="import", description="Import emoji pack"),
                 BotCommand(command="merge", description="Merge emoji packs"),
-                BotCommand(command="my_emoji", description="My packs & IDs"),
+                BotCommand(command="my_emoji", description="My emoji packs"),
                 BotCommand(command="support", description="AI Support"),
                 BotCommand(command="settings", description="Language & settings"),
                 BotCommand(command="help", description="How to use"),

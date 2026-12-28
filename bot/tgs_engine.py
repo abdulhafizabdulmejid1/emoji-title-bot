@@ -132,6 +132,30 @@ def _extract_text_contours(
 
     if not text:
         text = "?"
+    if "\n" in text:
+        parts = [ln.strip() for ln in text.split("\n") if ln.strip()]
+        if len(parts) > 1:
+            n_ln = len(parts)
+            slot_h = (box_h * 0.88) / n_ln
+            gap_h = (box_h * 0.12) / max(1, n_ln - 1)
+            combined: list[dict[str, Any]] = []
+            for idx, ln in enumerate(parts):
+                line_c = _extract_text_contours(
+                    fonts, ln, font_key, box_w, slot_h, decimals=decimals, already_shaped=already_shaped
+                )
+                y_off = -box_h * 0.5 + slot_h * 0.5 + idx * (slot_h + gap_h)
+                for c in line_c:
+                    combined.append(
+                        {
+                            "c": c["c"],
+                            "v": [[vx, round(vy + y_off, decimals)] for vx, vy in c["v"]],
+                            "i": c["i"],
+                            "o": c["o"],
+                        }
+                    )
+            return combined
+        if parts:
+            text = parts[0]
     if not already_shaped:
         text = shape_for_render(text)
 
@@ -739,10 +763,8 @@ def _build_tgs_bytes(
 
     p_ks, s_ks, r_ks, o_ks = _build_anim_ks(animation)
     if is_multi:
-        # Keep adjacent banner tiles locked seamlessly: no per-tile scale or rotation
+        # Offset position around the full banner center so scale/rotate/position keep tiles locked seamlessly
         p_ks = _offset_pos_prop(p_ks, dx_banner, 0.0)
-        s_ks = {"a": 0, "k": [100, 100, 100]}
-        r_ks = {"a": 0, "k": 0}
     layers: list[dict[str, Any]] = []
     ind = 1
 

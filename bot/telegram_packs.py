@@ -33,9 +33,18 @@ _add_cooldown_until: float = 0.0
 class PackRateLimitError(RuntimeError):
     """Raised when Telegram enforces a long (>25s) FloodWait so callers respond cleanly without hanging."""
 
-    def __init__(self, retry_after: int, phase: str = "create") -> None:
+    def __init__(
+        self,
+        retry_after: int,
+        phase: str = "create",
+        *,
+        short_name: str = "",
+        uploaded: int = 0,
+    ) -> None:
         self.retry_after = max(1, int(retry_after))
         self.phase = phase
+        self.short_name = short_name
+        self.uploaded = max(0, int(uploaded))
         super().__init__(f"Rate limited ({phase}): retry in {self.retry_after}s")
 
 
@@ -256,10 +265,12 @@ async def _retry_on_flood(
     last_wait = max_auto_wait
     for attempt in range(max_retries):
         if phase == "add":
-            add_rem = get_add_cooldown_remaining()
-            if add_rem > max_auto_wait:
-                raise PackRateLimitError(add_rem, "add")
-            if add_rem > 0:
+            while True:
+                add_rem = get_add_cooldown_remaining()
+                if add_rem <= 0:
+                    break
+                if add_rem > max_auto_wait:
+                    raise PackRateLimitError(add_rem, "add")
                 if on_flood:
                     await on_flood(add_rem)
                 await asyncio.sleep(add_rem)
@@ -437,16 +448,19 @@ async def upload_new_emoji_pack(
         if _ADD_TILE_GAP_SEC > 0:
             await asyncio.sleep(_ADD_TILE_GAP_SEC)
         sticker = _to_input_sticker(tile)
-        ok = await _retry_on_flood(
-            lambda s=sticker: bot.add_sticker_to_set(
-                user_id=user_id,
-                name=short_name,
-                sticker=s,
-            ),
-            on_flood=on_flood,
-            max_retries=2,
-            phase="add",
-        )
+        try:
+            ok = await _retry_on_flood(
+                lambda s=sticker: bot.add_sticker_to_set(
+                    user_id=user_id,
+                    name=short_name,
+                    sticker=s,
+                ),
+                on_flood=on_flood,
+                max_retries=2,
+                phase="add",
+            )
+        except PackRateLimitError as exc:
+            raise PackRateLimitError(exc.retry_after, exc.phase, short_name=short_name, uploaded=uploaded) from exc
         if not ok:
             raise RuntimeError(f"Telegram rejected item #{uploaded + 1} during addStickerToSet.")
         uploaded += 1
@@ -516,16 +530,19 @@ async def append_tiles_to_pack(
         if _ADD_TILE_GAP_SEC > 0 and added > 0:
             await asyncio.sleep(_ADD_TILE_GAP_SEC)
         sticker = _to_input_sticker(tile)
-        await _retry_on_flood(
-            lambda s=sticker: bot.add_sticker_to_set(
-                user_id=user_id,
-                name=short_name,
-                sticker=s,
-            ),
-            on_flood=on_flood,
-            max_retries=2,
-            phase="add",
-        )
+        try:
+            await _retry_on_flood(
+                lambda s=sticker: bot.add_sticker_to_set(
+                    user_id=user_id,
+                    name=short_name,
+                    sticker=s,
+                ),
+                on_flood=on_flood,
+                max_retries=2,
+                phase="add",
+            )
+        except PackRateLimitError as exc:
+            raise PackRateLimitError(exc.retry_after, exc.phase, short_name=short_name, uploaded=added) from exc
         added += 1
         if on_progress and (added % 5 == 0 or added == len(tiles)):
             await on_progress(added, len(tiles))

@@ -100,22 +100,23 @@ class _PremiumMetaMixin:
                 if unames.get(k) != norm:
                     unames[k] = norm
                     changed = True
-                # If a pending username grant matches this user, bind it to their numeric ID too
+                # Bind a pending username grant to this numeric ID ONCE; never transfer a linked grant!
                 prem = meta.setdefault("premium", {})
                 by_user: dict[str, Any] = prem.setdefault("by_username", {})
                 if norm in by_user:
                     entry = by_user[norm]
-                    if entry.get("user_id") != uid:
+                    linked_id = entry.get("user_id")
+                    if linked_id is None:
                         entry["user_id"] = uid
                         changed = True
-                    by_id: dict[str, Any] = prem.setdefault("by_id", {})
-                    if k not in by_id:
-                        by_id[k] = {
-                            "username": norm,
-                            "granted_by": entry.get("granted_by", 0),
-                            "ts": entry.get("ts", int(time.time())),
-                        }
-                        changed = True
+                        by_id: dict[str, Any] = prem.setdefault("by_id", {})
+                        if k not in by_id:
+                            by_id[k] = {
+                                "username": norm,
+                                "granted_by": entry.get("granted_by", 0),
+                                "ts": entry.get("ts", int(time.time())),
+                            }
+                            changed = True
             elif k in unames:
                 unames.pop(k, None)
                 changed = True
@@ -257,12 +258,16 @@ class _PremiumMetaMixin:
             return False
         by_id: dict[str, Any] = prem.get("by_id") or {}
         by_user: dict[str, Any] = prem.get("by_username") or {}
-        if str(int(user_id)) in by_id:
+        uid = int(user_id)
+        if str(uid) in by_id:
             return True
         un = (username or "").strip().lstrip("@").lower()
         if not un:
-            un = str((meta.get("usernames") or {}).get(str(int(user_id))) or "").lower()
-        return bool(un and un in by_user)
+            un = str((meta.get("usernames") or {}).get(str(uid)) or "").lower()
+        if un and un in by_user:
+            linked_id = (by_user[un] or {}).get("user_id")
+            return linked_id is None or int(linked_id) == uid
+        return False
 
     async def list_premium_users(self) -> list[dict[str, Any]]:
         meta = await self._get_meta_cached(ttl=5.0)
@@ -791,7 +796,10 @@ class SupabaseDatabase(_PremiumMetaMixin):
 
     def _user_lock(self, uid: int) -> asyncio.Lock:
         if len(self._user_flush_locks) > 1000:
-            self._user_flush_locks.clear()
+            # Only evict idle unlocked locks; never replace a lock held by an in-flight PATCH!
+            idle = [k for k, lk in self._user_flush_locks.items() if k != uid and not lk.locked() and not getattr(lk, "_waiters", None)]
+            for k in idle[:500]:
+                self._user_flush_locks.pop(k, None)
         lock = self._user_flush_locks.get(uid)
         if lock is None:
             lock = asyncio.Lock()
@@ -953,9 +961,6 @@ class SupabaseDatabase(_PremiumMetaMixin):
                     "users",
                     params={"user_id": f"eq.{uid}", "select": "*", "limit": "1"},
                 )
-            # Brand-new user row definitely starts with no pending action & no draft
-            self._pending_cache[uid] = (now_m, None)
-            self._draft_cache[uid] = (now_m, None)
         row = rows[0]
         prefs = UserPrefs(
             user_id=int(row["user_id"]),
@@ -994,18 +999,22 @@ class SupabaseDatabase(_PremiumMetaMixin):
         if field not in allowed:
             raise ValueError(f"Disallowed preference field: {field}")
         uid = int(user_id)
-        prefs = await self.ensure_user(uid)
-        await self._req(
-            "PATCH",
-            "users",
-            params={"user_id": f"eq.{uid}"},
-            json_body={field: value},
-            extra_headers={"Prefer": "return=minimal"},
-        )
-        # Update cache in place so the next read is instant (0ms!)
-        updated_dict = prefs.__dict__.copy()
-        updated_dict[field] = value
-        self._prefs_cache[uid] = (time.monotonic(), UserPrefs(**updated_dict))
+        await self.ensure_user(uid)
+        async with self._user_lock(uid):
+            await self._req(
+                "PATCH",
+                "users",
+                params={"user_id": f"eq.{uid}"},
+                json_body={field: value},
+                extra_headers={"Prefer": "return=minimal"},
+            )
+            cached = self._prefs_cache.get(uid)
+            if cached:
+                updated_dict = cached[1].__dict__.copy()
+                updated_dict[field] = value
+                self._prefs_cache[uid] = (time.monotonic(), UserPrefs(**updated_dict))
+            else:
+                self._prefs_cache.pop(uid, None)
 
     async def _flush_pending(self, uid: int, ver: int, action: str | None) -> None:
         try:
@@ -1020,9 +1029,12 @@ class SupabaseDatabase(_PremiumMetaMixin):
                     extra_headers={"Prefer": "return=minimal"},
                 )
         except Exception as exc:
-            logger.debug("Background pending patch skipped for %d: %s", uid, exc)
+            logger.warning("Background pending patch failed for %d: %s", uid, exc)
+            if self._pending_ver.get(uid) == ver:
+                # Don't leave a failed write looking saved in cache; allow retry & DB reload
+                self._pending_cache.pop(uid, None)
 
-    async def _flush_draft(self, uid: int, ver: int, payload: str) -> None:
+    async def _flush_draft(self, uid: int, ver: int, payload: str, *, raise_on_error: bool = False) -> None:
         try:
             async with self._user_lock(uid):
                 if self._draft_ver.get(uid) != ver:
@@ -1036,6 +1048,10 @@ class SupabaseDatabase(_PremiumMetaMixin):
                 )
         except Exception as exc:
             logger.warning("Background draft patch failed for %d: %s", uid, exc)
+            if self._draft_ver.get(uid) == ver:
+                self._draft_cache.pop(uid, None)
+            if raise_on_error:
+                raise
 
     async def set_pending_action(self, user_id: int, action: str | None) -> None:
         uid = int(user_id)
@@ -1056,8 +1072,9 @@ class SupabaseDatabase(_PremiumMetaMixin):
         if cached and (now_m - cached[0]) < self._state_ttl:
             return cached[1]
         await self.ensure_user(uid)
+        now_m = time.monotonic()
         cached = self._pending_cache.get(uid)
-        if cached:
+        if cached and (now_m - cached[0]) < self._state_ttl:
             return cached[1]
         rows, _ = await self._req(
             "GET",
@@ -1076,7 +1093,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
         await self.ensure_user(uid)
         payload = json.dumps(opts.__dict__, ensure_ascii=False)
         if sync:
-            await self._flush_draft(uid, ver, payload)
+            await self._flush_draft(uid, ver, payload, raise_on_error=True)
         else:
             self._spawn_bg(self._flush_draft(uid, ver, payload))
 
@@ -1087,8 +1104,9 @@ class SupabaseDatabase(_PremiumMetaMixin):
         if cached and (now_m - cached[0]) < self._state_ttl:
             return cached[1]
         await self.ensure_user(uid)
+        now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
-        if cached:
+        if cached and (now_m - cached[0]) < self._state_ttl:
             return cached[1]
         rows, _ = await self._req(
             "GET",

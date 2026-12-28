@@ -421,7 +421,14 @@ def build_admin_router(
         uid = message.from_user.id
         if not await guard(uid, lambda t: message.answer(t)):
             return
-        if uid not in bc_state:
+        state = bc_state.get(uid)
+        if state in ("prem_add", "prem_del"):
+            await message.answer(
+                "⚠️ Send a text <b>@username</b> (not a photo), or /cancel to abort.",
+                reply_markup=_back_admin_kb(),
+            )
+            return
+        if state not in ("raw", "ai"):
             await message.answer("Tap Broadcast first in /admin.", reply_markup=_admin_menu_kb())
             return
         caption = (message.caption or "").strip()
