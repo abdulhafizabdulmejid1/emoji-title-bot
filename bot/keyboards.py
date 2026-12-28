@@ -520,7 +520,7 @@ def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarku
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
+def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100) -> InlineKeyboardMarkup:
     """Signature templates grid: GREEN premium/VIP (incl. full-width Row 1 VIP) + free templates."""
     from .templates import TEMPLATES
 
@@ -561,10 +561,13 @@ def templates_kb(lang: str, is_vip: bool = False) -> InlineKeyboardMarkup:
         )
     rewards_lbl = "🎁 ሽልማቶች: 3 · 5 · 10" if lang == "am" else "🎁 Unlock: 3 · 5 · 10"
     rows.append([InlineKeyboardButton(text=rewards_lbl, callback_data="nav:invite", style="primary")])
+    if not is_vip:
+        pro_lbl = f"⭐ PRO — {stars_price} Stars"
+        rows.append([InlineKeyboardButton(text=pro_lbl, callback_data="stars:buy", style="success")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def invite_kb(lang: str, invite_url: str) -> InlineKeyboardMarkup:
+def invite_kb(lang: str, invite_url: str, stars_price: int = 100) -> InlineKeyboardMarkup:
     share_txt = quote(
         "💎 Free unlimited Telegram Custom Emoji & Photo-to-Sticker Bot!"
         if lang != "am"
@@ -575,6 +578,7 @@ def invite_kb(lang: str, invite_url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=tr(lang, "btn_share"), url=share_url)],
+            [InlineKeyboardButton(text=f"⭐ Get PRO — {stars_price} Stars", callback_data="stars:buy", style="success")],
             [InlineKeyboardButton(text=tr(lang, "btn_templates"), callback_data="nav:templates")],
         ]
     )

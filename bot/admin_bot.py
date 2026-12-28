@@ -43,6 +43,10 @@ def _admin_menu_kb() -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(text="💎 Manage Premium", callback_data="adm:prem", style="success"),
             ],
+            [
+                InlineKeyboardButton(text="📢 Force-Join ON/OFF", callback_data="adm:fj:tog"),
+                InlineKeyboardButton(text="⭐ Stars Price", callback_data="adm:stars:next"),
+            ],
         ]
     )
 
@@ -153,6 +157,9 @@ async def _format_stats_text(db: Database, main_bot_username: str) -> str:
     tg_breakdown = await db.tg_lang_breakdown()
     country_breakdown = await db.country_breakdown()
     total_refs = await db.total_referrals()
+    bcfg = await db.get_bot_settings()
+    stars_cnt, stars_sum = await db.stars_stats()
+    fj_status = f"ON (@{html.escape(bcfg['force_join_channel'])})" if bcfg["force_join_enabled"] else "OFF"
 
     lang_lines = "\n".join(
         f"• {lang_label(lg)}: <b>{cnt}</b>" for lg, cnt in breakdown
@@ -168,7 +175,9 @@ async def _format_stats_text(db: Database, main_bot_username: str) -> str:
         f"👥 Total Users: <b>{users}</b>\n"
         f"📦 Total Packs: <b>{packs}</b>\n"
         f"🧩 Total Emojis: <b>{emojis}</b>\n"
-        f"🎁 Total Referrals: <b>{total_refs}</b>\n\n"
+        f"🎁 Total Referrals: <b>{total_refs}</b>\n"
+        f"⭐ Stars Sales: <b>{stars_cnt}</b> (<b>{stars_sum} ⭐</b> · price: <b>{bcfg['stars_price']} ⭐</b>)\n"
+        f"📢 Force-Join: <b>{fj_status}</b>\n\n"
         f"<b>🌍 Users by Bot Language:</b>\n{lang_lines}\n\n"
         f"<b>📱 Telegram App Language (auto):</b>\n{tg_lines}\n\n"
         f"<b>🗺 Users by Country (/country):</b>\n{country_lines}"
@@ -262,6 +271,36 @@ def build_admin_router(
             await callback.message.edit_text(txt, reply_markup=_back_admin_kb())
         except TelegramBadRequest:
             await callback.message.answer(txt, reply_markup=_back_admin_kb())
+
+    @router.callback_query(F.data == "adm:fj:tog")
+    async def cb_fj_toggle(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        cfg = await db.get_bot_settings()
+        new_val = not bool(cfg["force_join_enabled"])
+        await db.set_bot_setting("force_join_enabled", new_val)
+        await callback.answer(f"📢 Force-Join: {'ON' if new_val else 'OFF'}")
+        txt = await _format_stats_text(db, main_bot_username)
+        try:
+            await callback.message.edit_text(txt, reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
+        except TelegramBadRequest:
+            pass
+
+    @router.callback_query(F.data == "adm:stars:next")
+    async def cb_stars_cycle(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        tiers = [50, 100, 150, 250, 500]
+        cfg = await db.get_bot_settings()
+        cur = int(cfg["stars_price"])
+        nxt = tiers[(tiers.index(cur) + 1) % len(tiers)] if cur in tiers else 100
+        await db.set_bot_setting("stars_price", nxt)
+        await callback.answer(f"⭐ Price set to {nxt} Stars")
+        txt = await _format_stats_text(db, main_bot_username)
+        try:
+            await callback.message.edit_text(txt, reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
+        except TelegramBadRequest:
+            pass
 
     @router.callback_query(F.data == "adm:prem")
     async def cb_prem_menu(callback: CallbackQuery) -> None:

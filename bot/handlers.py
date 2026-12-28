@@ -17,7 +17,9 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     InputMediaAnimation,
     InputMediaPhoto,
+    LabeledPrice,
     Message,
+    PreCheckoutQuery,
 )
 
 from .config import Settings
@@ -853,6 +855,155 @@ def build_router(
             tr(prefs.lang, "templates_title"),
             reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
         )
+
+    _fj_ok_cache: dict[int, float] = {}
+
+    async def _is_channel_member(bot: Bot, uid: int, channel: str) -> bool:
+        """Check membership in @channel; fails OPEN if bot is not yet admin so users are never locked out."""
+        import time as _t
+
+        now = _t.monotonic()
+        if uid in settings.admin_ids:
+            return True
+        if now - _fj_ok_cache.get(uid, 0.0) < 600.0:
+            return True
+        chat_ref = f"@{channel.lstrip('@').strip()}"
+        try:
+            member = await bot.get_chat_member(chat_ref, uid)
+            status = str(getattr(member, "status", "") or "").lower()
+            if status in ("left", "kicked"):
+                return False
+            if len(_fj_ok_cache) > 2000:
+                _fj_ok_cache.clear()
+            _fj_ok_cache[uid] = now
+            return True
+        except Exception as exc:
+            logger.warning("Force-join check skipped for %s (add bot as admin to channel): %s", chat_ref, exc)
+            return True
+
+    async def _ensure_joined_channel(bot: Bot, target_msg: Message, uid: int, lang: str) -> bool:
+        bcfg = await db.get_bot_settings()
+        if not bcfg["force_join_enabled"]:
+            return True
+        channel = bcfg["force_join_channel"]
+        if await _is_channel_member(bot, uid, channel):
+            return True
+        url = f"https://t.me/{channel}"
+        msg = (
+            f"📢 <b>ፓክ ከመፍጠርዎ በፊት ቻናላችንን ይቀላቀሉ!</b>\n\n"
+            f"አዳዲስ ዲዛይኖችና ዝመናዎችን ለማግኘት <b>@{html.escape(channel)}</b> ን ይቀላቀሉ፣ ከዚያ <b>ተቀላቅያለሁ</b> ይንኩ።"
+            if lang == "am"
+            else f"📢 <b>One quick step before creating your pack!</b>\n\n"
+            f"Join <b>@{html.escape(channel)}</b> for updates &amp; new designs, then tap <b>I Joined</b> below."
+        )
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=f"📢 Join @{channel}", url=url, style="primary")],
+                [InlineKeyboardButton(text=("✅ ተቀላቅያለሁ" if lang == "am" else "✅ I Joined"), callback_data="fj:check", style="success")],
+            ]
+        )
+        await target_msg.answer(msg, reply_markup=kb, disable_web_page_preview=True)
+        return False
+
+    async def _send_stars_invoice(target_msg: Message, uid: int, lang: str) -> None:
+        bcfg = await db.get_bot_settings()
+        price = int(bcfg["stars_price"])
+        title = "TEXT 2 EMOJI PRO"
+        desc = (
+            "ሁሉንም VIP Templates፣ Gold Shapes/Colors፣ ያልተገደበ No-Watermark እና /brand @channel ይክፈቱ!"
+            if lang == "am"
+            else "Unlock ALL VIP Templates, Gold Shapes & Colors, unlimited No-Watermark & custom /brand @channel!"
+        )
+        await target_msg.answer_invoice(
+            title=title,
+            description=desc,
+            payload=f"pro_stars:{uid}:{price}",
+            provider_token="",
+            currency="XTR",
+            prices=[LabeledPrice(label="Full PRO Access", amount=price)],
+        )
+
+    @router.callback_query(F.data == "fj:check")
+    async def cb_fj_check(callback: CallbackQuery, bot: Bot) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        _fj_ok_cache.pop(uid, None)
+        bcfg = await db.get_bot_settings()
+        if not bcfg["force_join_enabled"] or await _is_channel_member(bot, uid, bcfg["force_join_channel"]):
+            await callback.answer("✅ Verified! You can create packs now.", show_alert=True)
+            try:
+                await callback.message.delete()
+            except TelegramBadRequest:
+                pass
+        else:
+            await callback.answer(
+                f"Please join @{bcfg['force_join_channel']} first!"
+                if prefs.lang != "am"
+                else f"እባክዎ መጀመሪያ @{bcfg['force_join_channel']} ይቀላቀሉ!",
+                show_alert=True,
+            )
+
+    @router.message(Command("premium", "buy", "pro"))
+    async def cmd_buy_pro(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        if await db.is_premium_user(uid):
+            await message.answer(
+                "💎 <b>Full PRO ቀድሞ ነቅቷል!</b>" if prefs.lang == "am" else "💎 <b>Full PRO is already active on your account!</b>"
+            )
+            return
+        await _send_stars_invoice(message, uid, prefs.lang)
+
+    @router.callback_query(F.data == "stars:buy")
+    async def cb_stars_buy(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        if await db.is_premium_user(uid):
+            await callback.answer("💎 Full PRO is already active!", show_alert=True)
+            return
+        await callback.answer("⭐")
+        await _send_stars_invoice(callback.message, uid, prefs.lang)
+
+    @router.pre_checkout_query()
+    async def on_pre_checkout(query: PreCheckoutQuery) -> None:
+        payload = str(query.invoice_payload or "")
+        if payload.startswith("pro_stars:") and query.currency == "XTR":
+            await query.answer(ok=True)
+        else:
+            await query.answer(ok=False, error_message="Invalid payment request.")
+
+    @router.message(F.successful_payment)
+    async def on_successful_payment(message: Message) -> None:
+        if not message.from_user or not message.successful_payment:
+            return
+        sp = message.successful_payment
+        if sp.currency != "XTR" or not str(sp.invoice_payload or "").startswith("pro_stars:"):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        is_new = await db.record_stars_payment(uid, sp.telegram_payment_charge_id, sp.total_amount)
+        if not is_new:
+            return
+        await db.grant_premium(str(uid), granted_by=0)
+        un = (message.from_user.username or "").strip()
+        if un:
+            await db.remember_username(uid, un)
+        congrats = (
+            f"🎉 <b>እንኳን ደስ አለዎት! Full PRO ነቅቷል!</b>\n\n"
+            f"⭐ የተከፈለ: <b>{sp.total_amount} Stars</b>\n"
+            f"✨ ሁሉም VIP Templates፣ Gold Shapes/Colors፣ ያልተገደበ No-Watermark እና <code>/brand @channel</code> አሁን ተከፍተዋል!"
+            if prefs.lang == "am"
+            else f"🎉 <b>Welcome to Full PRO!</b>\n\n"
+            f"⭐ Paid: <b>{sp.total_amount} Stars</b>\n"
+            f"✨ ALL VIP Templates, Gold Shapes &amp; Colors, unlimited No-Watermark &amp; <code>/brand @channel</code> are now unlocked!"
+        )
+        await send_with_effect(message, congrats, effect_id=EFFECT_CONFETTI)
 
     @router.callback_query(F.data == "nav:templates")
     async def cb_nav_templates(callback: CallbackQuery) -> None:
@@ -2320,6 +2471,8 @@ def build_router(
             )
             return
         await callback.answer("⏳")
+        if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+            return
         est = renderer.estimate_count(draft)
         status_msg = await callback.message.answer(tr(lang, "rendering", bar=_progress_bar(0, est), done=0, total=est))
 
@@ -2557,6 +2710,9 @@ def build_router(
                 "⏳ ትንሽ ጠብቀው ይሞክሩ!" if lang == "am" else "⏳ Please wait a few seconds before building another pack.",
                 show_alert=True,
             )
+            return
+        if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+            await callback.answer()
             return
         _, cols_s, rows_s = callback.data.split(":")
         cols, rows = int(cols_s), int(rows_s)

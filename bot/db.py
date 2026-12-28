@@ -289,6 +289,50 @@ class _PremiumMetaMixin:
             out.append({"username": un, "user_id": int(k_id) if k_id.isdigit() else None, "ts": int((info or {}).get("ts") or 0)})
         return out
 
+    async def get_bot_settings(self) -> dict[str, Any]:
+        """Runtime bot settings stored in -999 meta JSON (no schema migration required)."""
+        meta = await self._get_meta_cached(ttl=10.0)
+        cfg = meta.get("bot_settings") or {}
+        return {
+            "force_join_enabled": bool(cfg.get("force_join_enabled", True)),
+            "force_join_channel": str(cfg.get("force_join_channel") or "text2emojiiupdate").lstrip("@").strip() or "text2emojiiupdate",
+            "stars_price": max(1, int(cfg.get("stars_price") or 100)),
+        }
+
+    async def set_bot_setting(self, key: str, value: Any) -> dict[str, Any]:
+        if key not in ("force_join_enabled", "force_join_channel", "stars_price"):
+            raise ValueError(f"Unsupported setting: {key}")
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            cfg = meta.setdefault("bot_settings", {})
+            cfg[key] = value
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+        return await self.get_bot_settings()
+
+    async def record_stars_payment(self, user_id: int, charge_id: str, amount: int) -> bool:
+        """Idempotently record a Telegram Stars (XTR) payment and return True if newly recorded."""
+        cid = (charge_id or "").strip()
+        if not cid:
+            return False
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            pays: dict[str, Any] = meta.setdefault("stars_payments", {})
+            if cid in pays:
+                return False
+            pays[cid] = {"user_id": int(user_id), "amount": int(amount), "ts": int(time.time())}
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+        return True
+
+    async def stars_stats(self) -> tuple[int, int]:
+        """Return (total_payments_count, total_stars_earned)."""
+        meta = await self._get_meta_cached(ttl=15.0)
+        pays = meta.get("stars_payments") or {}
+        total_cnt = len(pays)
+        total_stars = sum(int((v or {}).get("amount") or 0) for v in pays.values())
+        return total_cnt, total_stars
+
 
 class Database(_PremiumMetaMixin):
     def __init__(self, path: Path, default_lang: str = "en") -> None:
