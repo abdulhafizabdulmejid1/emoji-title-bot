@@ -732,7 +732,7 @@ def _build_tgs_bytes(
     tile_index = max(0, min(int(tile_index), tile_count - 1))
     is_multi = tile_count > 1
     dx_banner = (tile_count * TGS_SIZE) * 0.5 - (tile_index * TGS_SIZE) - (TGS_SIZE * 0.5)
-    banner_w = tile_count * TGS_SIZE - 32 if is_multi else 0
+    banner_w = tile_count * TGS_SIZE - 48 if is_multi else 0
 
     has_bg = style in (
         "pill", "rounded", "square", "ticket", "ribbon",
@@ -740,11 +740,11 @@ def _build_tgs_bytes(
         "luxury", "glass",
     )
     if is_multi:
-        text_box_w = float(banner_w) - (110.0 if has_bg else 60.0)
-        text_box_h = 305.0 if has_bg else 400.0
+        text_box_w = float(banner_w) - (124.0 if has_bg else 60.0)
+        text_box_h = 164.0 if has_bg else 340.0
     else:
-        text_box_w = 370.0 if has_bg else 410.0
-        text_box_h = 305.0 if has_bg else 410.0
+        text_box_w = 340.0 if has_bg else 380.0
+        text_box_h = 164.0 if has_bg else 350.0
     contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals, already_shaped=already_shaped)
     if not contours:
         # Clean diamond fallback vector if a character has no vector outline in any font
@@ -1003,28 +1003,28 @@ def _build_tgs_bytes(
             bg_fill = _grad_fill(bg1, bg2, [-210, -210], [210, 210], shimmer=(animation == "shimmer"))
             bg_fill["o"] = {"a": 0, "k": 68}
             bg_stroke = _stroke((255, 255, 255), 10, 80)
-            rad = 210.0
-            rw, rh = (banner_w if is_multi else 476), 420
+            rad = 155.0
+            rw, rh = (banner_w if is_multi else 456), 310
         elif style == "square":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = None
-            rad = 28.0
-            rw, rh = (banner_w if is_multi else 476), 420
+            rad = 22.0
+            rw, rh = (banner_w if is_multi else 456), 310
         elif style == "rounded":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = None
-            rad = 90.0
-            rw, rh = (banner_w if is_multi else 476), 420
+            rad = 68.0
+            rw, rh = (banner_w if is_multi else 456), 300
         elif style == "stripe":
             bg_fill = _grad_fill((15, 23, 42), (30, 41, 59), [0, -160], [0, 160])
             bg_stroke = _stroke(glow_rgb, 10, 90)
-            rad = 68.0
-            rw, rh = (banner_w if is_multi else 476), 420
+            rad = 56.0
+            rw, rh = (banner_w if is_multi else 456), 300
         elif style == "double":
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             bg_stroke = _stroke((255, 255, 255), 14, 92)
-            rad = 76.0
-            rw, rh = (banner_w if is_multi else 476), 420
+            rad = 64.0
+            rw, rh = (banner_w if is_multi else 456), 300
         elif style == "dashed":
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             dash_st = _stroke((255, 255, 255), 7, 92)
@@ -1032,8 +1032,8 @@ def _build_tgs_bytes(
                 {"n": "d", "nm": "dash", "v": {"a": 0, "k": 28}},
                 {"n": "g", "nm": "gap", "v": {"a": 0, "k": 18}},
             ]
-            rad = 68.0
-            rw, rh = (banner_w if is_multi else 476), 420
+            rad = 56.0
+            rw, rh = (banner_w if is_multi else 456), 300
             layers.append(
                 {
                     "ddd": 0,
@@ -1056,8 +1056,8 @@ def _build_tgs_bytes(
             # Front pill first (higher z-order in Lottie), then offset extruded rear 3D pill behind it!
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
             bg_stroke = None
-            rad = 214.0
-            rw, rh = (banner_w - 20 if is_multi else 468), 428
+            rad = 150.0
+            rw, rh = (banner_w - 20 if is_multi else 448), 296
             layers.append(
                 {
                     "ddd": 0,
@@ -1138,8 +1138,8 @@ def _build_tgs_bytes(
         elif style == "chatbubble":
             # Speech bubble: pill FIRST (higher z-order), pointer tail BEHIND it so gradients never clash!
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
-            rad = 130.0
-            rw, rh = (banner_w - 12 if is_multi else 472), 400
+            rad = 110.0
+            rw, rh = (banner_w - 12 if is_multi else 452), 286
             layers.append(
                 {
                     "ddd": 0,
@@ -1195,13 +1195,13 @@ def _build_tgs_bytes(
         elif style == "ticket":
             bg_fill = _solid_fill(bg1, 100)
             bg_stroke = _stroke(bg2, 8, 90)
-            rad = 44.0
-            rw, rh = (banner_w if is_multi else 476), 416
+            rad = 36.0
+            rw, rh = (banner_w if is_multi else 456), 296
         else:
-            bg_fill = _grad_fill(bg1, bg2, [-(banner_w * 0.5) if is_multi else -238, -214], [(banner_w * 0.5) if is_multi else 238, 214], shimmer=(animation == "shimmer"))
+            bg_fill = _grad_fill(bg1, bg2, [-(banner_w * 0.5) if is_multi else -230, -150], [(banner_w * 0.5) if is_multi else 230, 150], shimmer=(animation == "shimmer"))
             bg_stroke = None
-            rad = 214.0
-            rw, rh = (banner_w if is_multi else 480), 428
+            rad = 150.0
+            rw, rh = (banner_w if is_multi else 460), 300
         if has_bg:
             layers.append(
                 {

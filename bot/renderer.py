@@ -387,12 +387,12 @@ def _render_styled_canvas(
         "luxury", "glass",
     )
     margin_x = max(4, int(round((14 if has_bg else 18) * sc)))
-    margin_y = max(6, int(round((30 if style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe") else (26 if style in ("ribbon", "shield", "double") else (16 if has_bg else 14))) * sc)))
-    # Multi-line long text needs slightly tighter vertical padding inside the capsule/box
+    margin_y = max(6, int(round((66 if style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe") else (52 if style in ("ribbon", "shield", "double") else (22 if has_bg else 20))) * sc)))
+    # Multi-line long text needs more vertical breathing room inside the capsule/box
     if len(lines) >= 2 and style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe", "double"):
-        margin_y = max(6, int(round(18 * sc)))
+        margin_y = max(6, int(round(24 * sc)))
     elif len(lines) >= 2 and style in ("ribbon", "shield"):
-        margin_y = max(6, int(round(20 * sc)))
+        margin_y = max(6, int(round(28 * sc)))
 
     if style == "pill":
         # Exact horizontal gradient pill (sampled directly from user's reference: #2C88CF -> #57ABE7)
@@ -632,8 +632,8 @@ def _render_styled_canvas(
         canvas.alpha_composite(rim)
 
     flat_badge = style in ("pill", "rounded", "square", "ticket", "ribbon", "chatbubble", "shield", "banner3d", "dashed", "stripe", "double")
-    pad_inner_x = max(14, int(round((72 if style == "shield" else (68 if style in ("pill", "ticket", "stripe", "double") else (54 if has_bg else 32))) * sc)))
-    pad_inner_y = max(10, int(round(((margin_y + (28 if style in ("chatbubble", "double", "dashed") else 18) * sc) if flat_badge else (64 * sc if style == "outline" else (58 * sc if has_bg else 44 * sc))))))
+    pad_inner_x = max(14, int(round((72 if style == "shield" else (56 if style in ("pill", "ticket", "stripe", "double") else (50 if has_bg else 32))) * sc)))
+    pad_inner_y = max(10, int(round(((margin_y + (20 if len(lines) >= 2 else (36 if style in ("chatbubble", "double", "dashed") else 34)) * sc) if flat_badge else (64 * sc if style == "outline" else (58 * sc if has_bg else 44 * sc))))))
     avail_w = max(80, w - 2 * pad_inner_x)
     avail_h = max(48, h - 2 * pad_inner_y)
     font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h)
@@ -768,12 +768,12 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         cx = int((-0.25 + t * 1.50) * w)
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
-        bw = max(12, int(h * 0.12))
+        bw = max(12, int(h * 0.14))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 3, h), (cx - bw * 1.7, h)],
-            fill=(255, 255, 255, 45),
+            fill=(255, 255, 255, 28),
         )
-        band = band.filter(ImageFilter.GaussianBlur(6))
+        band = band.filter(ImageFilter.GaussianBlur(14))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
         out.alpha_composite(band)
         return out
@@ -849,12 +849,12 @@ def _apply_preview_anim_frame_pillow(base_rgba: Image.Image, anim: str, frame_id
         cx = int((-0.25 + t * 1.5) * w)
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
-        bw = max(14, int(h * 0.16))
+        bw = max(16, int(h * 0.22))
         bd.polygon(
             [(cx - bw, 0), (cx + bw // 2, 0), (cx - bw // 2, h), (cx - bw * 2, h)],
-            fill=(255, 255, 255, 42),
+            fill=(255, 255, 255, 26),
         )
-        band = band.filter(ImageFilter.GaussianBlur(10))
+        band = band.filter(ImageFilter.GaussianBlur(18))
         band.putalpha(ImageChops.darker(band.getchannel("A"), out.getchannel("A")))
         out.alpha_composite(band)
         return out
