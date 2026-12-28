@@ -42,6 +42,7 @@ def _admin_menu_kb() -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton(text="💎 Manage Premium", callback_data="adm:prem", style="success"),
+                InlineKeyboardButton(text="🎁 Promo Codes", callback_data="adm:promo"),
             ],
             [
                 InlineKeyboardButton(text="📢 Force-Join ON/OFF", callback_data="adm:fj:tog"),
@@ -271,6 +272,64 @@ def build_admin_router(
             await callback.message.edit_text(txt, reply_markup=_back_admin_kb())
         except TelegramBadRequest:
             await callback.message.answer(txt, reply_markup=_back_admin_kb())
+
+    @router.callback_query(F.data == "adm:promo")
+    async def cb_promo_list(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        codes = await db.list_promo_codes()
+        if not codes:
+            body = "<i>No promo codes yet.</i>"
+        else:
+            body = "\n".join(
+                f"• <code>{html.escape(c['code'])}</code> — <b>{c['used']} / {c['max_uses']}</b> used"
+                for c in codes
+            )
+        txt = (
+            f"🎁 <b>Promo / Redeem Codes (Full PRO)</b>\n\n{body}\n\n"
+            f"• Create: <code>/newcode EID2026 10</code>\n"
+            f"• Delete: <code>/delcode EID2026</code>\n"
+            f"Users redeem with: <code>/redeem EID2026</code>"
+        )
+        await callback.answer()
+        try:
+            await callback.message.edit_text(txt, reply_markup=_back_admin_kb())
+        except TelegramBadRequest:
+            await callback.message.answer(txt, reply_markup=_back_admin_kb())
+
+    @router.message(Command("newcode"))
+    async def cmd_new_code(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        parts = (message.text or "").strip().split()
+        if len(parts) < 2:
+            await message.answer("Usage: <code>/newcode CODE USES</code>\nExample: <code>/newcode EID2026 10</code>", reply_markup=_back_admin_kb())
+            return
+        raw_code = parts[1]
+        uses = int(parts[2]) if (len(parts) >= 3 and parts[2].isdigit()) else 10
+        ok, res = await db.create_promo_code(raw_code, max_uses=uses, created_by=message.from_user.id)
+        if not ok:
+            await message.answer(f"⚠️ {html.escape(res)}", reply_markup=_back_admin_kb())
+            return
+        await message.answer(
+            f"✅ Promo code <code>{html.escape(res)}</code> created for <b>{uses}</b> users!\n"
+            f"Share on @text2emojiiupdate: <code>/redeem {html.escape(res)}</code>",
+            reply_markup=_admin_menu_kb(),
+        )
+
+    @router.message(Command("delcode"))
+    async def cmd_del_code(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        parts = (message.text or "").strip().split(maxsplit=1)
+        if len(parts) < 2:
+            await message.answer("Usage: <code>/delcode CODE</code>", reply_markup=_back_admin_kb())
+            return
+        ok = await db.delete_promo_code(parts[1])
+        await message.answer(
+            f"🗑 Deleted <code>{html.escape(parts[1].strip().upper())}</code>." if ok else "⚠️ Code not found.",
+            reply_markup=_admin_menu_kb(),
+        )
 
     @router.callback_query(F.data == "adm:fj:tog")
     async def cb_fj_toggle(callback: CallbackQuery) -> None:

@@ -23,6 +23,7 @@ class EmojiTemplate:
     fx: str
     vip_only: bool = False
     featured_blue: bool = False
+    seasonal: str = ""  # "ramadan" | "eid" — auto-unlocked FREE for everyone on those blessed days!
 
     def label_for(self, lang: str) -> str:
         loc = TEMPLATE_LOCALIZATIONS.get(self.key, {})
@@ -181,6 +182,36 @@ TEMPLATE_LOCALIZATIONS: dict[str, dict[str, tuple[str, str]]] = {
         "ru": ("ВАЖНО", "ВАЖНО"), "pt": ("URGENTE", "URGENTE"), "hi": ("जरूरी", "जरूरी"), "tr": ("ACİL", "ACİL"),
         "de": ("WICHTIG", "WICHTIG"), "it": ("URGENTE", "URGENTE"), "fa": ("مهم", "فوری"), "id": ("PENTING", "PENTING"),
     },
+    "ramadan": {
+        "en": ("RAMADAN", "RAMADAN KAREEM"), "am": ("ረመዳን", "ረመዳን ከሪም"), "ar": ("رمضان كريم", "رمضان كريم"), "zh": ("斋月快乐", "斋月吉庆"),
+        "om": ("RAMADAANA", "RAMADAN"), "ti": ("ረመዳን", "ረመዳን ከሪም"), "fr": ("RAMADAN", "RAMADAN"), "es": ("RAMADÁN", "RAMADÁN"),
+        "ru": ("РАМАДАН", "РАМАДАН"), "pt": ("RAMADÃ", "RAMADÃ"), "hi": ("रमजान", "रमजान"), "tr": ("RAMAZAN", "RAMAZAN"),
+        "de": ("RAMADAN", "RAMADAN"), "it": ("RAMADAN", "RAMADAN"), "fa": ("رمضان", "رمضان کریم"), "id": ("RAMADAN", "RAMADAN"),
+    },
+    "eid": {
+        "en": ("EID MUBARAK", "EID MUBARAK"), "am": ("ኢድ ሙባረክ", "ኢድ ሙባረክ"), "ar": ("عيد مبارك", "عيد مبارك"), "zh": ("开斋节快乐", "节日快乐"),
+        "om": ("IID MUBAARAK", "EID MUBARAK"), "ti": ("ኢድ ሙባረክ", "ኢድ ሙባረክ"), "fr": ("AÏD MOUBARAK", "AÏD MOUBARAK"), "es": ("EID MUBARAK", "EID MUBARAK"),
+        "ru": ("ИД МУБАРАК", "ИД МУБАРАК"), "pt": ("EID MUBARAK", "EID MUBARAK"), "hi": ("ईद मुबारक", "ईद मुबारक"), "tr": ("BAYRAM", "EID MUBARAK"),
+        "de": ("EID MUBARAK", "EID MUBARAK"), "it": ("EID MUBARAK", "EID MUBARAK"), "fa": ("عید مبارک", "عید مبارک"), "id": ("EID MUBARAK", "EID MUBARAK"),
+    },
+    "eid_fitr": {
+        "en": ("EID AL-FITR", "EID AL-FITR"), "am": ("ኢድ አል-ፊጥር", "ኢድ አል-ፊጥር"), "ar": ("عيد الفطر", "عيد الفطر"), "zh": ("开斋节", "开斋节"),
+        "om": ("IID AL-FITR", "EID AL-FITR"), "ti": ("ኢድ አል-ፊጥር", "ኢድ አል-ፊጥር"), "fr": ("AÏD EL-FITR", "AÏD EL-FITR"), "es": ("EID AL-FITR", "EID AL-FITR"),
+        "ru": ("УРАЗА-БАЙРАМ", "ИД АЛЬ-ФИТР"), "pt": ("EID AL-FITR", "EID AL-FITR"), "hi": ("ईद-उल-फ़ित्र", "ईद"), "tr": ("RAMAZAN BAYRAMI", "EID AL-FITR"),
+        "de": ("EID AL-FITR", "EID AL-FITR"), "it": ("EID AL-FITR", "EID AL-FITR"), "fa": ("عید فطر", "عید فطر"), "id": ("IDUL FITRI", "IDUL FITRI"),
+    },
+    "eid_adha": {
+        "en": ("EID AL-ADHA", "EID AL-ADHA"), "am": ("ኢድ አል-አድሃ", "ኢድ አል-አድሃ"), "ar": ("عيد الأضحى", "عيد الأضحى"), "zh": ("宰牲节", "宰牲节"),
+        "om": ("IID AL-ADHAA", "EID AL-ADHA"), "ti": ("ኢድ አል-ኣድሓ", "ኢድ አል-ኣድሓ"), "fr": ("AÏD EL-ADHA", "AÏD EL-ADHA"), "es": ("EID AL-ADHA", "EID AL-ADHA"),
+        "ru": ("КУРБАН-БАЙРАМ", "ИД АЛЬ-АДХА"), "pt": ("EID AL-ADHA", "EID AL-ADHA"), "hi": ("ईद-उल-अज़हा", "ईद"), "tr": ("KURBAN BAYRAMI", "EID AL-ADHA"),
+        "de": ("EID AL-ADHA", "EID AL-ADHA"), "it": ("EID AL-ADHA", "EID AL-ADHA"), "fa": ("عید قربان", "عید قربان"), "id": ("IDUL ADHA", "IDUL ADHA"),
+    },
+    "new_year": {
+        "en": ("2026", "2026"), "am": ("2026", "2026"), "ar": ("2026", "2026"), "zh": ("2026", "2026"),
+        "om": ("2026", "2026"), "ti": ("2026", "2026"), "fr": ("2026", "2026"), "es": ("2026", "2026"),
+        "ru": ("2026", "2026"), "pt": ("2026", "2026"), "hi": ("2026", "2026"), "tr": ("2026", "2026"),
+        "de": ("2026", "2026"), "it": ("2026", "2026"), "fa": ("2026", "2026"), "id": ("2026", "2026"),
+    },
 }
 
 VIP_INVITES = 3
@@ -214,9 +245,49 @@ TEMPLATES: tuple[EmojiTemplate, ...] = (
     EmojiTemplate("exclusive", "💫", "EXCLUSIVE", "EXCLUSIVE", "double", "diamond", "shimmer", "akira", "diamond_crest", vip_only=True),
     EmojiTemplate("best", "🏆", "BEST SELLER", "BEST", "luxury", "gold", "pulse", "akira", "king_tiara", vip_only=True),
     EmojiTemplate("urgent", "🚨", "URGENT", "URGENT", "neon", "red", "pulse", "impact", "live_dot", vip_only=True),
+    # Seasonal Islamic & Neutral Event Templates (auto-unlock FREE for ALL users on Ramadan & Eid days!)
+    EmojiTemplate("ramadan", "🌙", "RAMADAN", "RAMADAN KAREEM", "luxury", "gold", "glow", "akira", "king_tiara", vip_only=True, seasonal="ramadan"),
+    EmojiTemplate("eid", "✨", "EID MUBARAK", "EID MUBARAK", "luxury", "emerald", "shimmer", "akira", "aurora_ribbon", vip_only=True, seasonal="eid"),
+    EmojiTemplate("eid_fitr", "🌙", "EID AL-FITR", "EID AL-FITR", "double", "gold", "glow", "akira", "diamond_crest", vip_only=True, seasonal="eid"),
+    EmojiTemplate("eid_adha", "🕌", "EID AL-ADHA", "EID AL-ADHA", "double", "emerald", "breathe", "akira", "diamond_crest", vip_only=True, seasonal="eid"),
+    EmojiTemplate("new_year", "🎉", "2026", "2026", "pill", "gold", "shimmer", "impact", "aurora_ribbon"),
 )
 
 TEMPLATE_MAP: dict[str, EmojiTemplate] = {t.key: t for t in TEMPLATES}
+
+
+def _gregorian_to_islamic_approx(y: int, m: int, d: int) -> tuple[int, int, int]:
+    """Pure-stdlib Tabular Islamic (Hijri) calendar conversion — returns (hy, hm, hd)."""
+    # Julian Day Number (Gregorian)
+    a = (14 - m) // 12
+    yy = y + 4800 - a
+    mm = m + 12 * a - 3
+    jdn = d + (153 * mm + 2) // 5 + 365 * yy + yy // 4 - yy // 100 + yy // 400 - 32045
+    l = jdn - 1948440 + 10632
+    n = (l - 1) // 10631
+    l = l - 10631 * n + 354
+    j = ((10985 - l) // 5316) * ((50 * l) // 17719) + (l // 5670) * ((43 * l) // 15238)
+    l = l - ((30 - j) // 15) * ((17719 * j) // 50) - (j // 16) * ((15238 * j) // 43) + 29
+    hm = (24 * l) // 709
+    hd = l - (709 * hm) // 24
+    hy = 30 * n + j - 30
+    return hy, hm, hd
+
+
+def is_seasonal_unlocked(seasonal: str) -> bool:
+    """Return True when Ramadan (month 9) or Eid al-Fitr (10/1-4) / Eid al-Adha (12/9-14) is active."""
+    if not seasonal:
+        return False
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc)
+    _, hm, hd = _gregorian_to_islamic_approx(now.year, now.month, now.day)
+    if seasonal == "ramadan":
+        return hm == 9 or (hm == 8 and hd >= 29)
+    if seasonal == "eid":
+        # Includes ±1 day buffer for moon sighting
+        return (hm == 10 and 1 <= hd <= 4) or (hm == 12 and 9 <= hd <= 14)
+    return False
 
 
 def referral_badge(count: int, lang: str = "en") -> str:

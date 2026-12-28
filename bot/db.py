@@ -333,6 +333,101 @@ class _PremiumMetaMixin:
         total_stars = sum(int((v or {}).get("amount") or 0) for v in pays.values())
         return total_cnt, total_stars
 
+    # ---------- Promo / Redeem Codes ----------
+    async def create_promo_code(self, code: str, max_uses: int = 10, created_by: int = 0) -> tuple[bool, str]:
+        norm = re.sub(r"[^A-Za-z0-9_-]", "", (code or "").strip()).upper()[:24]
+        if len(norm) < 3:
+            return False, "Code must be 3–24 letters/numbers."
+        uses = max(1, min(int(max_uses), 10000))
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            promos: dict[str, Any] = meta.setdefault("promo_codes", {})
+            promos[norm] = {
+                "max_uses": uses,
+                "used_by": [],
+                "created_by": int(created_by),
+                "ts": int(time.time()),
+            }
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+        return True, norm
+
+    async def delete_promo_code(self, code: str) -> bool:
+        norm = (code or "").strip().upper()
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            promos: dict[str, Any] = meta.get("promo_codes") or {}
+            if norm not in promos:
+                return False
+            promos.pop(norm, None)
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+        return True
+
+    async def list_promo_codes(self) -> list[dict[str, Any]]:
+        meta = await self._get_meta_cached(ttl=5.0)
+        promos: dict[str, Any] = meta.get("promo_codes") or {}
+        return [
+            {
+                "code": code,
+                "used": len(info.get("used_by") or []),
+                "max_uses": int(info.get("max_uses") or 1),
+            }
+            for code, info in sorted(promos.items())
+        ]
+
+    async def redeem_promo_code(self, code: str, user_id: int) -> tuple[bool, str]:
+        norm = (code or "").strip().upper()
+        uid = int(user_id)
+        if not norm or uid <= 0:
+            return False, "invalid"
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            promos: dict[str, Any] = meta.get("promo_codes") or {}
+            info = promos.get(norm)
+            if not info:
+                return False, "not_found"
+            used_by: list[int] = [int(x) for x in (info.get("used_by") or [])]
+            if uid in used_by:
+                return False, "already_used"
+            max_uses = int(info.get("max_uses") or 1)
+            if len(used_by) >= max_uses:
+                return False, "exhausted"
+            used_by.append(uid)
+            info["used_by"] = used_by
+            # Grant Full PRO immediately by numeric ID
+            prem = meta.setdefault("premium", {})
+            by_id: dict[str, Any] = prem.setdefault("by_id", {})
+            unames: dict[str, str] = meta.get("usernames") or {}
+            by_id[str(uid)] = {
+                "username": str(unames.get(str(uid)) or ""),
+                "granted_by": 0,
+                "promo": norm,
+                "ts": int(time.time()),
+            }
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+        return True, "ok"
+
+    # ---------- User Favorite Style Preset ----------
+    async def save_favorite_style(self, user_id: int, style_data: dict[str, Any]) -> None:
+        uid = int(user_id)
+        if uid <= 0:
+            return
+        allowed = ("font", "color", "style", "animation", "mode", "lines", "fmt")
+        clean = {k: style_data[k] for k in allowed if k in style_data}
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            favs: dict[str, Any] = meta.setdefault("fav_styles", {})
+            favs[str(uid)] = clean
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+
+    async def get_favorite_style(self, user_id: int) -> dict[str, Any] | None:
+        meta = await self._get_meta_cached(ttl=15.0)
+        fav = (meta.get("fav_styles") or {}).get(str(int(user_id)))
+        return dict(fav) if isinstance(fav, dict) else None
+
 
 class Database(_PremiumMetaMixin):
     def __init__(self, path: Path, default_lang: str = "en") -> None:

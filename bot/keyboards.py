@@ -121,6 +121,10 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                     callback_data="pick:fmt",
                 ),
             ],
+            [
+                InlineKeyboardButton(text=("⭐ ዲዛይን አስቀምጥ" if lang == "am" else "⭐ Save Style"), callback_data="fav:save"),
+                InlineKeyboardButton(text=("🔄 ዳግም አስጀምር" if lang == "am" else "🔄 Reset"), callback_data="fav:reset"),
+            ],
         ]
     )
 
@@ -522,12 +526,12 @@ def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarku
 
 def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100) -> InlineKeyboardMarkup:
     """Signature templates grid: GREEN premium/VIP (incl. full-width Row 1 VIP) + free templates."""
-    from .templates import TEMPLATES
+    from .templates import TEMPLATES, is_seasonal_unlocked
 
     rows: list[list[InlineKeyboardButton]] = []
     featured = [t for t in TEMPLATES if t.featured_blue]
-    free_t = [t for t in TEMPLATES if not t.vip_only and not t.featured_blue]
-    vip_t = [t for t in TEMPLATES if t.vip_only and not t.featured_blue]
+    free_t = [t for t in TEMPLATES if (not t.vip_only or is_seasonal_unlocked(t.seasonal)) and not t.featured_blue]
+    vip_t = [t for t in TEMPLATES if t.vip_only and not is_seasonal_unlocked(t.seasonal) and not t.featured_blue]
 
     # Row 1: Featured VIP button GREEN (`style="success"`) full-width alone!
     for t in featured:

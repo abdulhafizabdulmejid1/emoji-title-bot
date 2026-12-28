@@ -1019,6 +1019,82 @@ def build_router(
             reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
         )
 
+    @router.message(Command("redeem", "code"))
+    async def cmd_redeem(message: Message) -> None:
+        if not await guard_message(message):
+            return
+        uid = message.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = (message.text or "").strip().split(maxsplit=1)
+        if len(parts) < 2 or not parts[1].strip():
+            await message.answer(
+                "🎁 አጠቃቀም: <code>/redeem CODE</code>"
+                if prefs.lang == "am"
+                else "🎁 Usage: <code>/redeem CODE</code>"
+            )
+            return
+        code = parts[1].strip().upper()
+        ok, status = await db.redeem_promo_code(code, uid)
+        if ok:
+            msg = (
+                f"🎉 <b>እንኳን ደስ አለዎት! ኮድ <code>{html.escape(code)}</code> ተቀባይነት አግኝቷል!</b>\n\n"
+                "💎 <b>Full PRO</b> አሁን ተከፍቶልዎታል (VIP Templates፣ Gold Shapes/Colors፣ ያልተገደበ No-Watermark እና <code>/brand @channel</code>)!"
+                if prefs.lang == "am"
+                else f"🎉 <b>Code <code>{html.escape(code)}</code> redeemed!</b>\n\n"
+                "💎 <b>Full PRO</b> is now unlocked (VIP Templates, Gold Shapes &amp; Colors, unlimited No-Watermark &amp; <code>/brand @channel</code>)!"
+            )
+            await send_with_effect(message, msg, effect_id=EFFECT_CONFETTI)
+            return
+        errs = {
+            "not_found": ("⚠️ ይህ ኮድ አልተገኘም።" if prefs.lang == "am" else "⚠️ Code not found."),
+            "already_used": ("ℹ️ ይህን ኮድ ቀድሞ ተጠቅመዋል።" if prefs.lang == "am" else "ℹ️ You already redeemed this code."),
+            "exhausted": ("⏳ ይህ ኮድ አልቋል (ሁሉም ሰው ተጠቅሞታል)።" if prefs.lang == "am" else "⏳ This code has reached its limit."),
+        }
+        await message.answer(errs.get(status, "⚠️ Invalid code."))
+
+    @router.callback_query(F.data == "fav:save")
+    async def cb_fav_save(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        draft = await db.get_draft(uid)
+        if not draft:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        await db.save_favorite_style(uid, draft.__dict__)
+        await callback.answer(
+            "⭐ ተቀምጧል! ቀጣይ የሚልኩት ጽሁፍ በዚህ ዲዛይን ይወጣል።"
+            if prefs.lang == "am"
+            else "⭐ Saved! Your next texts will automatically use this style.",
+            show_alert=True,
+        )
+
+    @router.callback_query(F.data == "fav:reset")
+    async def cb_fav_reset(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        draft = await db.get_draft(uid)
+        if not draft:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        updated = RenderOptions(
+            text=draft.text,
+            mode="banner",
+            style="pill",
+            color="blue",
+            font=default_font_for_text(draft.text, "bold"),
+            fmt="tgs",
+            animation="shimmer",
+            lines=1,
+            template_fx="",
+        )
+        await db.save_draft(uid, updated, sync=True)
+        await callback.answer("🔄 Reset!")
+        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+
     @router.callback_query(F.data.startswith("tpl:"))
     async def cb_template_pick(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -1030,8 +1106,10 @@ def build_router(
         if not tpl:
             await callback.answer("Template not found", show_alert=True)
             return
+        from .templates import is_seasonal_unlocked
+
         _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
-        if tpl.vip_only and not is_vip:
+        if tpl.vip_only and not is_vip and not is_seasonal_unlocked(tpl.seasonal):
             msg = (
                 f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙና ሁሉንም ልዩ የ VIP ዲዛይኖች ይክፈቱ! (/invite)"
                 if prefs.lang == "am"
@@ -1708,14 +1786,23 @@ def build_router(
         saved_fmt = prefs.default_fmt if prefs.default_fmt in ("tgs", "static", "video") else "tgs"
         if saved_fmt == "video" and not renderer.video_available:
             saved_fmt = "tgs"
+        fav = await db.get_favorite_style(uid)
+        use_style = (fav.get("style") if fav and fav.get("style") in STYLES else None) or (prefs.default_style if prefs.default_style in STYLES else "pill")
+        use_color = (fav.get("color") if fav and fav.get("color") in PALETTES else None) or (prefs.default_color if prefs.default_color in PALETTES else "diamond")
+        use_anim = (fav.get("animation") if fav and fav.get("animation") in ANIMATIONS else None) or (prefs.default_anim if prefs.default_anim in ANIMATIONS else "none")
+        use_font = default_font_for_text(raw, (fav.get("font") if fav and fav.get("font") in FONTS else None) or prefs.default_font)
+        use_mode = fav.get("mode") if fav and fav.get("mode") in ("banner", "letters", "badge") else "banner"
+        use_fmt = fav.get("fmt") if fav and fav.get("fmt") in ("tgs", "static", "video") else saved_fmt
+        if use_fmt == "video" and not renderer.video_available:
+            use_fmt = "tgs"
         opts = RenderOptions(
             text=raw,
-            mode="banner",
-            style=prefs.default_style if prefs.default_style in STYLES else "pill",
-            color=prefs.default_color if prefs.default_color in PALETTES else "diamond",
-            font=default_font_for_text(raw, prefs.default_font),
-            fmt=saved_fmt,
-            animation=prefs.default_anim if prefs.default_anim in ANIMATIONS else "none",
+            mode=use_mode,
+            style=use_style,
+            color=use_color,
+            font=use_font,
+            fmt=use_fmt,
+            animation=use_anim,
             lines=lines_mode,
         )
         await db.save_draft(uid, opts)
