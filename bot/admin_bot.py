@@ -287,20 +287,40 @@ def build_admin_router(
             pass
 
     @router.callback_query(F.data == "adm:stars:next")
-    async def cb_stars_cycle(callback: CallbackQuery) -> None:
+    async def cb_stars_edit(callback: CallbackQuery) -> None:
         if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
             return
-        tiers = [50, 100, 150, 250, 500]
         cfg = await db.get_bot_settings()
-        cur = int(cfg["stars_price"])
-        nxt = tiers[(tiers.index(cur) + 1) % len(tiers)] if cur in tiers else 100
-        await db.set_bot_setting("stars_price", nxt)
-        await callback.answer(f"⭐ Price set to {nxt} Stars")
+        bc_state[callback.from_user.id] = "stars_price"
+        await callback.answer()
+        await callback.message.answer(
+            f"⭐ <b>Edit Stars Price</b>\n\n"
+            f"Current price: <b>{cfg['stars_price']} Stars</b>\n"
+            f"Send any whole number (<b>1–100000</b>), e.g. <code>75</code> or <code>150</code>.\n"
+            f"<i>Send /cancel to abort.</i>",
+            reply_markup=_back_admin_kb(),
+        )
+
+    @router.message(Command("price"))
+    async def cmd_set_price(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        parts = (message.text or "").strip().split(maxsplit=1)
+        if len(parts) < 2 or not parts[1].strip().isdigit():
+            cfg = await db.get_bot_settings()
+            await message.answer(
+                f"⭐ Current price: <b>{cfg['stars_price']} Stars</b>\n"
+                f"Usage: <code>/price 150</code> (whole number 1–100000)",
+                reply_markup=_admin_menu_kb(),
+            )
+            return
+        val = int(parts[1].strip())
+        if not (1 <= val <= 100000):
+            await message.answer("⚠️ Enter a number between <b>1</b> and <b>100000</b>.", reply_markup=_back_admin_kb())
+            return
+        await db.set_bot_setting("stars_price", val)
         txt = await _format_stats_text(db, main_bot_username)
-        try:
-            await callback.message.edit_text(txt, reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
-        except TelegramBadRequest:
-            pass
+        await message.answer(f"✅ Stars price updated to <b>{val} ⭐</b>!\n\n{txt}", reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
 
     @router.callback_query(F.data == "adm:prem")
     async def cb_prem_menu(callback: CallbackQuery) -> None:
@@ -467,6 +487,12 @@ def build_admin_router(
                 reply_markup=_back_admin_kb(),
             )
             return
+        if state == "stars_price":
+            await message.answer(
+                "⚠️ Send a whole number of Stars (<b>1–100000</b>), not a photo, or /cancel to abort.",
+                reply_markup=_back_admin_kb(),
+            )
+            return
         if state not in ("raw", "ai"):
             await message.answer("Tap Broadcast first in /admin.", reply_markup=_admin_menu_kb())
             return
@@ -492,6 +518,25 @@ def build_admin_router(
         if state == "prem_del":
             bc_state.pop(uid, None)
             await _do_revoke_premium(message, raw_text)
+            return
+        if state == "stars_price":
+            if not raw_text.isdigit():
+                await message.answer(
+                    "⚠️ Please send a whole number only (<b>1–100000</b>), e.g. <code>100</code>, or /cancel to abort.",
+                    reply_markup=_back_admin_kb(),
+                )
+                return
+            val = int(raw_text)
+            if not (1 <= val <= 100000):
+                await message.answer(
+                    "⚠️ Please enter a number between <b>1</b> and <b>100000</b>, or /cancel to abort.",
+                    reply_markup=_back_admin_kb(),
+                )
+                return
+            bc_state.pop(uid, None)
+            await db.set_bot_setting("stars_price", val)
+            txt = await _format_stats_text(db, main_bot_username)
+            await message.answer(f"✅ Stars price updated to <b>{val} ⭐</b>!\n\n{txt}", reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
             return
         await _stage_broadcast(message, uid, raw_text, None)
 
