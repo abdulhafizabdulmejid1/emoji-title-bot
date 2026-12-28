@@ -763,8 +763,31 @@ def _build_tgs_bytes(
 
     p_ks, s_ks, r_ks, o_ks = _build_anim_ks(animation)
     if is_multi:
-        # Offset position around the full banner center so scale/rotate/position keep tiles locked seamlessly
-        p_ks = _offset_pos_prop(p_ks, dx_banner, 0.0)
+        # Keep scale/rotate static on wide multi-tile banners so outer ends never clip past 512px;
+        # substitute a gentle synchronized opacity/vertical pulse so banners still visibly animate!
+        if animation in ("breathe", "pulse", "tilt"):
+            s_ks = {"a": 0, "k": [100, 100, 100]}
+            r_ks = {"a": 0, "k": 0}
+            p_ks = {
+                "a": 1,
+                "k": [
+                    _kf(0, [256 + dx_banner, 256, 0], [256 + dx_banner, 244, 0]),
+                    _kf(45, [256 + dx_banner, 244, 0], [256 + dx_banner, 268, 0]),
+                    _kf(135, [256 + dx_banner, 268, 0], [256 + dx_banner, 256, 0]),
+                    {"t": TGS_FRAMES, "s": [256 + dx_banner, 256, 0]},
+                ],
+            }
+            if animation in ("breathe", "pulse"):
+                o_ks = {
+                    "a": 1,
+                    "k": [
+                        _kf(0, [100], [82]),
+                        _kf(90, [82], [100]),
+                        {"t": TGS_FRAMES, "s": [100]},
+                    ],
+                }
+        else:
+            p_ks = _offset_pos_prop(p_ks, dx_banner, 0.0)
     layers: list[dict[str, Any]] = []
     ind = 1
 

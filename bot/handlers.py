@@ -891,7 +891,12 @@ def build_router(
         await callback.answer(f"{tpl.emoji} {tpl.label_for(prefs.lang)}")
         opts = tpl.to_options(prefs.lang)
         # Flush synchronously to Supabase so editing right away (or after restart) never reverts to an older template!
-        await db.save_draft(uid, opts, sync=True)
+        try:
+            await db.save_draft(uid, opts, sync=True)
+        except Exception as exc:
+            logger.warning("Failed to save template draft for %d: %s", uid, exc)
+            await callback.message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+            return
         # Keep edit_text active so typing any word right away updates THIS template (keeps its FX)!
         await db.set_pending_action(uid, "edit_text")
         await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
@@ -1455,7 +1460,12 @@ def build_router(
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "color": parsed.key})
-            await db.save_draft(uid, updated, sync=True)
+            try:
+                await db.save_draft(uid, updated, sync=True)
+            except Exception as exc:
+                logger.warning("Failed to save updated draft for %d: %s", uid, exc)
+                await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+                return
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
@@ -1504,7 +1514,12 @@ def build_router(
                     "lines": 2 if ("\n" in raw or "|" in raw) else 1,
                 }
             )
-            await db.save_draft(uid, updated, sync=True)
+            try:
+                await db.save_draft(uid, updated, sync=True)
+            except Exception as exc:
+                logger.warning("Failed to save updated draft for %d: %s", uid, exc)
+                await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+                return
             # Stay ready for quick re-edits if user is customizing a template!
             await db.set_pending_action(uid, "edit_text" if updated.template_fx else None)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
@@ -1520,7 +1535,12 @@ def build_router(
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "pack_title": raw[:50], "append_pack_name": ""})
-            await db.save_draft(uid, updated, sync=True)
+            try:
+                await db.save_draft(uid, updated, sync=True)
+            except Exception as exc:
+                logger.warning("Failed to save updated draft for %d: %s", uid, exc)
+                await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+                return
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
