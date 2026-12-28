@@ -387,12 +387,12 @@ def _render_styled_canvas(
         "luxury", "glass",
     )
     margin_x = max(4, int(round((14 if has_bg else 18) * sc)))
-    margin_y = max(6, int(round((66 if style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe") else (52 if style in ("ribbon", "shield", "double") else (22 if has_bg else 20))) * sc)))
-    # Multi-line long text needs more vertical breathing room inside the capsule/box
+    margin_y = max(6, int(round((30 if style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe") else (26 if style in ("ribbon", "shield", "double") else (16 if has_bg else 14))) * sc)))
+    # Multi-line long text needs slightly tighter vertical padding inside the capsule/box
     if len(lines) >= 2 and style in ("pill", "rounded", "square", "ticket", "chatbubble", "banner3d", "dashed", "stripe", "double"):
-        margin_y = max(6, int(round(24 * sc)))
+        margin_y = max(6, int(round(18 * sc)))
     elif len(lines) >= 2 and style in ("ribbon", "shield"):
-        margin_y = max(6, int(round(28 * sc)))
+        margin_y = max(6, int(round(20 * sc)))
 
     if style == "pill":
         # Exact horizontal gradient pill (sampled directly from user's reference: #2C88CF -> #57ABE7)
