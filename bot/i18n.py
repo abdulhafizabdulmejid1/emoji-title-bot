@@ -131,7 +131,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "📌 ሁኔታ፦ <b>{source}</b>{repaint_tag}\n"
             "🔗 https://t.me/addemoji/{short_name}"
         ),
-        "btn_add_emoji": "➕ ወደ ቴሌግራም ጨምር",
+        "btn_add_emoji": "➕ ፓክ ጨምር",
         "btn_share": "📤 ለሌሎች አጋራ",
         "btn_ids": "🆔 ኮዶች ቅዳ",
         "btn_preview_ent": "✨ በቻት ሞክር",
@@ -195,8 +195,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "photo_splitting": "⏳ ፎቶውን ወደ {cols}×{rows} እየከፋፈልኩ ነው…",
         "pack_full_new": "ℹ️ የመረጡት ፓክ 200 ስለሞላ በአዲስ ፓክ እየፈጠርኩ ነው።",
         "entity_note": (
-            "\n\n⚠️ <i>ማስታወሻ፦ ቦቱ ኢሞጂዎችን በቀጥታ በጽሁፍ ውስጥ እንዲያሳይ "
-            "የቦቱ ባለቤት የቴሌግራም ፕሪሚየም ሊኖረው ይችላል። ከላይ ያሉት ግን ትክክለኛ መለያ ቁጥሮች ናቸው!</i>"
+            "\n\n✨ <i>ትክክለኛዎቹን የሚንቀሳቀሱ ኢሞጂዎች ለማየት የፓኩን ሊንክ ይክፈቱ።</i>"
         ),
         "error_generic": "❌ ይቅርታ፣ ችግር አጋጥሟል፦ <code>{err}</code>",
         "access_denied": "⛔ ይቅርታ፣ ይህ ቦት ለተፈቀደላቸው ሰዎች ብቻ ነው።",
@@ -332,7 +331,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "📌 Source: <b>{source}</b>{repaint_tag}\n"
             "🔗 https://t.me/addemoji/{short_name}"
         ),
-        "btn_add_emoji": "➕ Add to Telegram",
+        "btn_add_emoji": "➕ Add Pack",
         "btn_share": "📤 Share Pack",
         "btn_ids": "🆔 Copy IDs",
         "btn_preview_ent": "✨ Test in Chat",
@@ -397,8 +396,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "photo_splitting": "⏳ Slicing photo into {cols}×{rows} custom emojis…",
         "pack_full_new": "ℹ️ Selected pack reached 200 emojis — creating a new pack instead.",
         "entity_note": (
-            "\n\n⚠️ <i>Note: Telegram requires the bot owner to hold Telegram Premium or a Fragment collectible "
-            "username for bots to render custom_emoji entities visually in chats. The IDs above are real Telegram custom_emoji_ids.</i>"
+            "\n\n✨ <i>Tap the pack link above to preview and add the real animated emojis!</i>"
         ),
         "error_generic": "❌ Error: <code>{err}</code>",
         "access_denied": "⛔ This bot is restricted to authorized users.",

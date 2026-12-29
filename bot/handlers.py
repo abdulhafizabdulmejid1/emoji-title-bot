@@ -3282,8 +3282,30 @@ def build_router(
         try:
             text, entities = build_custom_emoji_entities(items, header=f"{pack.title}\n", separator="", max_items=30)
             # Send WITHOUT parse_mode so our exact UTF-16 MessageEntity list is sent verbatim!
-            await callback.message.answer(text, entities=entities, parse_mode=None)
-            await callback.message.answer(tr(prefs.lang, "entity_note").strip())
+            sent_msg = await callback.message.answer(text, entities=entities, parse_mode=None)
+            kept_custom = any(
+                getattr(e, "type", "") == "custom_emoji"
+                for e in (getattr(sent_msg, "entities", None) or ())
+            )
+            if not kept_custom:
+                try:
+                    await sent_msg.delete()
+                except Exception:
+                    pass
+                pack_url = f"https://t.me/addemoji/{pack.short_name}"
+                note_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text=tr(prefs.lang, "btn_add_emoji"), url=pack_url)]
+                    ]
+                )
+                msg_txt = (
+                    f"✨ <b>{html.escape(pack.title)}</b>\n"
+                    "ትክክለኛዎቹን የሚንቀሳቀሱ ኢሞጂዎች ለማየት እና ለመጨመር ከታች ያለውን በተን ይንኩ 👇"
+                    if prefs.lang == "am"
+                    else f"✨ <b>{html.escape(pack.title)}</b>\n"
+                    "Tap the button below to preview and add the real animated emojis 👇"
+                )
+                await callback.message.answer(msg_txt, reply_markup=note_kb, disable_web_page_preview=True)
         except Exception as exc:
             await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
 
