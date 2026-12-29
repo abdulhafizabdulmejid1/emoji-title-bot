@@ -428,6 +428,27 @@ class _PremiumMetaMixin:
         fav = (meta.get("fav_styles") or {}).get(str(int(user_id)))
         return dict(fav) if isinstance(fav, dict) else None
 
+    # ---------- Daily Growth Digest Snapshot ----------
+    async def get_digest_snapshot(self) -> dict[str, int] | None:
+        meta = await self._get_meta_cached(ttl=15.0)
+        snap = meta.get("digest_snapshot")
+        return dict(snap) if isinstance(snap, dict) else None
+
+    async def save_digest_snapshot(self, snapshot: dict[str, int]) -> None:
+        async with self._meta_lock:
+            meta = await self._load_meta()  # type: ignore[attr-defined]
+            meta["digest_snapshot"] = {
+                "users": int(snapshot.get("users", 0)),
+                "packs": int(snapshot.get("packs", 0)),
+                "emojis": int(snapshot.get("emojis", 0)),
+                "refs": int(snapshot.get("refs", 0)),
+                "stars_cnt": int(snapshot.get("stars_cnt", 0)),
+                "stars_sum": int(snapshot.get("stars_sum", 0)),
+                "ts": int(time.time()),
+            }
+            await self._save_meta(meta)  # type: ignore[attr-defined]
+            self._invalidate_meta_cache()
+
 
 class Database(_PremiumMetaMixin):
     def __init__(self, path: Path, default_lang: str = "en") -> None:

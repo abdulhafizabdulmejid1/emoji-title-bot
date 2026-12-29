@@ -48,6 +48,9 @@ def _admin_menu_kb() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="📢 Force-Join ON/OFF", callback_data="adm:fj:tog"),
                 InlineKeyboardButton(text="⭐ Stars Price", callback_data="adm:stars:next"),
             ],
+            [
+                InlineKeyboardButton(text="📊 Daily Digest", callback_data="adm:digest"),
+            ],
         ]
     )
 
@@ -152,6 +155,85 @@ _COUNTRY_LABELS: dict[str, str] = {
 }
 
 
+async def format_daily_digest(db: Database, main_bot_username: str, *, update_snapshot: bool = False) -> str:
+    """Build a crisp daily growth digest with 24h deltas for @text2emojiadminbot."""
+    from datetime import datetime, timedelta, timezone
+
+    users, packs, emojis = await db.stats()
+    refs = await db.total_referrals()
+    stars_cnt, stars_sum = await db.stars_stats()
+    prev = await db.get_digest_snapshot()
+
+    def _d(cur: int, key: str) -> str:
+        if not prev:
+            return ""
+        diff = cur - int(prev.get(key, cur))
+        if diff > 0:
+            return f" (<b>+{diff}</b>)"
+        if diff < 0:
+            return f" ({diff})"
+        return " (+0)"
+
+    tg_top = await db.tg_lang_breakdown()
+    top_str = ", ".join(f"<code>{html.escape(lg)}</code>:{cnt}" for lg, cnt in tg_top[:5]) or "—"
+    eat_now = datetime.now(timezone.utc) + timedelta(hours=3)
+    date_lbl = eat_now.strftime("%Y-%m-%d %H:%M EAT")
+
+    text = (
+        f"📊 <b>Daily Growth Digest — @{html.escape(main_bot_username)}</b>\n"
+        f"<i>{date_lbl}</i>\n\n"
+        f"👥 Users: <b>{users}</b>{_d(users, 'users')}\n"
+        f"📦 Packs: <b>{packs}</b>{_d(packs, 'packs')}\n"
+        f"🧩 Emojis: <b>{emojis}</b>{_d(emojis, 'emojis')}\n"
+        f"🎁 Referrals: <b>{refs}</b>{_d(refs, 'refs')}\n"
+        f"⭐ Stars Sales: <b>{stars_cnt}</b>{_d(stars_cnt, 'stars_cnt')} · <b>{stars_sum} ⭐</b>{_d(stars_sum, 'stars_sum')}\n\n"
+        f"📱 Top Telegram Apps: {top_str}"
+    )
+    if update_snapshot or prev is None:
+        await db.save_digest_snapshot(
+            {
+                "users": users,
+                "packs": packs,
+                "emojis": emojis,
+                "refs": refs,
+                "stars_cnt": stars_cnt,
+                "stars_sum": stars_sum,
+            }
+        )
+    return text
+
+
+async def daily_digest_loop(
+    admin_bot: Bot,
+    db: Database,
+    settings: Settings,
+    main_bot_username: str,
+    send_hour_utc: int = 18,  # 21:00 Ethiopia Time (EAT / UTC+3)
+) -> None:
+    """Send a daily growth digest every evening at 21:00 EAT (18:00 UTC) to all admins."""
+    from datetime import datetime, timedelta, timezone
+
+    while True:
+        now = datetime.now(timezone.utc)
+        target = now.replace(hour=send_hour_utc, minute=0, second=0, microsecond=0)
+        if target <= now:
+            target += timedelta(days=1)
+        wait_s = max(60.0, (target - now).total_seconds())
+        await asyncio.sleep(wait_s)
+        try:
+            digest = await format_daily_digest(db, main_bot_username, update_snapshot=True)
+            targets = set(settings.admin_ids)
+            for aid in targets:
+                try:
+                    await admin_bot.send_message(aid, digest, parse_mode="HTML", disable_web_page_preview=True)
+                except Exception as exc:
+                    logger.warning("Daily digest send failed for admin %d: %s", aid, exc)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("Daily digest generation failed: %s", exc)
+
+
 async def _format_stats_text(db: Database, main_bot_username: str) -> str:
     users, packs, emojis = await db.stats()
     breakdown = await db.lang_breakdown()
@@ -242,6 +324,24 @@ def build_admin_router(
             await callback.message.edit_text(txt, reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
         except TelegramBadRequest:
             await callback.message.answer(txt, reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
+
+    @router.message(Command("digest"))
+    async def cmd_digest(message: Message) -> None:
+        if not message.from_user or not await guard(message.from_user.id, lambda t: message.answer(t)):
+            return
+        digest = await format_daily_digest(db, main_bot_username, update_snapshot=False)
+        await message.answer(digest + "\n\n<i>Auto-sends daily at 21:00 EAT (18:00 UTC).</i>", reply_markup=_admin_menu_kb(), disable_web_page_preview=True)
+
+    @router.callback_query(F.data == "adm:digest")
+    async def cb_digest(callback: CallbackQuery) -> None:
+        if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
+            return
+        await callback.answer("📊")
+        digest = await format_daily_digest(db, main_bot_username, update_snapshot=False)
+        try:
+            await callback.message.edit_text(digest + "\n\n<i>Auto-sends daily at 21:00 EAT (18:00 UTC).</i>", reply_markup=_back_admin_kb(), disable_web_page_preview=True)
+        except TelegramBadRequest:
+            await callback.message.answer(digest, reply_markup=_back_admin_kb(), disable_web_page_preview=True)
 
     @router.callback_query(F.data == "adm:stats")
     async def cb_stats(callback: CallbackQuery) -> None:

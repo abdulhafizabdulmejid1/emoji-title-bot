@@ -322,7 +322,10 @@ async def run_bot() -> None:
                         backoff = min(60, backoff * 2)
 
             async def _run_both() -> None:
+                from .admin_bot import daily_digest_loop
+
                 adm_task = asyncio.create_task(_supervise_admin())
+                digest_task = asyncio.create_task(daily_digest_loop(admin_bot, db, settings, bot_username))
                 try:
                     await dp.start_polling(bot, handle_signals=True)
                 finally:
@@ -330,11 +333,12 @@ async def run_bot() -> None:
                         await admin_dp.stop_polling()
                     except Exception:
                         pass
-                    adm_task.cancel()
-                    try:
-                        await adm_task
-                    except asyncio.CancelledError:
-                        pass
+                    for t in (adm_task, digest_task):
+                        t.cancel()
+                        try:
+                            await t
+                        except asyncio.CancelledError:
+                            pass
 
             await _run_both()
         else:
