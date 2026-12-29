@@ -2690,17 +2690,44 @@ def build_router(
             return
 
         total_w = len(CHANNEL_PACK_WORDS)
+        est_fmt = "static" if draft.fmt == "static" else ("video" if draft.fmt == "video" else "animated")
+        est_repaint = bool(STYLES.get(draft.style, STYLES["pill"]).needs_repainting)
+        fb_pre = None
+        create_rem = get_create_cooldown_remaining()
+        if create_rem > 25:
+            fb_pre = await _find_fallback_pack(
+                db, uid, sticker_type="custom_emoji", needs_repainting=est_repaint,
+                needed_slots=total_w, preferred_format=est_fmt,
+            )
+            if not fb_pre or get_add_cooldown_remaining() > 25:
+                rl_txt, rl_kb = _format_rate_limit_msg(create_rem, lang, retry_cb="act:chpack")
+                await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                return
+
         status_msg = await callback.message.answer(
             tr(lang, "rendering", bar=_progress_bar(0, total_w), done=0, total=total_w)
         )
         credit_reserved = False
         pack_created = False
         created_short_name = ""
+        res = None
+        res_fmt = est_fmt
+        res_repaint = est_repaint
+        base_label = (draft.pack_title or "Channel Pack").strip()[:32]
+        pack_title = f"{base_label} Pack" if base_label.lower() != "channel pack" else "Channel Pack"
+        words_list = " · ".join(CHANNEL_PACK_WORDS)
+        extra_note_words = (
+            f"\n🔥 <b>የተካተቱት:</b> <code>{words_list}</code>"
+            if lang == "am"
+            else f"\n🔥 <b>Included:</b> <code>{words_list}</code>"
+        )
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(_render_channel_pack_assets, draft)
             if not res.tiles:
                 raise RuntimeError("Could not render channel pack tiles.")
+            res_fmt = res.sticker_format
+            res_repaint = res.needs_repainting
             await status_msg.edit_text(
                 tr(lang, "uploading", bar=_progress_bar(0, res.tile_count), done=0, total=res.tile_count)
             )
@@ -2712,26 +2739,92 @@ def build_router(
                 except Exception:
                     pass
 
+            async def _finish_cp_appended(target_short: str, added_n: int, total_n: int, all_items_list) -> None:
+                await db.update_pack_count(target_short, total_n, [it.to_dict() for it in all_items_list] if all_items_list else None)
+                existing_pk = await db.get_pack_by_short_name(uid, target_short)
+                note = (
+                    "\n\nℹ️ <i>ሳይጠብቁ ወዲያውኑ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                    if lang == "am"
+                    else "\n\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                )
+                try:
+                    await status_msg.delete()
+                except TelegramBadRequest:
+                    pass
+                await send_with_effect(
+                    callback.message,
+                    tr(
+                        lang,
+                        "appended_ok",
+                        added=added_n,
+                        title=html.escape(existing_pk.title if existing_pk else target_short),
+                        count=total_n,
+                        link=f"https://t.me/addemoji/{target_short}",
+                    )
+                    + extra_note_words
+                    + note,
+                    effect_id=EFFECT_CONFETTI,
+                    reply_markup=pack_done_kb(
+                        lang,
+                        target_short,
+                        existing_pk.title if existing_pk else target_short,
+                        existing_pk.id if existing_pk else None,
+                        bot_username,
+                    ),
+                    disable_web_page_preview=True,
+                )
+
+            if get_create_cooldown_remaining() > 25:
+                fb_pack = fb_pre or await _find_fallback_pack(
+                    db, uid, sticker_type="custom_emoji", needs_repainting=res.needs_repainting,
+                    needed_slots=len(res.tiles), preferred_format=res.sticker_format,
+                )
+                if fb_pack and get_add_cooldown_remaining() <= 25:
+                    added, total_count, need_new, all_items = await append_tiles_to_pack(
+                        bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
+                    )
+                    if not need_new:
+                        await _finish_cp_appended(fb_pack.short_name, added, total_count, all_items)
+                        return
+                raise PackRateLimitError(get_create_cooldown_remaining(), "create")
+
             def _mark_cp_created(name: str) -> None:
                 nonlocal pack_created, created_short_name
                 pack_created = True
                 created_short_name = name
 
-            base_label = (draft.pack_title or "Channel Pack").strip()[:32]
             pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
-                db, settings, bot_username, uid, lang, f"{base_label} Pack" if base_label.lower() != "channel pack" else "Channel Pack"
+                db, settings, bot_username, uid, lang, pack_title
             )
-            short_name, count, items = await upload_new_emoji_pack(
-                bot=bot,
-                user_id=uid,
-                bot_username=bot_username,
-                title=pack_title,
-                tiles=res.tiles,
-                needs_repainting=res.needs_repainting,
-                on_progress=on_prog,
-                on_flood=on_flood,
-                on_created=_mark_cp_created,
-            )
+            try:
+                short_name, count, items = await upload_new_emoji_pack(
+                    bot=bot,
+                    user_id=uid,
+                    bot_username=bot_username,
+                    title=pack_title,
+                    tiles=res.tiles,
+                    needs_repainting=res.needs_repainting,
+                    on_progress=on_prog,
+                    on_flood=on_flood,
+                    on_created=_mark_cp_created,
+                )
+            except PackRateLimitError as rl_exc:
+                if credit_reserved and not pack_created:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
+                if rl_exc.phase == "create" and get_add_cooldown_remaining() <= 25:
+                    fb_pack = await _find_fallback_pack(
+                        db, uid, sticker_type="custom_emoji", needs_repainting=res.needs_repainting,
+                        needed_slots=len(res.tiles), preferred_format=res.sticker_format,
+                    )
+                    if fb_pack:
+                        added, total_count, need_new, all_items = await append_tiles_to_pack(
+                            bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
+                        )
+                        if not need_new:
+                            await _finish_cp_appended(fb_pack.short_name, added, total_count, all_items)
+                            return
+                raise
             pack_created = True
             await db.record_pack(
                 user_id=uid,
@@ -2745,12 +2838,6 @@ def build_router(
             )
             saved = await db.get_pack_by_short_name(uid, short_name)
             fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
-            words_list = " · ".join(CHANNEL_PACK_WORDS)
-            extra = (
-                f"\n🔥 <b>የተካተቱት:</b> <code>{words_list}</code>"
-                if lang == "am"
-                else f"\n🔥 <b>Included:</b> <code>{words_list}</code>"
-            )
             try:
                 await status_msg.delete()
             except TelegramBadRequest:
@@ -2766,7 +2853,7 @@ def build_router(
                     repaint_tag="",
                     link=f"https://t.me/addemoji/{short_name}",
                 )
-                + extra
+                + extra_note_words
                 + wm_note,
                 effect_id=EFFECT_CONFETTI,
                 reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
@@ -2779,11 +2866,37 @@ def build_router(
                     credit_reserved = False
                 except Exception:
                     pass
-            await status_msg.edit_text(
-                f"⏳ Telegram rate limit ({exc.retry_after}s). Please try again shortly."
-                if lang != "am"
-                else f"⏳ ቴሌግራም ለ {exc.retry_after} ሰከንድ እንድንጠብቅ ጠይቋል። እባክዎ ትንሽ ቆይተው ይሞክሩ።"
-            )
+            if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
+                try:
+                    existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
+                    new_cnt = (existing_fb.emoji_count if existing_fb else 0) + exc.uploaded
+                    await db.update_pack_count(exc.short_name, new_cnt)
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>{exc.uploaded} ኢሞጂዎች ወደ ፓክዎ ተጨምረዋል!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>{exc.uploaded} emoji(s) added to your pack!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            if pack_created and created_short_name:
+                saved_cnt = max(int(exc.uploaded or 0), min(len(res.tiles) if res else total_w, 50))
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, res_fmt, saved_cnt, "created", res_repaint, [])
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>ፓኩ በከፊል ተፈጥሯል!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>Pack started!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb="act:chpack")
+            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except Exception as exc:
             if credit_reserved and not pack_created:
                 try:
@@ -2792,7 +2905,7 @@ def build_router(
                 except Exception:
                     pass
             logger.exception("Channel pack failed for user %d", uid)
-            await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
+            await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
 
     # ---------- Build & Confirm Custom Emoji Pack ----------
     @router.callback_query(F.data == "act:build")
