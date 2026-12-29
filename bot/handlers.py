@@ -1856,15 +1856,18 @@ def build_router(
             saved_fmt = "tgs"
         fav = await db.get_favorite_style(uid)
         _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+        def _valid_color_key(val: str | None) -> bool:
+            return bool(val and (val in PALETTES or (val.startswith("custom:") and parse_custom_color(val) is not None)))
+
         raw_fav_style = fav.get("style") if fav and fav.get("style") in STYLES else None
-        raw_fav_color = fav.get("color") if fav and fav.get("color") in PALETTES else None
+        raw_fav_color = fav.get("color") if fav and _valid_color_key(fav.get("color")) else None
         if not has_gold:
             if raw_fav_style in GOLD_STYLE_KEYS:
                 raw_fav_style = None
             if raw_fav_color in GOLD_COLOR_KEYS:
                 raw_fav_color = None
         use_style = raw_fav_style or (prefs.default_style if prefs.default_style in STYLES else "pill")
-        use_color = raw_fav_color or (prefs.default_color if prefs.default_color in PALETTES else "diamond")
+        use_color = raw_fav_color or (prefs.default_color if _valid_color_key(prefs.default_color) else "diamond")
         if not has_gold:
             if use_style in GOLD_STYLE_KEYS:
                 use_style = "pill"
@@ -2623,6 +2626,171 @@ def build_router(
             _format_preview_caption(prefs.lang, draft, renderer.estimate_count(draft)),
             studio_kb(prefs.lang, draft, renderer.video_available),
         )
+
+    # ---------- Coordinated 1-Tap Channel Pack (7 matching brand badges) ----------
+    CHANNEL_PACK_WORDS = ("LIVE", "NEW", "SALE", "PRICE", "DM", "FREE", "VIP")
+
+    def _render_channel_pack_assets(base_opts: RenderOptions):
+        from .renderer import RenderResult
+
+        tiles = []
+        sticker_fmt = "static"
+        needs_repaint = False
+        for word in CHANNEL_PACK_WORDS:
+            w_font = default_font_for_text(word, base_opts.font)
+            w_opts = RenderOptions(
+                **{
+                    **base_opts.__dict__,
+                    "text": word,
+                    "mode": "badge",
+                    "font": w_font,
+                    "lines": 1,
+                    "tiles": 1,
+                    "unique_letters": False,
+                    "template_fx": "",
+                }
+            )
+            sub = renderer.render_pack_assets(w_opts)
+            if sub.tiles:
+                tiles.append(sub.tiles[0])
+                sticker_fmt = sub.sticker_format
+                needs_repaint = needs_repaint or sub.needs_repainting
+        return RenderResult(
+            tiles=tiles,
+            preview_bytes=b"",
+            preview_is_gif=False,
+            needs_repainting=needs_repaint,
+            sticker_format=sticker_fmt,
+            tile_count=len(tiles),
+            width_tiles=len(tiles),
+            height_tiles=1,
+        )
+
+    @router.callback_query(F.data == "act:chpack")
+    async def cb_channel_pack(callback: CallbackQuery, bot: Bot) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        lang = prefs.lang
+        draft = await db.get_draft(uid)
+        if not draft:
+            await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
+            return
+
+        wait_b = _limiter.check_cooldown("build", uid, 15.0)
+        if wait_b > 0:
+            await callback.answer(
+                f"⏳ እባክዎ {wait_b:.0f} ሰከንድ ይጠብቁ!" if lang == "am" else f"⏳ Please wait {wait_b:.0f}s before building another pack.",
+                show_alert=True,
+            )
+            return
+        await callback.answer("🔥")
+        if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+            return
+
+        total_w = len(CHANNEL_PACK_WORDS)
+        status_msg = await callback.message.answer(
+            tr(lang, "rendering", bar=_progress_bar(0, total_w), done=0, total=total_w)
+        )
+        credit_reserved = False
+        pack_created = False
+        created_short_name = ""
+        try:
+            async with _limiter.render_semaphore:
+                res = await asyncio.to_thread(_render_channel_pack_assets, draft)
+            if not res.tiles:
+                raise RuntimeError("Could not render channel pack tiles.")
+            await status_msg.edit_text(
+                tr(lang, "uploading", bar=_progress_bar(0, res.tile_count), done=0, total=res.tile_count)
+            )
+            on_prog = _make_throttled_progress(status_msg, lang, "uploading", min_interval=2.0)
+
+            async def on_flood(sec: int) -> None:
+                try:
+                    await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
+                except Exception:
+                    pass
+
+            def _mark_cp_created(name: str) -> None:
+                nonlocal pack_created, created_short_name
+                pack_created = True
+                created_short_name = name
+
+            base_label = (draft.pack_title or "Channel Pack").strip()[:32]
+            pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
+                db, settings, bot_username, uid, lang, f"{base_label} Pack" if base_label.lower() != "channel pack" else "Channel Pack"
+            )
+            short_name, count, items = await upload_new_emoji_pack(
+                bot=bot,
+                user_id=uid,
+                bot_username=bot_username,
+                title=pack_title,
+                tiles=res.tiles,
+                needs_repainting=res.needs_repainting,
+                on_progress=on_prog,
+                on_flood=on_flood,
+                on_created=_mark_cp_created,
+            )
+            pack_created = True
+            await db.record_pack(
+                user_id=uid,
+                short_name=short_name,
+                title=pack_title,
+                sticker_format=res.sticker_format,
+                emoji_count=count,
+                source="created",
+                needs_repainting=res.needs_repainting,
+                emoji_items=[it.to_dict() for it in items],
+            )
+            saved = await db.get_pack_by_short_name(uid, short_name)
+            fmt_label = _fmt_display(lang, "static" if res.sticker_format == "static" else ("video" if res.sticker_format == "video" else "tgs"))
+            words_list = " · ".join(CHANNEL_PACK_WORDS)
+            extra = (
+                f"\n🔥 <b>የተካተቱት:</b> <code>{words_list}</code>"
+                if lang == "am"
+                else f"\n🔥 <b>Included:</b> <code>{words_list}</code>"
+            )
+            try:
+                await status_msg.delete()
+            except TelegramBadRequest:
+                pass
+            await send_with_effect(
+                callback.message,
+                tr(
+                    lang,
+                    "created_ok",
+                    title=html.escape(pack_title),
+                    count=count,
+                    fmt=fmt_label,
+                    repaint_tag="",
+                    link=f"https://t.me/addemoji/{short_name}",
+                )
+                + extra
+                + wm_note,
+                effect_id=EFFECT_CONFETTI,
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
+                disable_web_page_preview=True,
+            )
+        except PackRateLimitError as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                except Exception:
+                    pass
+            await status_msg.edit_text(
+                f"⏳ Telegram rate limit ({exc.wait_seconds}s). Please try again shortly."
+                if lang != "am"
+                else f"⏳ ቴሌግራም ለ {exc.wait_seconds} ሰከንድ እንድንጠብቅ ጠይቋል። እባክዎ ትንሽ ቆይተው ይሞክሩ።"
+            )
+        except Exception as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                except Exception:
+                    pass
+            logger.exception("Channel pack failed for user %d", uid)
+            await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
 
     # ---------- Build & Confirm Custom Emoji Pack ----------
     @router.callback_query(F.data == "act:build")

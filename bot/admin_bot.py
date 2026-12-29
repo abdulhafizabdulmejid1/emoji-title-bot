@@ -279,15 +279,25 @@ def build_admin_router(
     # admin_id -> {"id": str, "mode": str, "text": str, "photo_id": str | None, "ts": float}
     bc_pending: dict[int, dict[str, object]] = {}
 
-    def _bc_confirm_kb(bc_id: str) -> InlineKeyboardMarkup:
-        return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    InlineKeyboardButton(text="✅ Send Now", callback_data=f"adm:bcsend:{bc_id}"),
-                    InlineKeyboardButton(text="❌ Cancel", callback_data="adm:menu"),
-                ]
-            ]
-        )
+    def _bc_confirm_kb(bc_id: str, lang_counts: list[tuple[str, int]], total: int) -> InlineKeyboardMarkup:
+        rows: list[list[InlineKeyboardButton]] = [
+            [InlineKeyboardButton(text=f"✅ Send to ALL ({total})", callback_data=f"adm:bcsend:{bc_id}:all", style="success")]
+        ]
+        # Top language segment buttons (up to 6) so admins can target e.g. only Amharic or English users
+        top_langs = lang_counts[:6]
+        for i in range(0, len(top_langs), 2):
+            pair = []
+            for lg, cnt in top_langs[i : i + 2]:
+                flag, _ = LANG_META.get(lg, ("🌍", lg.upper()))
+                pair.append(
+                    InlineKeyboardButton(
+                        text=f"{flag} {lg.upper()} ({cnt})",
+                        callback_data=f"adm:bcsend:{bc_id}:{lg}",
+                    )
+                )
+            rows.append(pair)
+        rows.append([InlineKeyboardButton(text="❌ Cancel", callback_data="adm:menu")])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
 
     async def guard(uid: int, reply_fn) -> bool:
         if not _is_admin(settings, uid):
@@ -618,6 +628,10 @@ def build_admin_router(
             await message.answer("Use /admin to open the control panel.", reply_markup=_admin_menu_kb())
             return
         users = await db.list_all_users()
+        counts_map: dict[str, int] = {}
+        for _, lg in users:
+            counts_map[lg] = counts_map.get(lg, 0) + 1
+        lang_counts = sorted(counts_map.items(), key=lambda kv: (-kv[1], kv[0]))
         bc_id = secrets.token_hex(4)
         bc_pending[uid] = {"id": bc_id, "mode": mode, "text": text, "photo_id": photo_id, "ts": time.time()}
         mode_lbl = "🌍 AI Auto-Translate" if mode == "ai" else "📢 Original"
@@ -627,10 +641,10 @@ def build_admin_router(
             f"⚠️ <b>Confirm Broadcast</b>\n\n"
             f"• Type: <b>{kind_lbl}</b>\n"
             f"• Mode: <b>{mode_lbl}</b>\n"
-            f"• Recipients: <b>{len(users)}</b> users\n\n"
+            f"• Recipients: <b>{len(users)}</b> total users\n\n"
             f"<blockquote>{preview}</blockquote>\n\n"
-            "Are you sure you want to send this now?",
-            reply_markup=_bc_confirm_kb(bc_id),
+            "Pick an audience below (<b>All</b> or one language):",
+            reply_markup=_bc_confirm_kb(bc_id, lang_counts, len(users)),
         )
 
     @router.message(F.photo)
@@ -705,7 +719,9 @@ def build_admin_router(
         if not callback.from_user or not await guard(callback.from_user.id, lambda t: callback.answer(t, show_alert=True)):
             return
         uid = callback.from_user.id
-        req_id = callback.data.split(":", 2)[2]
+        parts = callback.data.split(":")
+        req_id = parts[2] if len(parts) > 2 else ""
+        target_lang = parts[3] if len(parts) > 3 else "all"
         cur = bc_pending.get(uid)
         if not cur or cur.get("id") != req_id or (time.time() - float(cur.get("ts") or 0)) > 1800:
             await callback.answer("Expired or superseded confirmation button. Start Broadcast again.", show_alert=True)
@@ -716,8 +732,12 @@ def build_admin_router(
         photo_id = staged["photo_id"]
         await callback.answer("🚀 Sending…")
 
-        users = await db.list_all_users()
-        status = await callback.message.edit_text(f"⏳ Broadcasting to <b>{len(users)}</b> users ({mode})…")
+        all_users = await db.list_all_users()
+        users = all_users if target_lang == "all" else [(u, lg) for u, lg in all_users if lg == target_lang]
+        aud_lbl = "ALL" if target_lang == "all" else target_lang.upper()
+        status = await callback.message.edit_text(
+            f"⏳ Broadcasting to <b>{len(users)}</b> users ({aud_lbl} · {mode})…"
+        )
 
         # Download photo bytes once if sending a photo from admin_bot -> main_bot!
         photo_bytes: bytes | None = None
@@ -803,7 +823,7 @@ def build_admin_router(
                         lambda c=chunk: main_bot.send_message(target_uid, c, parse_mode=None, disable_web_page_preview=False)
                     )
 
-        for target_uid, lg in users:
+        for idx, (target_uid, lg) in enumerate(users, start=1):
             body = translations.get(lg, raw_text) if mode == "ai" else raw_text
             try:
                 await _deliver_one(target_uid, body)
@@ -813,10 +833,19 @@ def build_admin_router(
             except Exception as exc:
                 logger.debug("Broadcast error to %d: %s", target_uid, exc)
                 failed += 1
+            if idx % 25 == 0 and idx < len(users):
+                try:
+                    await status.edit_text(
+                        f"⏳ Broadcasting ({aud_lbl}): <b>{idx}/{len(users)}</b>\n"
+                        f"📨 Sent: <b>{sent}</b> · ⚠️ Failed: <b>{failed}</b>"
+                    )
+                except Exception:
+                    pass
             await asyncio.sleep(0.05)
 
         await status.edit_text(
             f"✅ <b>Broadcast Finished!</b>\n\n"
+            f"🎯 Audience: <b>{aud_lbl}</b> ({len(users)} users)\n"
             f"📨 Delivered: <b>{sent}</b>\n"
             f"⚠️ Failed / Blocked: <b>{failed}</b>\n"
             f"🌍 Languages translated: <b>{len(translations) if (mode == 'ai' and raw_text) else 0}</b>",

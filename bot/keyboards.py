@@ -67,7 +67,11 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
     color = PALETTES.get(opts.color, PALETTES["diamond"])
     style = STYLES.get(opts.style, STYLES["pill"])
     anim = ANIMATIONS.get(opts.animation, ANIMATIONS["none"])
-    color_txt = color.emoji if opts.color in PALETTES else "🎨"
+    color_txt = (
+        color.emoji
+        if opts.color in PALETTES
+        else (f"🎨 {opts.color[7:14]}" if opts.color.startswith("custom:") else "🎨")
+    )
     if lang == "am":
         create_txt = "✅ ፓኩን ፍጠር"
         edit_txt = "✏️ ጽሁፍ ቀይር"
@@ -119,6 +123,13 @@ def studio_kb(lang: str, opts: RenderOptions, video_available: bool = True) -> I
                     if lang != "am"
                     else {"tgs": "⚡ ተንቀሳቃሽ", "video": "🎞 ቪዲዮ", "static": "🖼 ምስል"}.get(opts.fmt, "🎞 አይነት"),
                     callback_data="pick:fmt",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("🔥 ቻናል ፓክ (7)" if lang == "am" else "🔥 Channel Pack (7)"),
+                    callback_data="act:chpack",
+                    style="success",
                 ),
             ],
             [
