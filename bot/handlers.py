@@ -850,10 +850,11 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        bcfg = await db.get_bot_settings()
         await send_alt_effect(
             message,
             tr(prefs.lang, "templates_title"),
-            reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
+            reply_markup=templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"])),
         )
 
     _fj_ok_cache: dict[int, float] = {}
@@ -865,7 +866,8 @@ def build_router(
         now = _t.monotonic()
         if uid in settings.admin_ids:
             return True
-        if now - _fj_ok_cache.get(uid, 0.0) < 600.0:
+        last_ok = _fj_ok_cache.get(uid)
+        if last_ok is not None and (now - last_ok) < 600.0:
             return True
         chat_ref = f"@{channel.lstrip('@').strip()}"
         try:
@@ -987,10 +989,15 @@ def build_router(
             return
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
+        # Grant Full PRO BEFORE recording the payment so a transient failure never leaves a paid user un-upgraded.
+        ok_prem, _, _ = await db.grant_premium(str(uid), granted_by=0)
+        if not ok_prem:
+            logger.error("Stars payment %s: grant_premium failed for user %d", sp.telegram_payment_charge_id, uid)
+            await message.answer("⚠️ Payment received! Please contact support so we can activate your PRO immediately.")
+            return
         is_new = await db.record_stars_payment(uid, sp.telegram_payment_charge_id, sp.total_amount)
         if not is_new:
             return
-        await db.grant_premium(str(uid), granted_by=0)
         un = (message.from_user.username or "").strip()
         if un:
             await db.remember_username(uid, un)
@@ -1012,11 +1019,12 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        bcfg = await db.get_bot_settings()
         await callback.answer()
         await send_alt_effect(
             callback.message,
             tr(prefs.lang, "templates_title"),
-            reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
+            reply_markup=templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"])),
         )
 
     @router.message(Command("redeem", "code"))
@@ -1025,6 +1033,14 @@ def build_router(
             return
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
+        wait_r = _limiter.check_cooldown("redeem", uid, 10.0)
+        if wait_r > 0:
+            await message.answer(
+                f"⏳ እባክዎ {wait_r:.0f} ሰከንድ ቆይተው ይሞክሩ።"
+                if prefs.lang == "am"
+                else f"⏳ Please wait {wait_r:.0f}s before trying another code."
+            )
+            return
         parts = (message.text or "").strip().split(maxsplit=1)
         if len(parts) < 2 or not parts[1].strip():
             await message.answer(
@@ -1062,7 +1078,14 @@ def build_router(
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
-        await db.save_favorite_style(uid, draft.__dict__)
+        _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+        fav_payload = dict(draft.__dict__)
+        if not has_gold:
+            if fav_payload.get("style") in GOLD_STYLE_KEYS:
+                fav_payload["style"] = "pill"
+            if fav_payload.get("color") in GOLD_COLOR_KEYS:
+                fav_payload["color"] = "diamond"
+        await db.save_favorite_style(uid, fav_payload)
         await callback.answer(
             "⭐ ተቀምጧል! ቀጣይ የሚልኩት ጽሁፍ በዚህ ዲዛይን ይወጣል።"
             if prefs.lang == "am"
@@ -1176,10 +1199,11 @@ def build_router(
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
         text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
+        bcfg = await db.get_bot_settings()
         await send_alt_effect(
             message,
             text,
-            reply_markup=invite_kb(prefs.lang, invite_url),
+            reply_markup=invite_kb(prefs.lang, invite_url, stars_price=int(bcfg["stars_price"])),
             disable_web_page_preview=True,
         )
 
@@ -1234,10 +1258,11 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
+        bcfg = await db.get_bot_settings()
         await callback.answer()
         await callback.message.answer(
             text,
-            reply_markup=invite_kb(prefs.lang, invite_url),
+            reply_markup=invite_kb(prefs.lang, invite_url, stars_price=int(bcfg["stars_price"])),
             disable_web_page_preview=True,
         )
 
@@ -1282,10 +1307,11 @@ def build_router(
                 f"👥 Friends invited: <b>{count} / {GOLD_INVITES}</b>\n"
                 f"🔗 {invite_url}"
             )
+        bcfg = await db.get_bot_settings()
         await callback.answer()
         await callback.message.answer(
             text,
-            reply_markup=invite_kb(prefs.lang, invite_url),
+            reply_markup=invite_kb(prefs.lang, invite_url, stars_price=int(bcfg["stars_price"])),
             disable_web_page_preview=True,
         )
 
@@ -1580,17 +1606,19 @@ def build_router(
                 )
             elif menu_action == "templates":
                 _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+                bcfg = await db.get_bot_settings()
                 await send_alt_effect(
                     message,
                     tr(prefs.lang, "templates_title"),
-                    reply_markup=templates_kb(prefs.lang, is_vip=is_vip),
+                    reply_markup=templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"])),
                 )
             elif menu_action == "invite":
                 text, invite_url = await _format_invite_card(db, settings, bot_username, uid, prefs.lang)
+                bcfg = await db.get_bot_settings()
                 await send_alt_effect(
                     message,
                     text,
-                    reply_markup=invite_kb(prefs.lang, invite_url),
+                    reply_markup=invite_kb(prefs.lang, invite_url, stars_price=int(bcfg["stars_price"])),
                     disable_web_page_preview=True,
                 )
             elif menu_action == "support":
@@ -1674,6 +1702,8 @@ def build_router(
             if len(names) < 2:
                 await message.answer(tr(prefs.lang, "ask_merge_links"), reply_markup=cancel_kb(prefs.lang))
                 return
+            if not await _ensure_joined_channel(bot, message, uid, prefs.lang):
+                return
             await db.set_pending_action(uid, None)
             await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
             return
@@ -1684,8 +1714,8 @@ def build_router(
                 await message.answer(tr(prefs.lang, "invalid_hex"), reply_markup=cancel_kb(prefs.lang))
                 return
             draft = await db.get_draft(uid)
-            await db.set_pending_action(uid, None)
             if not draft:
+                await db.set_pending_action(uid, None)
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "color": parsed.key})
@@ -1695,6 +1725,7 @@ def build_router(
                 logger.warning("Failed to save updated draft for %d: %s", uid, exc)
                 await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
                 return
+            await db.set_pending_action(uid, None)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
@@ -1795,8 +1826,8 @@ def build_router(
                 await message.answer(tr(prefs.lang, "moderation_blocked"))
                 return
             draft = await db.get_draft(uid)
-            await db.set_pending_action(uid, None)
             if not draft:
+                await db.set_pending_action(uid, None)
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "pack_title": raw[:50], "append_pack_name": ""})
@@ -1806,6 +1837,7 @@ def build_router(
                 logger.warning("Failed to save updated draft for %d: %s", uid, exc)
                 await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
                 return
+            await db.set_pending_action(uid, None)
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
@@ -1823,8 +1855,21 @@ def build_router(
         if saved_fmt == "video" and not renderer.video_available:
             saved_fmt = "tgs"
         fav = await db.get_favorite_style(uid)
-        use_style = (fav.get("style") if fav and fav.get("style") in STYLES else None) or (prefs.default_style if prefs.default_style in STYLES else "pill")
-        use_color = (fav.get("color") if fav and fav.get("color") in PALETTES else None) or (prefs.default_color if prefs.default_color in PALETTES else "diamond")
+        _, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+        raw_fav_style = fav.get("style") if fav and fav.get("style") in STYLES else None
+        raw_fav_color = fav.get("color") if fav and fav.get("color") in PALETTES else None
+        if not has_gold:
+            if raw_fav_style in GOLD_STYLE_KEYS:
+                raw_fav_style = None
+            if raw_fav_color in GOLD_COLOR_KEYS:
+                raw_fav_color = None
+        use_style = raw_fav_style or (prefs.default_style if prefs.default_style in STYLES else "pill")
+        use_color = raw_fav_color or (prefs.default_color if prefs.default_color in PALETTES else "diamond")
+        if not has_gold:
+            if use_style in GOLD_STYLE_KEYS:
+                use_style = "pill"
+            if use_color in GOLD_COLOR_KEYS:
+                use_color = "diamond"
         use_anim = (fav.get("animation") if fav and fav.get("animation") in ANIMATIONS else None) or (prefs.default_anim if prefs.default_anim in ANIMATIONS else "none")
         use_font = default_font_for_text(raw, (fav.get("font") if fav and fav.get("font") in FONTS else None) or prefs.default_font)
         use_mode = fav.get("mode") if fav and fav.get("mode") in ("banner", "letters", "badge") else "banner"
@@ -2008,6 +2053,9 @@ def build_router(
                 await callback.message.answer(rl_txt, reply_markup=rl_kb)
                 return
 
+            if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+                await callback.answer()
+                return
             await callback.answer("⏳")
             status_msg = await callback.message.answer(
                 ("⏳ Creating Custom Emoji Pack…" if is_emoji else "⏳ Creating Sticker Pack…")
@@ -2273,6 +2321,9 @@ def build_router(
                     names.append(p.short_name)
             if len(names) < 2:
                 await callback.answer("Select at least 2 packs", show_alert=True)
+                return
+            if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+                await callback.answer()
                 return
             await callback.answer("⏳")
             await db.set_pending_action(uid, None)

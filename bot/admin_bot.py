@@ -407,6 +407,7 @@ def build_admin_router(
             return
         raw_code = parts[1]
         uses = int(parts[2]) if (len(parts) >= 3 and parts[2].isdigit()) else 10
+        uses = max(1, min(uses, 10000))
         ok, res = await db.create_promo_code(raw_code, max_uses=uses, created_by=message.from_user.id)
         if not ok:
             await message.answer(f"⚠️ {html.escape(res)}", reply_markup=_back_admin_kb())

@@ -763,11 +763,11 @@ def _build_tgs_bytes(
 
     p_ks, s_ks, r_ks, o_ks = _build_anim_ks(animation)
     if is_multi:
-        # Keep scale/rotate static on wide multi-tile banners so outer ends never clip past 512px;
-        # substitute a gentle synchronized opacity/vertical pulse so banners still visibly animate!
-        if animation in ("breathe", "pulse", "tilt"):
-            s_ks = {"a": 0, "k": [100, 100, 100]}
-            r_ks = {"a": 0, "k": 0}
+        # Keep scale/rotate static for ALL animations on wide multi-tile banners so outer ends never clip past 512px.
+        has_scale_or_rot = (s_ks.get("a") == 1) or (r_ks.get("a") == 1)
+        s_ks = {"a": 0, "k": [100, 100, 100]}
+        r_ks = {"a": 0, "k": 0}
+        if has_scale_or_rot and animation in ("breathe", "pulse", "tilt"):
             p_ks = {
                 "a": 1,
                 "k": [

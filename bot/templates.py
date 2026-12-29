@@ -26,12 +26,19 @@ class EmojiTemplate:
     seasonal: str = ""  # "ramadan" | "eid" — auto-unlocked FREE for everyone on those blessed days!
 
     def label_for(self, lang: str) -> str:
+        if self.key == "new_year":
+            from datetime import datetime, timezone
+
+            now = datetime.now(timezone.utc)
+            return str(now.year + 1 if now.month == 12 else now.year)
         loc = TEMPLATE_LOCALIZATIONS.get(self.key, {})
         if lang in loc:
             return loc[lang][0]
         return self.default_label
 
     def text_for(self, lang: str) -> str:
+        if self.key == "new_year":
+            return self.label_for(lang)
         loc = TEMPLATE_LOCALIZATIONS.get(self.key, {})
         if lang in loc:
             return loc[lang][1]

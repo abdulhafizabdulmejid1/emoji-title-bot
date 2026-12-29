@@ -342,6 +342,8 @@ class _PremiumMetaMixin:
         async with self._meta_lock:
             meta = await self._load_meta()  # type: ignore[attr-defined]
             promos: dict[str, Any] = meta.setdefault("promo_codes", {})
+            if norm in promos:
+                return False, f"Code {norm} already exists. Delete it first with /delcode {norm}."
             promos[norm] = {
                 "max_uses": uses,
                 "used_by": [],
