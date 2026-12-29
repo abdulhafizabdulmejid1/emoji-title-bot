@@ -2690,7 +2690,7 @@ def build_router(
             return
 
         total_w = len(CHANNEL_PACK_WORDS)
-        est_fmt = "static" if draft.fmt == "static" else ("video" if draft.fmt == "video" else "animated")
+        est_fmt = renderer.resolve_format(draft)
         est_repaint = bool(STYLES.get(draft.style, STYLES["pill"]).needs_repainting)
         fb_pre = None
         create_rem = get_create_cooldown_remaining()
