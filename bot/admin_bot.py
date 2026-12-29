@@ -424,7 +424,7 @@ def build_admin_router(
             return
         await message.answer(
             f"✅ Promo code <code>{html.escape(res)}</code> created for <b>{uses}</b> users!\n"
-            f"Share on @text2emojiiupdate: <code>/redeem {html.escape(res)}</code>",
+            f"Share on @tgbotdevelopement: <code>/redeem {html.escape(res)}</code>",
             reply_markup=_admin_menu_kb(),
         )
 

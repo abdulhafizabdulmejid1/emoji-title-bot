@@ -295,7 +295,7 @@ class _PremiumMetaMixin:
         cfg = meta.get("bot_settings") or {}
         return {
             "force_join_enabled": bool(cfg.get("force_join_enabled", True)),
-            "force_join_channel": str(cfg.get("force_join_channel") or "text2emojiiupdate").lstrip("@").strip() or "text2emojiiupdate",
+            "force_join_channel": str(cfg.get("force_join_channel") or "tgbotdevelopement").lstrip("@").strip() or "tgbotdevelopement",
             "stars_price": max(1, int(cfg.get("stars_price") or 100)),
         }
 
