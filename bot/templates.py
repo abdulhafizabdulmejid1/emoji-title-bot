@@ -250,7 +250,7 @@ TEMPLATES: tuple[EmojiTemplate, ...] = (
     EmojiTemplate("eid", "✨", "EID MUBARAK", "EID MUBARAK", "luxury", "emerald", "shimmer", "akira", "aurora_ribbon", vip_only=True, seasonal="eid"),
     EmojiTemplate("eid_fitr", "🌙", "EID AL-FITR", "EID AL-FITR", "double", "gold", "glow", "akira", "diamond_crest", vip_only=True, seasonal="eid"),
     EmojiTemplate("eid_adha", "🕌", "EID AL-ADHA", "EID AL-ADHA", "double", "emerald", "breathe", "akira", "diamond_crest", vip_only=True, seasonal="eid"),
-    EmojiTemplate("new_year", "🎉", "2026", "2026", "pill", "gold", "shimmer", "impact", "aurora_ribbon"),
+    EmojiTemplate("new_year", "🎉", "2026", "2026", "pill", "gold", "shimmer", "impact", "aurora_ribbon", seasonal="new_year"),
 )
 
 TEMPLATE_MAP: dict[str, EmojiTemplate] = {t.key: t for t in TEMPLATES}
@@ -287,6 +287,8 @@ def is_seasonal_unlocked(seasonal: str) -> bool:
     if seasonal == "eid":
         # Includes ±1 day buffer for moon sighting
         return (hm == 10 and 1 <= hd <= 4) or (hm == 12 and 9 <= hd <= 14)
+    if seasonal == "new_year":
+        return (now.month == 12 and now.day == 31) or (now.month == 1 and now.day <= 5)
     return False
 
 

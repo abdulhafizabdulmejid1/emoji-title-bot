@@ -534,8 +534,19 @@ def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100) -> Inl
 
     rows: list[list[InlineKeyboardButton]] = []
     featured = [t for t in TEMPLATES if t.featured_blue]
-    free_t = [t for t in TEMPLATES if (not t.vip_only or is_seasonal_unlocked(t.seasonal)) and not t.featured_blue]
-    vip_t = [t for t in TEMPLATES if t.vip_only and not is_seasonal_unlocked(t.seasonal) and not t.featured_blue]
+    # Seasonal holiday buttons stay completely hidden until their actual holiday arrives!
+    free_t = [
+        t for t in TEMPLATES
+        if not t.featured_blue
+        and (
+            (t.seasonal and is_seasonal_unlocked(t.seasonal))
+            or (not t.seasonal and not t.vip_only)
+        )
+    ]
+    vip_t = [
+        t for t in TEMPLATES
+        if not t.featured_blue and not t.seasonal and t.vip_only
+    ]
 
     # Row 1: Featured VIP button GREEN (`style="success"`) full-width alone!
     for t in featured:
