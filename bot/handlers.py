@@ -2776,19 +2776,23 @@ def build_router(
             if credit_reserved and not pack_created:
                 try:
                     await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
                 except Exception:
                     pass
             await status_msg.edit_text(
-                f"⏳ Telegram rate limit ({exc.wait_seconds}s). Please try again shortly."
+                f"⏳ Telegram rate limit ({exc.retry_after}s). Please try again shortly."
                 if lang != "am"
-                else f"⏳ ቴሌግራም ለ {exc.wait_seconds} ሰከንድ እንድንጠብቅ ጠይቋል። እባክዎ ትንሽ ቆይተው ይሞክሩ።"
+                else f"⏳ ቴሌግራም ለ {exc.retry_after} ሰከንድ እንድንጠብቅ ጠይቋል። እባክዎ ትንሽ ቆይተው ይሞክሩ።"
             )
-        except Exception as exc:
+        except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
                     await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
                 except Exception:
                     pass
+            if not isinstance(exc, Exception):
+                raise
             logger.exception("Channel pack failed for user %d", uid)
             await status_msg.edit_text(tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
 
