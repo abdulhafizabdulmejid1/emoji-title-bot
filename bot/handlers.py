@@ -1754,6 +1754,42 @@ def build_router(
             await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
+        if pending and pending.startswith("rename:"):
+            if not is_text_allowed(raw):
+                await message.answer(tr(prefs.lang, "moderation_blocked"), reply_markup=cancel_kb(prefs.lang))
+                return
+            try:
+                pid = int(pending.split(":", 1)[1])
+            except ValueError:
+                await db.set_pending_action(uid, None)
+                return
+            pack = await db.get_pack_by_id(uid, pid)
+            await db.set_pending_action(uid, None)
+            if not pack:
+                await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=reply_menu_kb(prefs.lang))
+                return
+            new_title = " ".join(raw.split()).strip()[:64]
+            if not new_title:
+                await message.answer("⚠️ Invalid title.", reply_markup=reply_menu_kb(prefs.lang))
+                return
+            try:
+                await bot.set_sticker_set_title(name=pack.short_name, title=new_title)
+            except Exception as exc:
+                await message.answer(
+                    f"⚠️ Could not rename pack: <code>{html.escape(str(exc)[:160])}</code>",
+                    reply_markup=pack_detail_kb(prefs.lang, pack),
+                )
+                return
+            await db.update_pack_title(uid, pack.id, new_title)
+            pack.title = new_title
+            ok_msg = (
+                f"✅ <b>የፓኩ ስም ተቀይሯል!</b>\n\n🏷 አዲስ ስም: <b>{html.escape(new_title)}</b>"
+                if prefs.lang == "am"
+                else f"✅ <b>Pack renamed!</b>\n\n🏷 New title: <b>{html.escape(new_title)}</b>"
+            )
+            await send_with_effect(message, ok_msg, effect_id=EFFECT_CONFETTI, reply_markup=pack_detail_kb(prefs.lang, pack))
+            return
+
         if pending == "title":
             if not is_text_allowed(raw):
                 await message.answer(tr(prefs.lang, "moderation_blocked"))
@@ -3029,6 +3065,42 @@ def build_router(
             await callback.message.answer(tr(prefs.lang, "entity_note").strip())
         except Exception as exc:
             await callback.message.answer(tr(prefs.lang, "error_generic", err=html.escape(str(exc)[:180])))
+
+    @router.callback_query(F.data.startswith("pk:ren:"))
+    async def cb_pack_rename(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        pack = await db.get_pack_by_id(uid, int(callback.data.split(":")[2]))
+        if not pack:
+            await callback.answer("Not found", show_alert=True)
+            return
+        if pack.source == "imported":
+            await callback.answer(
+                "Imported packs can only be renamed by their creator bot."
+                if prefs.lang != "am"
+                else "ከሌላ ቦት የመጡ ፓኮችን ስም መቀየር አይቻልም።",
+                show_alert=True,
+            )
+            return
+        count, _, has_gold, _, _, _ = await _tier_info(db, settings, uid)
+        if not has_gold:
+            await callback.answer(
+                f"🔒 {GOLD_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙ!"
+                if prefs.lang == "am"
+                else f"🔒 Invite {GOLD_INVITES} friends or unlock /premium (Stars) to rename packs!",
+                show_alert=True,
+            )
+            return
+        await db.set_pending_action(uid, f"rename:{pack.id}")
+        await callback.answer("✏️")
+        prompt = (
+            f"✏️ <b>አዲስ የፓክ ስም ይላኩ</b> (እስከ 64 ፊደል):\n<i>የአሁኑ: {html.escape(pack.title)}</i>"
+            if prefs.lang == "am"
+            else f"✏️ <b>Send the new pack title</b> (up to 64 chars):\n<i>Current: {html.escape(pack.title)}</i>"
+        )
+        await callback.message.answer(prompt, reply_markup=cancel_kb(prefs.lang))
 
     @router.callback_query(F.data.startswith("pk:delask:"))
     async def cb_del_ask(callback: CallbackQuery) -> None:

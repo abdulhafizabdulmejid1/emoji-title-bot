@@ -713,6 +713,13 @@ class Database(_PremiumMetaMixin):
             )
         await self.conn.commit()
 
+    async def update_pack_title(self, user_id: int, pack_id: int, new_title: str) -> None:
+        await self.conn.execute(
+            "UPDATE packs SET title = ? WHERE id = ? AND user_id = ?",
+            (new_title[:64], int(pack_id), int(user_id)),
+        )
+        await self.conn.commit()
+
     async def list_packs(self, user_id: int, limit: int = 30) -> list[PackRecord]:
         cur = await self.conn.execute(
             "SELECT * FROM packs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
@@ -1368,6 +1375,15 @@ class SupabaseDatabase(_PremiumMetaMixin):
             "packs",
             params={"short_name": f"eq.{short_name}"},
             json_body=body,
+            extra_headers={"Prefer": "return=minimal"},
+        )
+
+    async def update_pack_title(self, user_id: int, pack_id: int, new_title: str) -> None:
+        await self._req(
+            "PATCH",
+            "packs",
+            params={"id": f"eq.{int(pack_id)}", "user_id": f"eq.{int(user_id)}"},
+            json_body={"title": new_title[:64]},
             extra_headers={"Prefer": "return=minimal"},
         )
 

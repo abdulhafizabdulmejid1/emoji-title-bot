@@ -355,12 +355,16 @@ def pack_detail_kb(lang: str, pack: PackRecord) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text=tr(lang, "btn_share"), url=share_url),
         ],
     ]
+    ren_lbl = "✏️ ስም ቀይር" if lang == "am" else "✏️ Rename"
     if pack.source != "sticker":
         rows.append(
             [
                 InlineKeyboardButton(text=tr(lang, "btn_preview_ent"), callback_data=f"pk:ent:{pack.id}"),
+                InlineKeyboardButton(text=ren_lbl, callback_data=f"pk:ren:{pack.id}"),
             ]
         )
+    else:
+        rows.append([InlineKeyboardButton(text=ren_lbl, callback_data=f"pk:ren:{pack.id}")])
     rows.append(
         [
             InlineKeyboardButton(text=tr(lang, "btn_delete_pack"), callback_data=f"pk:delask:{pack.id}"),
