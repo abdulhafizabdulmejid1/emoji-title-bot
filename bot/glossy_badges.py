@@ -1,7 +1,8 @@
-"""Exact 40 glossy 3D badge templates extracted verbatim from the user-supplied design sheet.
+"""Unified 3D badge templates (40 Free + 35 Luxury Premium = 75 exact transparent PNG templates).
 
-Every badge is stored as a spotless, transparent RGBA PNG in `assets/glossy_badges/<key>.png`
-so Telegram receives the EXACT original artwork with zero design changes.
+Every badge lives as a spotless, silky-smooth 4x anti-aliased RGBA PNG:
+- Free templates: `assets/glossy_badges/<key>.png` (id: `f_<key>`)
+- Premium templates: `assets/premium_badges/<key>.png` (id: `p_<key>`)
 """
 from __future__ import annotations
 
@@ -13,86 +14,132 @@ from PIL import Image, ImageDraw
 
 from .renderer import RenderedEmoji
 
-ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets" / "glossy_badges"
+ASSETS_ROOT = Path(__file__).resolve().parent.parent / "assets"
+FREE_DIR = ASSETS_ROOT / "glossy_badges"
+PREMIUM_DIR = ASSETS_ROOT / "premium_badges"
 TILE_SIZE = 100
 
 
 @dataclass(frozen=True)
 class GlossyBadge:
-    key: str
+    bid: str         # unique id: "f_<key>" or "p_<key>"
+    key: str         # filename stem
     emoji: str
     label_en: str
     label_am: str
+    is_premium: bool = False
+    featured: bool = False
+
+    @property
+    def image_path(self) -> Path:
+        return (PREMIUM_DIR if self.is_premium else FREE_DIR) / f"{self.key}.png"
 
 
-GLOSSY_BADGES: tuple[GlossyBadge, ...] = (
-    # Row 1
-    GlossyBadge("live", "🔴", "LIVE", "ቀጥታ"),
-    GlossyBadge("breaking", "📣", "BREAKING", "ሰበር ዜና"),
-    GlossyBadge("update", "🔄", "UPDATE", "አፕዴት"),
-    GlossyBadge("news", "📰", "NEWS", "ዜና"),
-    GlossyBadge("alert", "⚠️", "ALERT", "ማስጠንቀቂያ"),
-    GlossyBadge("urgent", "🚨", "URGENT", "አስቸኳይ"),
-    # Row 2
-    GlossyBadge("announcement", "📢", "ANNOUNCE", "ማስታወቂያ"),
-    GlossyBadge("trending", "📈", "TRENDING", "ተወዳጅ"),
-    GlossyBadge("sale", "🛒", "SALE", "ቅናሽ"),
-    GlossyBadge("new", "⭐", "NEW", "አዲስ"),
-    GlossyBadge("price", "🏷️", "PRICE", "ዋጋ"),
-    GlossyBadge("discount", "💯", "DISCOUNT %", "ቅናሽ %"),
-    # Row 3
-    GlossyBadge("offer", "🎁", "OFFER", "ልዩ ቅናሽ"),
-    GlossyBadge("sold", "✅", "SOLD", "ተሽጧል"),
-    GlossyBadge("available", "☑️", "AVAILABLE", "አለ / ይገኛል"),
-    GlossyBadge("out_of_stock", "❌", "OUT OF STOCK", "አልቋል"),
-    GlossyBadge("welcome", "👋", "WELCOME", "እንኳን ደህና መጡ"),
-    GlossyBadge("join_us", "👥", "JOIN US", "ይቀላቀሉን"),
-    # Row 4
-    GlossyBadge("follow", "➕", "FOLLOW", "ይከተሉን"),
-    GlossyBadge("subscribe", "🔔", "SUBSCRIBE", "ሰብስክራይብ"),
-    GlossyBadge("share", "↪️", "SHARE", "አጋራ"),
-    GlossyBadge("thank_you", "❤️", "THANK YOU", "አመሰግናለሁ"),
-    GlossyBadge("admin", "👑", "ADMIN", "አድሚን"),
-    GlossyBadge("official", "✔️", "OFFICIAL", "ኦፊሴላዊ"),
-    # Row 5
-    GlossyBadge("tech", "💻", "TECH", "ቴክኖሎጂ"),
-    GlossyBadge("online", "📶", "ONLINE", "ኦንላይን"),
-    GlossyBadge("download", "⬇️", "DOWNLOAD", "አውርድ"),
-    GlossyBadge("free", "🎁", "FREE", "ነፃ"),
-    GlossyBadge("premium", "👑", "PREMIUM", "ፕሪሚየም"),
-    GlossyBadge("new_drop", "🚀", "NEW DROP", "አዲስ የገባ"),
-    # Row 6
-    GlossyBadge("software", "⚙️", "SOFTWARE", "ሶፍትዌር"),
-    GlossyBadge("ai", "🤖", "AI", "AI"),
-    GlossyBadge("vip", "👑", "VIP", "VIP"),
-    GlossyBadge("dm_us", "✈️", "DM US", "ያናግሩን"),
-    GlossyBadge("coming_soon", "🕒", "COMING SOON", "በቅርቡ"),
-    GlossyBadge("exclusive", "⭐", "EXCLUSIVE", "ልዩ እትም"),
-    # Row 7
-    GlossyBadge("limited", "⏳", "LIMITED", "ውስን እትም"),
-    GlossyBadge("open", "🟢", "OPEN", "ክፍት ነው"),
-    GlossyBadge("closed", "🔒", "CLOSED", "ዝግ ነው"),
-    GlossyBadge("success", "✅", "SUCCESS", "ተሳክቷል"),
+FREE_BADGES: tuple[GlossyBadge, ...] = (
+    GlossyBadge("f_live", "live", "🔴", "LIVE", "ቀጥታ"),
+    GlossyBadge("f_breaking", "breaking", "📣", "BREAKING", "ሰበር ዜና"),
+    GlossyBadge("f_update", "update", "🔄", "UPDATE", "አፕዴት"),
+    GlossyBadge("f_news", "news", "📰", "NEWS", "ዜና"),
+    GlossyBadge("f_alert", "alert", "⚠️", "ALERT", "ማስጠንቀቂያ"),
+    GlossyBadge("f_urgent", "urgent", "🚨", "URGENT", "አስቸኳይ"),
+    GlossyBadge("f_announcement", "announcement", "📢", "ANNOUNCE", "ማስታወቂያ"),
+    GlossyBadge("f_trending", "trending", "📈", "TRENDING", "ተወዳጅ"),
+    GlossyBadge("f_sale", "sale", "🛒", "SALE", "ቅናሽ"),
+    GlossyBadge("f_new", "new", "⭐", "NEW", "አዲስ"),
+    GlossyBadge("f_price", "price", "🏷️", "PRICE", "ዋጋ"),
+    GlossyBadge("f_discount", "discount", "💯", "DISCOUNT %", "ቅናሽ %"),
+    GlossyBadge("f_offer", "offer", "🎁", "OFFER", "ልዩ ቅናሽ"),
+    GlossyBadge("f_sold", "sold", "✅", "SOLD", "ተሽጧል"),
+    GlossyBadge("f_available", "available", "☑️", "AVAILABLE", "አለ / ይገኛል"),
+    GlossyBadge("f_out_of_stock", "out_of_stock", "❌", "OUT OF STOCK", "አልቋል"),
+    GlossyBadge("f_welcome", "welcome", "👋", "WELCOME", "ሰላም"),
+    GlossyBadge("f_join_us", "join_us", "👥", "JOIN US", "ይቀላቀሉን"),
+    GlossyBadge("f_follow", "follow", "➕", "FOLLOW", "ይከተሉን"),
+    GlossyBadge("f_subscribe", "subscribe", "🔔", "SUBSCRIBE", "ሰብስክራይብ"),
+    GlossyBadge("f_share", "share", "↪️", "SHARE", "አጋራ"),
+    GlossyBadge("f_thank_you", "thank_you", "❤️", "THANK YOU", "አመሰግናለሁ"),
+    GlossyBadge("f_admin", "admin", "👑", "ADMIN", "አድሚን"),
+    GlossyBadge("f_official", "official", "✔️", "OFFICIAL", "ኦፊሴላዊ"),
+    GlossyBadge("f_tech", "tech", "💻", "TECH", "ቴክኖሎጂ"),
+    GlossyBadge("f_online", "online", "📶", "ONLINE", "ኦንላይን"),
+    GlossyBadge("f_download", "download", "⬇️", "DOWNLOAD", "አውርድ"),
+    GlossyBadge("f_free", "free", "🎁", "FREE", "ነፃ"),
+    GlossyBadge("f_premium", "premium", "👑", "PREMIUM", "ፕሪሚየም"),
+    GlossyBadge("f_new_drop", "new_drop", "🚀", "NEW DROP", "አዲስ የገባ"),
+    GlossyBadge("f_software", "software", "⚙️", "SOFTWARE", "ሶፍትዌር"),
+    GlossyBadge("f_ai", "ai", "🤖", "AI", "AI"),
+    GlossyBadge("f_vip", "vip", "👑", "VIP", "VIP"),
+    GlossyBadge("f_dm_us", "dm_us", "✈️", "DM US", "ያናግሩን"),
+    GlossyBadge("f_coming_soon", "coming_soon", "🕒", "COMING SOON", "በቅርቡ"),
+    GlossyBadge("f_exclusive", "exclusive", "⭐", "EXCLUSIVE", "ልዩ እትም"),
+    GlossyBadge("f_limited", "limited", "⏳", "LIMITED", "ውስን እትም"),
+    GlossyBadge("f_open", "open", "🟢", "OPEN", "ክፍት ነው"),
+    GlossyBadge("f_closed", "closed", "🔒", "CLOSED", "ዝግ ነው"),
+    GlossyBadge("f_success", "success", "✅", "SUCCESS", "ተሳክቷል"),
 )
 
-GLOSSY_BADGE_MAP: dict[str, GlossyBadge] = {b.key: b for b in GLOSSY_BADGES}
+PREMIUM_BADGES: tuple[GlossyBadge, ...] = (
+    GlossyBadge("p_vip", "vip", "👑", "VIP", "VIP", is_premium=True, featured=True),
+    GlossyBadge("p_premium", "premium", "💎", "PREMIUM", "ፕሪሚየም", is_premium=True),
+    GlossyBadge("p_exclusive", "exclusive", "💜", "EXCLUSIVE", "ልዩ እትም", is_premium=True),
+    GlossyBadge("p_special_offer", "special_offer", "🎁", "SPECIAL OFFER", "ልዩ ቅናሽ", is_premium=True),
+    GlossyBadge("p_limited_time", "limited_time", "⏱️", "LIMITED TIME", "ውስን ጊዜ", is_premium=True),
+    GlossyBadge("p_top_quality", "top_quality", "⭐", "TOP QUALITY", "ከፍተኛ ጥራት", is_premium=True),
+    GlossyBadge("p_pro", "pro", "💠", "PRO", "PRO", is_premium=True),
+    GlossyBadge("p_best_choice", "best_choice", "👍", "BEST CHOICE", "ምርጥ ምርጫ", is_premium=True),
+    GlossyBadge("p_trending", "trending", "🔥", "TRENDING", "ተወዳጅ", is_premium=True),
+    GlossyBadge("p_featured", "featured", "🌟", "FEATURED", "የተመረጠ", is_premium=True),
+    GlossyBadge("p_new_update", "new_update", "🚀", "NEW UPDATE", "አዲስ አፕዴት", is_premium=True),
+    GlossyBadge("p_super_deal", "super_deal", "💯", "SUPER DEAL", "ምርጥ ዋጋ", is_premium=True),
+    GlossyBadge("p_subscribe", "subscribe", "🔔", "SUBSCRIBE", "ሰብስክራይብ", is_premium=True),
+    GlossyBadge("p_follow", "follow", "➕", "FOLLOW", "ይከተሉን", is_premium=True),
+    GlossyBadge("p_join_now", "join_now", "👥", "JOIN NOW", "አሁን ይቀላቀሉ", is_premium=True),
+    GlossyBadge("p_thank_you", "thank_you", "❤️", "THANK YOU", "አመሰግናለሁ", is_premium=True),
+    GlossyBadge("p_channel", "channel", "📢", "CHANNEL", "ቻናል", is_premium=True),
+    GlossyBadge("p_official", "official", "✔️", "OFFICIAL", "ኦፊሴላዊ", is_premium=True),
+    GlossyBadge("p_shop_now", "shop_now", "🛒", "SHOP NOW", "አሁን ይግዙ", is_premium=True),
+    GlossyBadge("p_discount", "discount", "🏷️", "DISCOUNT", "ቅናሽ", is_premium=True),
+    GlossyBadge("p_sale", "sale", "🔥", "SALE", "ቅናሽ", is_premium=True),
+    GlossyBadge("p_free", "free", "🎁", "FREE", "ነፃ", is_premium=True),
+    GlossyBadge("p_giveaway", "giveaway", "🎉", "GIVEAWAY", "ስጦታ", is_premium=True),
+    GlossyBadge("p_dont_miss", "dont_miss", "⚠️", "DON'T MISS", "አያምልጥዎ", is_premium=True),
+    GlossyBadge("p_welcome", "welcome", "👋", "WELCOME", "ሰላም", is_premium=True),
+    GlossyBadge("p_good_news", "good_news", "📣", "GOOD NEWS", "መልካም ዜና", is_premium=True),
+    GlossyBadge("p_update", "update", "🔄", "UPDATE", "አፕዴት", is_premium=True),
+    GlossyBadge("p_notice", "notice", "📌", "NOTICE", "ማሳሰቢያ", is_premium=True),
+    GlossyBadge("p_alert", "alert", "🚨", "ALERT", "ማስጠንቀቂያ", is_premium=True),
+    GlossyBadge("p_important", "important", "❗", "IMPORTANT", "አስፈላጊ", is_premium=True),
+    GlossyBadge("p_coming_soon", "coming_soon", "🚀", "COMING SOON", "በቅርቡ", is_premium=True),
+    GlossyBadge("p_join_us", "join_us", "✈️", "JOIN US", "ይቀላቀሉን", is_premium=True),
+    GlossyBadge("p_dm_us", "dm_us", "💬", "DM US", "ያናግሩን", is_premium=True),
+    GlossyBadge("p_stay_tuned", "stay_tuned", "🕒", "STAY TUNED", "ይጠብቁን", is_premium=True),
+    GlossyBadge("p_thanks", "thanks", "❤️", "THANKS", "እናመሰግናለን", is_premium=True),
+)
+
+GLOSSY_BADGES: tuple[GlossyBadge, ...] = FREE_BADGES + PREMIUM_BADGES
+GLOSSY_BADGE_MAP: dict[str, GlossyBadge] = {b.bid: b for b in GLOSSY_BADGES}
+# Keep raw key lookups as fallback for old messages created before unification
+_KEY_FALLBACK: dict[str, GlossyBadge] = {b.key: b for b in FREE_BADGES}
 
 
-def load_badge_rgba(key: str) -> Image.Image:
-    path = ASSETS_DIR / f"{key}.png"
-    if not path.exists():
-        raise FileNotFoundError(f"Glossy badge asset missing: {key}")
-    return Image.open(path).convert("RGBA")
+def resolve_badge(bid_or_key: str) -> GlossyBadge | None:
+    return GLOSSY_BADGE_MAP.get(bid_or_key) or _KEY_FALLBACK.get(bid_or_key)
 
 
-def render_badge_preview(key: str) -> bytes:
-    """Render exact glossy 3D badge centered on a clean dark Telegram-style card PNG."""
-    badge = load_badge_rgba(key)
+def load_badge_rgba(bid_or_key: str) -> Image.Image:
+    meta = resolve_badge(bid_or_key)
+    if not meta or not meta.image_path.exists():
+        raise FileNotFoundError(f"Badge asset missing: {bid_or_key}")
+    return Image.open(meta.image_path).convert("RGBA")
+
+
+def render_badge_preview(bid_or_key: str) -> bytes:
+    """Render exact 3D badge centered on a sleek dark Telegram-style card PNG."""
+    badge = load_badge_rgba(bid_or_key)
     cw, ch = 560, 260
     card = Image.new("RGBA", (cw, ch), (17, 24, 39, 255))
     d = ImageDraw.Draw(card)
     d.rounded_rectangle((6, 6, cw - 7, ch - 7), radius=28, fill=(24, 34, 52, 255), outline=(51, 65, 85, 255), width=2)
-    # Scale up crisply preserving aspect ratio
     max_w, max_h = cw - 76, ch - 56
     ratio = min(max_w / badge.width, max_h / badge.height)
     nw = max(1, int(round(badge.width * ratio)))
@@ -104,14 +151,15 @@ def render_badge_preview(key: str) -> bytes:
     return buf.getvalue()
 
 
-def slice_badge_tiles(key: str, tiles: int = 2) -> list[RenderedEmoji]:
-    """Slice an exact glossy badge into `tiles` seamless 100×100 transparent static custom emoji tiles."""
-    badge_meta = GLOSSY_BADGE_MAP[key]
+def slice_badge_tiles(bid_or_key: str, tiles: int = 2) -> list[RenderedEmoji]:
+    """Slice an exact 3D badge into `tiles` seamless 100×100 transparent static custom emoji tiles."""
+    badge_meta = resolve_badge(bid_or_key)
+    if not badge_meta:
+        raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
     n_tiles = max(1, min(3, int(tiles)))
-    src = load_badge_rgba(key)
+    src = Image.open(badge_meta.image_path).convert("RGBA")
     tw, th = n_tiles * TILE_SIZE, TILE_SIZE
     canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-    # Keep tiny 2px vertical margin so rounded shadows never clip at Telegram tile borders
     ratio = min((tw - 4) / src.width, (th - 4) / src.height)
     nw = max(1, int(round(src.width * ratio)))
     nh = max(1, int(round(src.height * ratio)))
@@ -130,27 +178,17 @@ def slice_badge_tiles(key: str, tiles: int = 2) -> list[RenderedEmoji]:
             data = buf.getvalue()
         out.append(
             RenderedEmoji(
-                filename=f"{key}_{i + 1}.webp",
+                filename=f"{badge_meta.bid}_{i + 1}.webp",
                 data=data,
                 sticker_format="static",
                 alt=badge_meta.emoji,
-                label=f"{key}_{i + 1}",
+                label=f"{badge_meta.bid}_{i + 1}",
             )
         )
     return out
 
 
-def render_all_glossy_tiles(tiles_per_badge: int = 2) -> list[RenderedEmoji]:
-    """Render all 40 exact glossy badges into one pack (40 × 2 = 80 seamless custom emoji tiles!)."""
-    all_tiles: list[RenderedEmoji] = []
-    for b in GLOSSY_BADGES:
-        all_tiles.extend(slice_badge_tiles(b.key, tiles=tiles_per_badge))
-    return all_tiles
-
-
-# Exact editable Studio presets matching every single glossy badge so tapping "Edit Text"
-# keeps the badge's visual style, color, font, animation & vector FX!
-# Format: key -> (style, color, font, animation, fx)
+# Editable Studio presets matching every Free & Premium badge so "Edit Text" preserves the vibe!
 GLOSSY_EDIT_PRESETS: dict[str, tuple[str, str, str, str, str]] = {
     "live": ("pill", "red", "impact", "pulse", "live_dot"),
     "breaking": ("stripe", "crimson", "impact", "shimmer", "breaking_bars"),
@@ -159,7 +197,7 @@ GLOSSY_EDIT_PRESETS: dict[str, tuple[str, str, str, str, str]] = {
     "alert": ("square", "gold", "impact", "pulse", "urgent_alert"),
     "urgent": ("square", "red", "impact", "glitch", "urgent_alert"),
     "announcement": ("pill", "emerald", "bold", "shimmer", "join_arrow"),
-    "trending": ("banner3d", "purple", "akira", "pulse", "new_burst"),
+    "trending": ("banner3d", "purple", "akira", "pulse", "hot_flame"),
     "sale": ("ticket", "red", "impact", "sheen", "sale_slash"),
     "new": ("chatbubble", "emerald", "impact", "drift", "new_burst"),
     "price": ("pill", "blue", "impact", "glow", "sale_slash"),
@@ -170,10 +208,12 @@ GLOSSY_EDIT_PRESETS: dict[str, tuple[str, str, str, str, str]] = {
     "out_of_stock": ("stripe", "black", "impact", "fade", "urgent_alert"),
     "welcome": ("pill", "emerald", "rounded", "drift", "welcome_sparkles"),
     "join_us": ("chatbubble", "blue", "bold", "sway", "join_arrow"),
+    "join_now": ("chatbubble", "blue", "bold", "sway", "join_arrow"),
     "follow": ("pill", "purple", "bold", "drift", "join_arrow"),
     "subscribe": ("pill", "red", "bold", "pulse", "new_burst"),
     "share": ("pill", "blue", "bold", "sheen", "join_arrow"),
     "thank_you": ("pill", "emerald", "rounded", "glow", "welcome_sparkles"),
+    "thanks": ("luxury", "black", "rounded", "glow", "welcome_sparkles"),
     "admin": ("luxury", "black", "akira", "glow", "vip_crown"),
     "official": ("double", "blue", "serif", "glow", "official_crest"),
     "tech": ("stripe", "emerald", "geo", "sheen", "pro_circuit"),
@@ -182,24 +222,42 @@ GLOSSY_EDIT_PRESETS: dict[str, tuple[str, str, str, str, str]] = {
     "free": ("pill", "gold", "impact", "shimmer", "new_burst"),
     "premium": ("luxury", "black", "akira", "glow", "king_tiara"),
     "new_drop": ("shield", "emerald", "impact", "glow", "drop_splash"),
+    "new_update": ("shield", "blue", "impact", "glow", "drop_splash"),
     "software": ("dashed", "blue", "geo", "sheen", "update_sync"),
     "ai": ("stripe", "purple", "akira", "shimmer", "pro_circuit"),
     "vip": ("luxury", "gold", "akira", "glow", "vip_crown"),
     "dm_us": ("chatbubble", "emerald", "bold", "sway", "join_arrow"),
     "coming_soon": ("glass", "purple", "akira", "fade", "soon_clock"),
-    "exclusive": ("banner3d", "red", "akira", "shimmer", "diamond_crest"),
+    "exclusive": ("banner3d", "purple", "akira", "shimmer", "diamond_crest"),
     "limited": ("ribbon", "crimson", "impact", "fade", "limited_seal"),
+    "limited_time": ("luxury", "black", "akira", "pulse", "soon_clock"),
+    "special_offer": ("luxury", "gold", "impact", "pulse", "hot_flame"),
+    "top_quality": ("luxury", "black", "akira", "glow", "best_trophy"),
+    "pro": ("stripe", "blue", "akira", "sheen", "pro_circuit"),
+    "best_choice": ("luxury", "gold", "impact", "pulse", "best_trophy"),
+    "featured": ("pill", "emerald", "akira", "glow", "best_trophy"),
+    "super_deal": ("banner3d", "crimson", "impact", "pulse", "hot_flame"),
+    "channel": ("pill", "emerald", "impact", "shimmer", "join_arrow"),
+    "shop_now": ("luxury", "gold", "impact", "sheen", "sale_slash"),
+    "giveaway": ("banner3d", "purple", "impact", "shimmer", "new_burst"),
+    "dont_miss": ("square", "gold", "impact", "pulse", "urgent_alert"),
+    "good_news": ("luxury", "blue", "impact", "shimmer", "breaking_bars"),
+    "notice": ("luxury", "emerald", "impact", "fade", "official_crest"),
+    "important": ("ribbon", "crimson", "impact", "pulse", "urgent_alert"),
+    "stay_tuned": ("luxury", "gold", "impact", "fade", "soon_clock"),
     "open": ("rounded", "emerald", "bold", "breathe", "open_marquee"),
     "closed": ("square", "black", "impact", "fade", "urgent_alert"),
     "success": ("pill", "emerald", "bold", "glow", "verified_seal"),
 }
 
 
-def badge_to_render_options(key: str, lang: str = "en"):
+def badge_to_render_options(bid_or_key: str, lang: str = "en"):
     from .presets import ETHIOPIC_FONT_KEYS, RenderOptions
 
-    meta = GLOSSY_BADGE_MAP[key]
-    style, color, font, anim, fx = GLOSSY_EDIT_PRESETS.get(key, ("pill", "diamond", "bold", "shimmer", ""))
+    meta = resolve_badge(bid_or_key)
+    if not meta:
+        raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
+    style, color, font, anim, fx = GLOSSY_EDIT_PRESETS.get(meta.key, ("pill", "diamond", "bold", "shimmer", ""))
     txt = meta.label_am if lang == "am" else meta.label_en
     if lang in ("am", "ti"):
         use_font = font if font in ETHIOPIC_FONT_KEYS else "geez_futura"

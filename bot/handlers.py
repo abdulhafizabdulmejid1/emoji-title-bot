@@ -55,7 +55,6 @@ from .keyboards import (
     fmt_picker_kb,
     font_picker_kb,
     glossy_badge_detail_kb,
-    glossy_badges_kb,
     image_emoji_picker_kb,
     image_studio_kb,
     invite_kb,
@@ -1159,55 +1158,78 @@ def build_router(
         # Keep edit_text bound to THIS exact template message!
         await db.set_pending_action(uid, f"edit_text:{mid}" if mid is not None else "edit_text")
 
-    # ---------- 40 Exact Glossy 3D Badges (pixel-faithful crops, zero design changes!) ----------
+    # ---------- Unified 3D Templates (Free + Premium VIP) ----------
     @router.callback_query(F.data == "noop")
     async def cb_noop(callback: CallbackQuery) -> None:
         await callback.answer()
 
-    @router.callback_query(F.data.startswith("gb:menu:"))
-    async def cb_glossy_menu(callback: CallbackQuery) -> None:
+    @router.callback_query(F.data.startswith("tplpg:"))
+    async def cb_templates_page(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        raw_page = callback.data.split(":", 2)[2]
+        raw_page = callback.data.split(":", 1)[1]
         page = int(raw_page) if raw_page.isdigit() else 0
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        bcfg = await db.get_bot_settings()
         await callback.answer()
         txt = (
-            "✨ <b>40 ዝግጁ 3D Glossy ባጆች</b>\n\n"
-            "ማንኛውንም ባጅ በመንካት በቀጥታ (ምንም ዲዛይን ሳይቀየር) ወደ Telegram ኢሞጂ ይቀይሩ — ወይም <b>ሁሉንም 40 በ1 ፓክ</b> ይውሰዱ!"
+            "⚡ <b>ዝግጁ ቴምፕሌቶች</b>\n"
+            "ማንኛውንም ቴምፕሌት ይንኩ — በ1 ንኪ ፓክ ይፍጠሩ ወይም <b>✏️ ጽሁፍ ቀይር</b> ብለው ያስተካክሉ!"
             if prefs.lang == "am"
-            else "✨ <b>40 Exact Glossy 3D Badges</b>\n\n"
-            "Tap any badge for the exact original glossy artwork as a Telegram custom emoji — or grab <b>All 40 in 1 Pack</b>!"
+            else "⚡ <b>Templates</b>\n"
+            "Tap any template to build it instantly or hit <b>✏️ Edit Text</b> to customize!"
         )
-        await _safe_edit_markup(callback.message, txt, glossy_badges_kb(prefs.lang, page=page))
+        await _safe_edit_markup(
+            callback.message,
+            txt,
+            templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"]), page=page),
+        )
 
     @router.callback_query(F.data.startswith("gb:pick:"))
     async def cb_glossy_pick(callback: CallbackQuery) -> None:
-        from .glossy_badges import GLOSSY_BADGE_MAP, render_badge_preview
+        from .glossy_badges import FREE_BADGES, PREMIUM_BADGES, render_badge_preview, resolve_badge
 
         if not await guard_callback(callback):
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        key = callback.data.split(":", 2)[2]
-        meta = GLOSSY_BADGE_MAP.get(key)
+        bid = callback.data.split(":", 2)[2]
+        meta = resolve_badge(bid)
         if not meta:
             await callback.answer("Not found", show_alert=True)
             return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if meta.is_premium and not is_vip:
+            msg = (
+                f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙና ይህን ልዩ ቴምፕሌት ይክፈቱ!"
+                if prefs.lang == "am"
+                else f"🔒 Invite {VIP_INVITES} friends or unlock /premium (Stars) for this VIP template!"
+            )
+            await callback.answer(msg, show_alert=True)
+            return
         await callback.answer(f"{meta.emoji} {meta.label_am if prefs.lang == 'am' else meta.label_en}")
-        prev = await asyncio.to_thread(render_badge_preview, key)
+        # Compute page so Back returns right where the user came from
+        back_page = 0
+        if not meta.featured:
+            ordered = [b.bid for b in FREE_BADGES] + [b.bid for b in PREMIUM_BADGES if not b.featured]
+            if meta.bid in ordered:
+                back_page = ordered.index(meta.bid) // 20
+        prev = await asyncio.to_thread(render_badge_preview, meta.bid)
+        lbl = meta.label_am if prefs.lang == "am" else meta.label_en
+        badge_tag = " 👑" if meta.is_premium else ""
         cap = (
-            f"✨ <b>{meta.emoji} {meta.label_am if prefs.lang == 'am' else meta.label_en}</b>\n"
-            "ትክክለኛው 3D Glossy ባጅ — ፓክ ለመፍጠር መጠን ይምረጡ!"
+            f"✨ <b>{meta.emoji} {lbl}{badge_tag}</b>\n"
+            "ፓክ ለመፍጠር መጠን ይምረጡ ወይም <b>✏️ ጽሁፍ ቀይር</b> ይንኩ!"
             if prefs.lang == "am"
-            else f"✨ <b>{meta.emoji} {meta.label_en}</b>\n"
-            "Exact glossy 3D badge — pick tile width to create your emoji pack!"
+            else f"✨ <b>{meta.emoji} {lbl}{badge_tag}</b>\n"
+            "Pick pack width or tap <b>✏️ Edit Text</b> to customize!"
         )
         await callback.message.answer_photo(
-            BufferedInputFile(prev, filename=f"{key}.png"),
+            BufferedInputFile(prev, filename=f"{meta.bid}.png"),
             caption=cap,
-            reply_markup=glossy_badge_detail_kb(prefs.lang, key),
+            reply_markup=glossy_badge_detail_kb(prefs.lang, meta.bid, back_page=back_page),
         )
 
     async def _build_glossy_pack(
@@ -1429,42 +1451,64 @@ def build_router(
 
     @router.callback_query(F.data.startswith("gb:build:"))
     async def cb_glossy_build(callback: CallbackQuery, bot: Bot) -> None:
-        from .glossy_badges import GLOSSY_BADGE_MAP, slice_badge_tiles
-
-        if not await guard_callback(callback):
-            return
-        parts = callback.data.split(":")
-        key = parts[2] if len(parts) > 2 else ""
-        tiles_n = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 2
-        tiles_n = max(1, min(3, tiles_n))
-        meta = GLOSSY_BADGE_MAP.get(key)
-        if not meta:
-            await callback.answer("Not found", show_alert=True)
-            return
-        await _build_glossy_pack(
-            callback,
-            bot,
-            lambda: slice_badge_tiles(key, tiles_n),
-            tiles_n,
-            meta.label_en,
-            f"gb:build:{key}:{tiles_n}",
-        )
-
-    @router.callback_query(F.data.startswith("gb:edit:"))
-    async def cb_glossy_edit(callback: CallbackQuery) -> None:
-        from .glossy_badges import GLOSSY_BADGE_MAP, badge_to_render_options
+        from .glossy_badges import resolve_badge, slice_badge_tiles
 
         if not await guard_callback(callback):
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        key = callback.data.split(":", 2)[2]
-        meta = GLOSSY_BADGE_MAP.get(key)
+        parts = callback.data.split(":")
+        bid = parts[2] if len(parts) > 2 else ""
+        tiles_n = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 2
+        tiles_n = max(1, min(3, tiles_n))
+        meta = resolve_badge(bid)
         if not meta:
             await callback.answer("Not found", show_alert=True)
             return
+        if meta.is_premium:
+            _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+            if not is_vip:
+                await callback.answer(
+                    f"🔒 Invite {VIP_INVITES} friends or unlock /premium (Stars)!"
+                    if prefs.lang != "am"
+                    else f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙ!",
+                    show_alert=True,
+                )
+                return
+        await _build_glossy_pack(
+            callback,
+            bot,
+            lambda: slice_badge_tiles(meta.bid, tiles_n),
+            tiles_n,
+            meta.label_en,
+            f"gb:build:{meta.bid}:{tiles_n}",
+        )
+
+    @router.callback_query(F.data.startswith("gb:edit:"))
+    async def cb_glossy_edit(callback: CallbackQuery) -> None:
+        from .glossy_badges import badge_to_render_options, resolve_badge
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        bid = callback.data.split(":", 2)[2]
+        meta = resolve_badge(bid)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        if meta.is_premium:
+            _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+            if not is_vip:
+                await callback.answer(
+                    f"🔒 Invite {VIP_INVITES} friends or unlock /premium (Stars)!"
+                    if prefs.lang != "am"
+                    else f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙ!",
+                    show_alert=True,
+                )
+                return
         await callback.answer("✏️")
-        opts = badge_to_render_options(key, prefs.lang)
+        opts = badge_to_render_options(meta.bid, prefs.lang)
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
         mid = sent.message_id if sent else None
         try:
@@ -1474,28 +1518,6 @@ def build_router(
             await callback.message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
             return
         await db.set_pending_action(uid, f"edit_text:{mid}" if mid is not None else "edit_text")
-
-    @router.callback_query(F.data == "gb:all")
-    async def cb_glossy_all(callback: CallbackQuery, bot: Bot) -> None:
-        from .glossy_badges import render_all_glossy_tiles
-
-        if not await guard_callback(callback):
-            return
-        prefs = await db.ensure_user(callback.from_user.id)
-        extra = (
-            "\n🔥 <b>40 ሙሉ 3D Glossy ባጆች (80 ኢሞጂ) ተካትተዋል!</b>"
-            if prefs.lang == "am"
-            else "\n🔥 <b>All 40 Exact Glossy 3D Badges (80 emojis) included!</b>"
-        )
-        await _build_glossy_pack(
-            callback,
-            bot,
-            lambda: render_all_glossy_tiles(2),
-            80,
-            "40 Glossy Badges",
-            "gb:all",
-            extra_note=extra,
-        )
 
     _COUNTRY_CHOICES: tuple[tuple[str, str], ...] = (
         ("ET", "🇪🇹 Ethiopia"), ("SA", "🇸🇦 Saudi"), ("AE", "🇦🇪 UAE"), ("EG", "🇪🇬 Egypt"),
