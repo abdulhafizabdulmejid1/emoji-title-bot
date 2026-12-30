@@ -149,20 +149,23 @@ def apply_template_fx_pillow(canvas: Image.Image, fx: str, palette: ColorPalette
     d = ImageDraw.Draw(ov)
 
     if fx == "vip_crown":
-        _crown(d, w * 0.5, 34 * sc, 98 * sc, 56 * sc, (*gold, 255), (*gold_edge, 255), (*hi, 255))
-        _brackets(d, 10 * sc, 44 * sc, w - 10 * sc, h - 42 * sc, 26 * sc, max(2, int(4.5 * sc)), (*gold, 240))
-        _spark(d, 44 * sc, 64 * sc, 18 * sc, (*hi, 245))
-        _spark(d, w - 44 * sc, h - 58 * sc, 17 * sc, (*gold, 240))
+        _crown(d, w * 0.5, 30 * sc, 108 * sc, 60 * sc, (*gold, 255), (*gold_edge, 255), (125, 211, 252, 255))
+        _brackets(d, 10 * sc, 42 * sc, w - 10 * sc, h - 40 * sc, 28 * sc, max(2, int(5 * sc)), (*gold, 250))
+        _spark(d, 40 * sc, 58 * sc, 20 * sc, (255, 255, 255, 250))
+        _spark(d, w - 40 * sc, h - 54 * sc, 19 * sc, (*gold, 250))
+        _spark(d, w - 40 * sc, 58 * sc, 12 * sc, (255, 240, 170, 230))
 
     elif fx == "king_tiara":
-        _crown(d, w * 0.5, 30 * sc, 112 * sc, 62 * sc, (*gold, 255), (*gold_edge, 255), (255, 60, 90, 255), five_point=True)
-        lw = max(2, int(4.5 * sc))
-        d.line([(w * 0.5 - 70 * sc, 36 * sc), (w * 0.5 - 134 * sc, 36 * sc)], fill=(*gold, 230), width=lw)
-        d.line([(w * 0.5 + 70 * sc, 36 * sc), (w * 0.5 + 134 * sc, 36 * sc)], fill=(*gold, 230), width=lw)
-        _spark(d, w * 0.5 - 148 * sc, 36 * sc, 13 * sc, (*gold, 245))
-        _spark(d, w * 0.5 + 148 * sc, 36 * sc, 13 * sc, (*gold, 245))
-        _spark(d, 38 * sc, h - 52 * sc, 16 * sc, (*hi, 235))
-        _spark(d, w - 38 * sc, h - 52 * sc, 16 * sc, (*hi, 235))
+        # Royal velvet crimson & 24K gold: bold 5-point ruby-jeweled crown + sweeping gold side wings
+        _crown(d, w * 0.5, 26 * sc, 124 * sc, 68 * sc, (*gold, 255), (*gold_edge, 255), (255, 45, 85, 255), five_point=True)
+        lw = max(3, int(5 * sc))
+        d.line([(w * 0.5 - 76 * sc, 36 * sc), (w * 0.5 - 150 * sc, 36 * sc)], fill=(*gold, 245), width=lw)
+        d.line([(w * 0.5 + 76 * sc, 36 * sc), (w * 0.5 + 150 * sc, 36 * sc)], fill=(*gold, 245), width=lw)
+        d.line([(42 * sc, h - 40 * sc), (w - 42 * sc, h - 40 * sc)], fill=(*gold, 240), width=max(2, int(4 * sc)))
+        _spark(d, w * 0.5 - 164 * sc, 36 * sc, 16 * sc, (*gold, 255))
+        _spark(d, w * 0.5 + 164 * sc, 36 * sc, 16 * sc, (*gold, 255))
+        _spark(d, 38 * sc, h - 54 * sc, 17 * sc, (255, 235, 130, 245))
+        _spark(d, w - 38 * sc, h - 54 * sc, 17 * sc, (255, 235, 130, 245))
 
     elif fx == "live_dot":
         cy = h * 0.5
@@ -383,14 +386,16 @@ def apply_template_fx_pillow(canvas: Image.Image, fx: str, palette: ColorPalette
             d.line([(ox - 9 * sc, py - 18 * sc), (ox + 7 * sc, py), (ox - 9 * sc, py + 18 * sc)], fill=(255, 255, 255, 240), width=lw, joint="curve")
 
     elif fx == "best_trophy":
-        # #1 Champion Gold Medal: gleaming gold seal with star & crisp red ribbons + victory rays
-        mx, my, mr = 64 * sc, h * 0.5 - 6 * sc, 28 * sc
-        d.polygon([(mx - 12 * sc, my + 12 * sc), (mx - 22 * sc, my + 50 * sc), (mx - 4 * sc, my + 38 * sc)], fill=(220, 38, 38, 255))
-        d.polygon([(mx + 12 * sc, my + 12 * sc), (mx + 22 * sc, my + 50 * sc), (mx + 4 * sc, my + 38 * sc)], fill=(220, 38, 38, 255))
-        d.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=(*gold, 255), outline=(*gold_edge, 255), width=max(2, int(4.5 * sc)))
-        _spark(d, mx, my, 16 * sc, (255, 255, 255, 255))
-        _spark(d, w - 48 * sc, 52 * sc, 20 * sc, (*gold, 255))
-        _spark(d, w - 48 * sc, h - 52 * sc, 15 * sc, (255, 255, 255, 245))
+        # #1 Champion Gold Medal: gleaming gold seal with star & crisp red ribbons + radiant crown arc & gold bursts!
+        mx, my, mr = 64 * sc, h * 0.5 - 6 * sc, 30 * sc
+        d.polygon([(mx - 13 * sc, my + 12 * sc), (mx - 24 * sc, my + 54 * sc), (mx - 5 * sc, my + 40 * sc)], fill=(220, 38, 38, 255))
+        d.polygon([(mx + 13 * sc, my + 12 * sc), (mx + 24 * sc, my + 54 * sc), (mx + 5 * sc, my + 40 * sc)], fill=(220, 38, 38, 255))
+        d.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=(*gold, 255), outline=(*gold_edge, 255), width=max(2, int(5 * sc)))
+        _spark(d, mx, my, 17 * sc, (255, 255, 255, 255))
+        d.arc((w * 0.5 - 110 * sc, 16 * sc, w * 0.5 + 110 * sc, 72 * sc), start=200, end=340, fill=(255, 240, 160, 240), width=max(2, int(4 * sc)))
+        _spark(d, w * 0.5, 28 * sc, 17 * sc, (255, 255, 255, 255))
+        _spark(d, w - 48 * sc, 52 * sc, 22 * sc, (*gold, 255))
+        _spark(d, w - 48 * sc, h - 52 * sc, 17 * sc, (255, 255, 255, 250))
 
     elif fx == "urgent_alert":
         # Emergency Alert Siren: diagonal yellow/black hazard stripes top & bottom + warning triangle `!`
@@ -411,15 +416,21 @@ def apply_template_fx_pillow(canvas: Image.Image, fx: str, palette: ColorPalette
         d.ellipse((tx - 4 * sc, ty + ts * 0.42 - 4 * sc, tx + 4 * sc, ty + ts * 0.42 + 4 * sc), fill=blk)
 
     elif fx == "pro_circuit":
-        # High-tech chamfer corners + node dots + glowing side ticks
-        lw = max(2, int(4 * sc))
-        _brackets(d, 10 * sc, 42 * sc, w - 10 * sc, h - 42 * sc, 30 * sc, lw, (*hi, 245))
-        for nx, ny in ((42 * sc, 42 * sc), (w - 42 * sc, 42 * sc), (42 * sc, h - 42 * sc), (w - 42 * sc, h - 42 * sc)):
-            nr = 5.5 * sc
-            d.ellipse((nx - nr, ny - nr, nx + nr, ny + nr), fill=(*glow, 255))
-        # Center top/bottom micro dash rails
-        d.line([(w * 0.5 - 48 * sc, 40 * sc), (w * 0.5 + 48 * sc, 40 * sc)], fill=(*hi, 220), width=max(2, int(3 * sc)))
-        d.line([(w * 0.5 - 48 * sc, h - 40 * sc), (w * 0.5 + 48 * sc, h - 40 * sc)], fill=(*hi, 220), width=max(2, int(3 * sc)))
+        # High-tech luxury PRO badge: electric cyan neon rails, chamfered glow brackets, circuit nodes & twin power chevrons!
+        cyan = (34, 211, 238, 255)
+        cyan_soft = (103, 232, 249, 240)
+        lw = max(3, int(4.5 * sc))
+        _brackets(d, 10 * sc, 40 * sc, w - 10 * sc, h - 40 * sc, 34 * sc, lw, cyan)
+        d.line([(56 * sc, 40 * sc), (w - 56 * sc, 40 * sc)], fill=cyan, width=max(2, int(3.5 * sc)))
+        d.line([(56 * sc, h - 40 * sc), (w - 56 * sc, h - 40 * sc)], fill=cyan, width=max(2, int(3.5 * sc)))
+        for nx, ny in ((46 * sc, 40 * sc), (w - 46 * sc, 40 * sc), (46 * sc, h - 40 * sc), (w - 46 * sc, h - 40 * sc)):
+            nr = 7.0 * sc
+            d.ellipse((nx - nr * 1.6, ny - nr * 1.6, nx + nr * 1.6, ny + nr * 1.6), fill=(34, 211, 238, 95))
+            d.ellipse((nx - nr, ny - nr, nx + nr, ny + nr), fill=(255, 255, 255, 255))
+        cy = h * 0.5
+        d.line([(36 * sc, cy - 22 * sc), (22 * sc, cy), (36 * sc, cy + 22 * sc)], fill=cyan_soft, width=max(3, int(5 * sc)), joint="curve")
+        d.line([(w - 36 * sc, cy - 22 * sc), (w - 22 * sc, cy), (w - 36 * sc, cy + 22 * sc)], fill=cyan_soft, width=max(3, int(5 * sc)), joint="curve")
+        _spark(d, w * 0.5, 40 * sc, 13 * sc, (255, 255, 255, 250))
 
     elif fx == "limited_seal":
         # Luxury top rosette diamond + 4 corner jewel studs + double shimmer stars
@@ -620,8 +631,13 @@ def build_tgs_fx_layers(
             layers.append(_circle_layer(ind, f"bt{i}", [bx, -136], 16, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
             ind += 1
     elif fx == "pro_circuit":
-        for i, pos in enumerate(([-188, -134], [188, -134], [-188, 134], [188, 134])):
-            layers.append(_circle_layer(ind, f"nd{i}", pos, 18, glow, p_ks, s_ks, r_ks, o_ks, op))
+        cyan = (34, 211, 238)
+        layers.append(_poly_layer(ind, "pr_t", [[-188, -138], [188, -138], [188, -126], [-188, -126]], cyan, p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "pr_b", [[-188, 126], [188, 126], [188, 138], [-188, 138]], cyan, p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        for i, pos in enumerate(([-188, -132], [188, -132], [-188, 132], [188, 132])):
+            layers.append(_circle_layer(ind, f"nd{i}", pos, 22, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
             ind += 1
     elif fx == "hot_flame":
         fl1 = [[-196, 124], [-216, 86], [-210, 42], [-192, 62], [-178, 12], [-164, 58], [-156, 98]]

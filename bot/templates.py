@@ -246,7 +246,7 @@ TEMPLATES: tuple[EmojiTemplate, ...] = (
     # Exclusive VIP Referral Reward templates (GREEN, unlocked at 3+ invites — ALL UNIQUE!)
     EmojiTemplate("official", "🏛️", "OFFICIAL", "OFFICIAL", "double", "blue", "glow", "serif", "official_crest", vip_only=True),
     EmojiTemplate("pro", "⚡", "PRO", "PRO", "stripe", "black", "sheen", "akira", "pro_circuit", vip_only=True),
-    EmojiTemplate("king", "👑", "KING", "KING", "luxury", "champagne", "breathe", "akira", "king_tiara", vip_only=True),
+    EmojiTemplate("king", "👑", "KING", "KING", "banner3d", "crimson", "breathe", "akira", "king_tiara", vip_only=True),
     EmojiTemplate("limited", "🌹", "LIMITED", "LIMITED", "ribbon", "rose", "fade", "impact", "limited_seal", vip_only=True),
     EmojiTemplate("verified", "✅", "VERIFIED", "VERIFIED", "pill", "emerald", "glow", "bold", "verified_seal", vip_only=True),
     EmojiTemplate("exclusive", "💎", "EXCLUSIVE", "EXCLUSIVE", "block3d", "aurora", "shimmer", "akira", "diamond_crest", vip_only=True),
