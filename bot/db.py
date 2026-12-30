@@ -1002,28 +1002,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._rest = f"{self.url}/rest/v1"
         self._session: aiohttp.ClientSession | None = None
         self._meta_lock = asyncio.Lock()
-        self._user_locks: dict[int, asyncio.Lock] = {}
-        self._draft_mem: dict[tuple[int, int], RenderOptions] = {}
         self._init_premium_cache()
-
-    def _user_lock(self, uid: int) -> asyncio.Lock:
-        if len(self._user_locks) > 1000:
-            idle = [k for k, lk in self._user_locks.items() if k != uid and not lk.locked() and not getattr(lk, "_waiters", None)]
-            for k in idle[:500]:
-                self._user_locks.pop(k, None)
-        lock = self._user_locks.get(uid)
-        if lock is None:
-            lock = asyncio.Lock()
-            self._user_locks[uid] = lock
-        return lock
-
-    def bind_draft_mem(self, user_id: int, msg_id: int | None, opts: RenderOptions) -> None:
-        if msg_id is None:
-            return
-        if len(self._draft_mem) > 2000:
-            for k in list(self._draft_mem.keys())[:500]:
-                self._draft_mem.pop(k, None)
-        self._draft_mem[(int(user_id), int(msg_id))] = opts
         self._has_referrals_table = False
         # High-speed write-through caches cut cross-continent Supabase RTTs dramatically!
         self._prefs_cache: dict[int, tuple[float, UserPrefs]] = {}
@@ -1363,28 +1342,29 @@ class SupabaseDatabase(_PremiumMetaMixin):
         uid = int(user_id)
         if msg_id is not None:
             self.bind_draft_mem(uid, msg_id, opts)
-        # Hydrate persisted _msgs once before merging if cold!
-        msgs_map = self._draft_msgs_cache.get(uid)
-        if msgs_map is None and msg_id is not None:
-            await self.get_draft(uid)
+        async with self._user_lock(uid):
+            await self.ensure_user(uid)
+            # Hydrate persisted _msgs once before merging if cold!
             msgs_map = self._draft_msgs_cache.get(uid)
-        if msgs_map is None:
-            msgs_map = {}
-            self._draft_msgs_cache[uid] = msgs_map
-        if msg_id is not None:
-            mk = str(int(msg_id))
-            msgs_map.pop(mk, None)
-            msgs_map[mk] = opts
-            while len(msgs_map) > 12:
-                msgs_map.pop(next(iter(msgs_map)))
-        self._draft_cache[uid] = (time.monotonic(), opts)
-        ver = self._draft_ver.get(uid, 0) + 1
-        self._draft_ver[uid] = ver
-        await self.ensure_user(uid)
-        body: dict[str, Any] = dict(opts.__dict__)
-        if msgs_map:
-            body["_msgs"] = {k: dict(v.__dict__) for k, v in msgs_map.items()}
-        payload = json.dumps(body, ensure_ascii=False)
+            if msgs_map is None:
+                await self.get_draft(uid)
+                msgs_map = self._draft_msgs_cache.get(uid)
+            if msgs_map is None:
+                msgs_map = {}
+                self._draft_msgs_cache[uid] = msgs_map
+            if msg_id is not None:
+                mk = str(int(msg_id))
+                msgs_map.pop(mk, None)
+                msgs_map[mk] = opts
+                while len(msgs_map) > 12:
+                    msgs_map.pop(next(iter(msgs_map)))
+            self._draft_cache[uid] = (time.monotonic(), opts)
+            ver = self._draft_ver.get(uid, 0) + 1
+            self._draft_ver[uid] = ver
+            body: dict[str, Any] = dict(opts.__dict__)
+            if msgs_map:
+                body["_msgs"] = {k: dict(v.__dict__) for k, v in msgs_map.items()}
+            payload = json.dumps(body, ensure_ascii=False)
         if sync:
             await self._flush_draft(uid, ver, payload, raise_on_error=True)
         else:
