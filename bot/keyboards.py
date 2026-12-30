@@ -539,55 +539,97 @@ def lang_picker_kb(current: str = "", detected: str = "") -> InlineKeyboardMarku
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100, page: int = 0) -> InlineKeyboardMarkup:
-    """Unified bot templates grid: ALL Free + GREEN Premium/VIP badges directly in /templates (no separate sub-menu)."""
+def templates_kb(
+    lang: str,
+    is_vip: bool = False,
+    stars_price: int = 100,
+    page: int = 0,
+    show_premium: bool = False,
+) -> InlineKeyboardMarkup:
+    """Clean zero-jealousy /templates layout:
+
+    - Default view (`show_premium=False`): shows ALL 40 Free 3D glossy badges + ALL 11 Free
+      animated signature templates with ZERO locked VIP buttons visible, plus one full-width
+      RED button (`style="danger"`) at the bottom to reveal the hidden Premium section.
+    - Premium view (`show_premium=True`): shows ALL 35 Premium 3D glossy badges + ALL 9 VIP
+      animated signature templates (locked 🔒 for non-VIP, GREEN 👑 for VIP).
+    """
     from .glossy_badges import FREE_BADGES, PREMIUM_BADGES
     from .templates import TEMPLATES, is_seasonal_unlocked
 
     # Seasonal holiday buttons stay hidden until their actual holiday arrives
     seasonal_active = [t for t in TEMPLATES if t.seasonal and is_seasonal_unlocked(t.seasonal)]
-    featured = next((b for b in PREMIUM_BADGES if b.featured), None)
-    prem_rest = [b for b in PREMIUM_BADGES if not b.featured]
-
-    # Build flat unified list: Free first, then Premium (GREEN) — 20 items per page!
-    all_items: list[tuple[str, str, bool]] = []
-    for b in FREE_BADGES:
-        all_items.append((f"gb:pick:{b.bid}", f"{b.emoji} {b.label_am if lang == 'am' else b.label_en}", False))
-    for b in prem_rest:
-        lbl = f"{b.emoji} {b.label_am if lang == 'am' else b.label_en} 👑" if is_vip else f"🔒 {b.label_am if lang == 'am' else b.label_en} (VIP)"
-        all_items.append((f"gb:pick:{b.bid}", lbl, True))
-
-    per_page = 20
-    total_pages = max(1, (len(all_items) + per_page - 1) // per_page)
-    page = max(0, min(page, total_pages - 1))
-    chunk = all_items[page * per_page : (page + 1) * per_page]
+    free_anim = [t for t in TEMPLATES if not t.seasonal and not t.vip_only]
+    prem_anim = [t for t in TEMPLATES if not t.seasonal and t.vip_only]
 
     rows: list[list[InlineKeyboardButton]] = []
-    if page == 0 and featured is not None:
-        ftxt = f"{featured.emoji} {featured.label_am if lang == 'am' else featured.label_en}" if is_vip else f"🔒 {featured.label_am if lang == 'am' else featured.label_en} (VIP)"
-        rows.append([InlineKeyboardButton(text=ftxt, callback_data=f"gb:pick:{featured.bid}", style="success")])
 
-    if page == 0 and seasonal_active:
-        for i in range(0, len(seasonal_active), 2):
-            rows.append([InlineKeyboardButton(text=f"{t.emoji} {t.label_for(lang)}", callback_data=f"tpl:{t.key}") for t in seasonal_active[i : i + 2]])
+    if not show_premium:
+        # 1. ALL 40 Free 3D glossy badges (20 rows x 2 cols)
+        for i in range(0, len(FREE_BADGES), 2):
+            rows.append([
+                InlineKeyboardButton(
+                    text=f"{b.emoji} {b.label_am if lang == 'am' else b.label_en}",
+                    callback_data=f"gb:pick:{b.bid}",
+                )
+                for b in FREE_BADGES[i : i + 2]
+            ])
 
-    for i in range(0, len(chunk), 2):
-        rows.append([
-            InlineKeyboardButton(
-                text=lbl,
-                callback_data=cb,
-                **({"style": "success"} if is_prem else {}),
-            )
-            for cb, lbl, is_prem in chunk[i : i + 2]
-        ])
+        # 2. Active seasonal holiday templates (hidden unless holiday date is active)
+        if seasonal_active:
+            rows.append([InlineKeyboardButton(text=("🌙 ወቅታዊ" if lang == "am" else "🌙 Seasonal"), callback_data="noop")])
+            for i in range(0, len(seasonal_active), 2):
+                rows.append([
+                    InlineKeyboardButton(text=f"{t.emoji} {t.label_for(lang)}", callback_data=f"tpl:{t.key}")
+                    for t in seasonal_active[i : i + 2]
+                ])
 
-    nav_row: list[InlineKeyboardButton] = []
-    if page > 0:
-        nav_row.append(InlineKeyboardButton(text="⬅️ Prev", callback_data=f"tplpg:{page - 1}"))
-    nav_row.append(InlineKeyboardButton(text=f"📄 {page + 1}/{total_pages}", callback_data="noop"))
-    if page + 1 < total_pages:
-        nav_row.append(InlineKeyboardButton(text="Next ➡️", callback_data=f"tplpg:{page + 1}"))
-    rows.append(nav_row)
+        # 3. ALL 11 Free animated signature templates (divider + 6 rows)
+        if free_anim:
+            rows.append([InlineKeyboardButton(text=("✨ አኒሜትድ ዲዛይኖች ✨" if lang == "am" else "✨ Animated Designs ✨"), callback_data="noop")])
+            for i in range(0, len(free_anim), 2):
+                rows.append([
+                    InlineKeyboardButton(text=f"{t.emoji} {t.label_for(lang)}", callback_data=f"tpl:{t.key}")
+                    for t in free_anim[i : i + 2]
+                ])
+
+        # 4. Full-width RED leader button hiding ALL Premium templates cleanly at the bottom
+        prem_btn_txt = "👑 ፕሪሚየም ቴምፕሌቶች ▾" if lang == "am" else "👑 Premium Templates ▾"
+        rows.append([InlineKeyboardButton(text=prem_btn_txt, callback_data="tplview:prem", style="danger")])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
+
+    # ---- Premium expanded view (opened via the full-width RED button) ----
+    rows.append([
+        InlineKeyboardButton(
+            text=("⬅️ ነፃ ቴምፕሌቶች" if lang == "am" else "⬅️ Free Templates"),
+            callback_data="tplview:free",
+            style="primary",
+        )
+    ])
+
+    # 1. ALL 35 Premium 3D glossy badges (18 rows x 2 cols)
+    for i in range(0, len(PREMIUM_BADGES), 2):
+        row_btns: list[InlineKeyboardButton] = []
+        for b in PREMIUM_BADGES[i : i + 2]:
+            name = b.label_am if lang == "am" else b.label_en
+            if is_vip:
+                row_btns.append(InlineKeyboardButton(text=f"{b.emoji} {name} 👑", callback_data=f"gb:pick:{b.bid}", style="success"))
+            else:
+                row_btns.append(InlineKeyboardButton(text=f"🔒 {name}", callback_data=f"gb:pick:{b.bid}"))
+        rows.append(row_btns)
+
+    # 2. ALL 9 Premium animated signature templates
+    if prem_anim:
+        rows.append([InlineKeyboardButton(text=("✨ የVIP አኒሜትድ ዲዛይኖች ✨" if lang == "am" else "✨ VIP Animated Designs ✨"), callback_data="noop")])
+        for i in range(0, len(prem_anim), 2):
+            row_btns = []
+            for t in prem_anim[i : i + 2]:
+                name = t.label_for(lang)
+                if is_vip:
+                    row_btns.append(InlineKeyboardButton(text=f"{t.emoji} {name} 👑", callback_data=f"tpl:{t.key}", style="success"))
+                else:
+                    row_btns.append(InlineKeyboardButton(text=f"🔒 {name}", callback_data=f"tpl:{t.key}"))
+            rows.append(row_btns)
 
     rewards_lbl = "🎁 ሽልማቶች: 3 · 5 · 10" if lang == "am" else "🎁 Unlock: 3 · 5 · 10"
     rows.append([InlineKeyboardButton(text=rewards_lbl, callback_data="nav:invite", style="primary")])
@@ -596,7 +638,8 @@ def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100, page: 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def glossy_badge_detail_kb(lang: str, bid: str, back_page: int = 0) -> InlineKeyboardMarkup:
+def glossy_badge_detail_kb(lang: str, bid: str, back_page: int = 0, back_cb: str | None = None) -> InlineKeyboardMarkup:
+    ret_cb = back_cb or f"tplpg:{back_page}"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -620,14 +663,15 @@ def glossy_badge_detail_kb(lang: str, bid: str, back_page: int = 0) -> InlineKey
             [
                 InlineKeyboardButton(
                     text=("⬅️ ቴምፕሌቶች" if lang == "am" else "⬅️ Templates"),
-                    callback_data=f"tplpg:{back_page}",
+                    callback_data=ret_cb,
                 )
             ],
         ]
     )
 
 
-def custom_badge_detail_kb(lang: str, bid: str, back_page: int = 0) -> InlineKeyboardMarkup:
+def custom_badge_detail_kb(lang: str, bid: str, back_page: int = 0, back_cb: str | None = None) -> InlineKeyboardMarkup:
+    ret_cb = back_cb or f"tplpg:{back_page}"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -655,7 +699,7 @@ def custom_badge_detail_kb(lang: str, bid: str, back_page: int = 0) -> InlineKey
                 ),
                 InlineKeyboardButton(
                     text=("⬅️ ቴምፕሌቶች" if lang == "am" else "⬅️ Templates"),
-                    callback_data=f"tplpg:{back_page}",
+                    callback_data=ret_cb,
                 ),
             ],
         ]

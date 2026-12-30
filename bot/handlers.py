@@ -1200,28 +1200,70 @@ def build_router(
     async def cb_noop(callback: CallbackQuery) -> None:
         await callback.answer()
 
+    @router.callback_query(F.data.startswith("tplview:"))
+    async def cb_templates_view(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mode = callback.data.split(":", 1)[1]
+        show_prem = mode == "prem"
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        bcfg = await db.get_bot_settings()
+        await callback.answer()
+        if show_prem:
+            txt = (
+                "👑 <b>ፕሪሚየም ቴምፕሌቶች</b>\n"
+                "ማንኛውንም የVIP ቴምፕሌት ይንኩ — ፓክ ይፍጠሩ ወይም <b>✏️ ጽሁፍ ቀይር</b> ብለው ያስተካክሉ!"
+                if (prefs.lang == "am" and is_vip)
+                else "👑 <b>ፕሪሚየም ቴምፕሌቶች</b>\n"
+                f"ለመክፈት {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም ⭐ PRO (Stars) ይጠቀሙ!"
+                if prefs.lang == "am"
+                else "👑 <b>Premium Templates</b>\n"
+                "Tap any VIP template to build it or hit <b>✏️ Edit Text</b> to customize!"
+                if is_vip
+                else "👑 <b>Premium Templates</b>\n"
+                f"Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars) to use these exclusive designs!"
+            )
+        else:
+            txt = (
+                "⚡ <b>ነፃ ቴምፕሌቶች</b>\n"
+                "ማንኛውንም ቴምፕሌት ይንኩ — በ1 ንኪ ፓክ ይፍጠሩ ወይም <b>✏️ ጽሁፍ ቀይር</b> ብለው ያስተካክሉ!"
+                if prefs.lang == "am"
+                else "⚡ <b>Free Templates</b>\n"
+                "Tap any template to build it instantly or hit <b>✏️ Edit Text</b> to customize!"
+            )
+        await _safe_edit_markup(
+            callback.message,
+            txt,
+            templates_kb(
+                prefs.lang,
+                is_vip=is_vip,
+                stars_price=int(bcfg["stars_price"]),
+                show_premium=show_prem,
+            ),
+        )
+
     @router.callback_query(F.data.startswith("tplpg:"))
     async def cb_templates_page(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        raw_page = callback.data.split(":", 1)[1]
-        page = int(raw_page) if raw_page.isdigit() else 0
         _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
         bcfg = await db.get_bot_settings()
         await callback.answer()
         txt = (
-            "⚡ <b>ዝግጁ ቴምፕሌቶች</b>\n"
+            "⚡ <b>ነፃ ቴምፕሌቶች</b>\n"
             "ማንኛውንም ቴምፕሌት ይንኩ — በ1 ንኪ ፓክ ይፍጠሩ ወይም <b>✏️ ጽሁፍ ቀይር</b> ብለው ያስተካክሉ!"
             if prefs.lang == "am"
-            else "⚡ <b>Templates</b>\n"
+            else "⚡ <b>Free Templates</b>\n"
             "Tap any template to build it instantly or hit <b>✏️ Edit Text</b> to customize!"
         )
         await _safe_edit_markup(
             callback.message,
             txt,
-            templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"]), page=page),
+            templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"]), show_premium=False),
         )
 
     @router.callback_query(F.data.startswith("gb:pick:"))
@@ -1247,12 +1289,7 @@ def build_router(
             await callback.answer(msg, show_alert=True)
             return
         await callback.answer(f"{meta.emoji} {meta.label_am if prefs.lang == 'am' else meta.label_en}")
-        # Compute page so Back returns right where the user came from
-        back_page = 0
-        if not meta.featured:
-            ordered = [b.bid for b in FREE_BADGES] + [b.bid for b in PREMIUM_BADGES if not b.featured]
-            if meta.bid in ordered:
-                back_page = ordered.index(meta.bid) // 20
+        back_cb = "tplview:prem" if meta.is_premium else "tplview:free"
         prev = await asyncio.to_thread(render_badge_preview, meta.bid)
         lbl = meta.label_am if prefs.lang == "am" else meta.label_en
         badge_tag = " 👑" if meta.is_premium else ""
@@ -1266,7 +1303,7 @@ def build_router(
         await callback.message.answer_photo(
             BufferedInputFile(prev, filename=f"{meta.bid}.png"),
             caption=cap,
-            reply_markup=glossy_badge_detail_kb(prefs.lang, meta.bid, back_page=back_page),
+            reply_markup=glossy_badge_detail_kb(prefs.lang, meta.bid, back_cb=back_cb),
         )
 
     async def _build_glossy_pack(
@@ -2216,11 +2253,7 @@ def build_router(
                 await message.answer(tr(prefs.lang, "moderation_blocked"))
                 return
             clean_txt = raw.strip()[:40]
-            back_page = 0
-            if not meta.featured:
-                ordered = [b.bid for b in FREE_BADGES] + [b.bid for b in PREMIUM_BADGES if not b.featured]
-                if meta.bid in ordered:
-                    back_page = ordered.index(meta.bid) // 20
+            back_cb = "tplview:prem" if meta.is_premium else "tplview:free"
             prev = await asyncio.to_thread(render_custom_badge_preview, meta.bid, clean_txt, renderer.fonts)
             cap = (
                 f"✨ <b>{meta.emoji} {html.escape(clean_txt)}</b>\n"
@@ -2232,7 +2265,7 @@ def build_router(
             sent = await message.answer_photo(
                 BufferedInputFile(prev, filename=f"{meta.bid}_custom.png"),
                 caption=cap,
-                reply_markup=custom_badge_detail_kb(prefs.lang, meta.bid, back_page=back_page),
+                reply_markup=custom_badge_detail_kb(prefs.lang, meta.bid, back_cb=back_cb),
             )
             opts = RenderOptions(
                 text=clean_txt,

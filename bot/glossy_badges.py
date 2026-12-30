@@ -91,7 +91,7 @@ FREE_BADGES: tuple[GlossyBadge, ...] = (
     GlossyBadge("f_exclusive", "exclusive", "⭐", "EXCLUSIVE", "ልዩ እትም"),
     GlossyBadge("f_limited", "limited", "⏳", "LIMITED", "ውስን እትም"),
     GlossyBadge("f_open", "open", "🟢", "OPEN", "ክፍት ነው"),
-    GlossyBadge("f_closed", "closed", "🔒", "CLOSED", "ዝግ ነው"),
+    GlossyBadge("f_closed", "closed", "⛔", "CLOSED", "ዝግ ነው"),
     GlossyBadge("f_success", "success", "✅", "SUCCESS", "ተሳክቷል"),
 )
 
