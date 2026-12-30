@@ -458,7 +458,28 @@ class Database(_PremiumMetaMixin):
         self.default_lang = default_lang
         self._conn: aiosqlite.Connection | None = None
         self._meta_lock = asyncio.Lock()
+        self._user_locks: dict[int, asyncio.Lock] = {}
+        self._draft_mem: dict[tuple[int, int], RenderOptions] = {}
         self._init_premium_cache()
+
+    def _user_lock(self, uid: int) -> asyncio.Lock:
+        if len(self._user_locks) > 1000:
+            idle = [k for k, lk in self._user_locks.items() if k != uid and not lk.locked() and not getattr(lk, "_waiters", None)]
+            for k in idle[:500]:
+                self._user_locks.pop(k, None)
+        lock = self._user_locks.get(uid)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._user_locks[uid] = lock
+        return lock
+
+    def bind_draft_mem(self, user_id: int, msg_id: int | None, opts: RenderOptions) -> None:
+        if msg_id is None:
+            return
+        if len(self._draft_mem) > 2000:
+            for k in list(self._draft_mem.keys())[:500]:
+                self._draft_mem.pop(k, None)
+        self._draft_mem[(int(user_id), int(msg_id))] = opts
 
     async def connect(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -587,33 +608,42 @@ class Database(_PremiumMetaMixin):
         sync: bool = False,
         msg_id: int | None = None,
     ) -> None:
-        await self.ensure_user(user_id)
-        msgs: dict[str, dict[str, Any]] = {}
-        cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = ?", (user_id,))
-        row = await cur.fetchone()
-        if row and row["draft_json"]:
-            try:
-                old = json.loads(row["draft_json"])
-                if isinstance(old.get("_msgs"), dict):
-                    msgs = dict(old["_msgs"])
-            except Exception:
-                pass
+        uid = int(user_id)
         if msg_id is not None:
-            mk = str(int(msg_id))
-            msgs.pop(mk, None)
-            msgs[mk] = dict(opts.__dict__)
-            while len(msgs) > 12:
-                msgs.pop(next(iter(msgs)))
-        body: dict[str, Any] = dict(opts.__dict__)
-        if msgs:
-            body["_msgs"] = msgs
-        payload = json.dumps(body, ensure_ascii=False)
-        await self.conn.execute("UPDATE users SET draft_json = ? WHERE user_id = ?", (payload, user_id))
-        await self.conn.commit()
+            self.bind_draft_mem(uid, msg_id, opts)
+        async with self._user_lock(uid):
+            await self.ensure_user(uid)
+            msgs: dict[str, dict[str, Any]] = {}
+            cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = ?", (uid,))
+            row = await cur.fetchone()
+            if row and row["draft_json"]:
+                try:
+                    old = json.loads(row["draft_json"])
+                    if isinstance(old.get("_msgs"), dict):
+                        msgs = dict(old["_msgs"])
+                except Exception:
+                    pass
+            if msg_id is not None:
+                mk = str(int(msg_id))
+                msgs.pop(mk, None)
+                msgs[mk] = dict(opts.__dict__)
+                while len(msgs) > 12:
+                    msgs.pop(next(iter(msgs)))
+            body: dict[str, Any] = dict(opts.__dict__)
+            if msgs:
+                body["_msgs"] = msgs
+            payload = json.dumps(body, ensure_ascii=False)
+            await self.conn.execute("UPDATE users SET draft_json = ? WHERE user_id = ?", (payload, uid))
+            await self.conn.commit()
 
     async def get_draft(self, user_id: int, msg_id: int | None = None) -> RenderOptions | None:
-        await self.ensure_user(user_id)
-        cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = ?", (user_id,))
+        uid = int(user_id)
+        if msg_id is not None:
+            mem = self._draft_mem.get((uid, int(msg_id)))
+            if mem is not None:
+                return mem
+        await self.ensure_user(uid)
+        cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = ?", (uid,))
         row = await cur.fetchone()
         if not row or not row["draft_json"]:
             return None
@@ -972,7 +1002,28 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._rest = f"{self.url}/rest/v1"
         self._session: aiohttp.ClientSession | None = None
         self._meta_lock = asyncio.Lock()
+        self._user_locks: dict[int, asyncio.Lock] = {}
+        self._draft_mem: dict[tuple[int, int], RenderOptions] = {}
         self._init_premium_cache()
+
+    def _user_lock(self, uid: int) -> asyncio.Lock:
+        if len(self._user_locks) > 1000:
+            idle = [k for k, lk in self._user_locks.items() if k != uid and not lk.locked() and not getattr(lk, "_waiters", None)]
+            for k in idle[:500]:
+                self._user_locks.pop(k, None)
+        lock = self._user_locks.get(uid)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._user_locks[uid] = lock
+        return lock
+
+    def bind_draft_mem(self, user_id: int, msg_id: int | None, opts: RenderOptions) -> None:
+        if msg_id is None:
+            return
+        if len(self._draft_mem) > 2000:
+            for k in list(self._draft_mem.keys())[:500]:
+                self._draft_mem.pop(k, None)
+        self._draft_mem[(int(user_id), int(msg_id))] = opts
         self._has_referrals_table = False
         # High-speed write-through caches cut cross-continent Supabase RTTs dramatically!
         self._prefs_cache: dict[int, tuple[float, UserPrefs]] = {}
@@ -980,6 +1031,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._pending_cache: dict[int, tuple[float, str | None]] = {}
         self._draft_cache: dict[int, tuple[float, RenderOptions | None]] = {}
         self._draft_msgs_cache: dict[int, dict[str, RenderOptions]] = {}
+        self._draft_mem: dict[tuple[int, int], RenderOptions] = {}
         self._ref_cache: dict[int, tuple[float, tuple[int, int | None, bool]]] = {}
         self._state_ttl = 120.0
         self._ref_ttl = 60.0
@@ -1180,17 +1232,26 @@ class SupabaseDatabase(_PremiumMetaMixin):
             self._pending_cache[uid] = (now_m, row.get("pending_action"))
         if len(self._draft_cache) > 1000:
             self._draft_cache.clear()
+            self._draft_msgs_cache.clear()
         if uid not in self._draft_cache:
             dj = row.get("draft_json")
             if dj:
                 try:
                     data = json.loads(dj)
                     valid = set(RenderOptions.__dataclass_fields__.keys())
+                    msgs_parsed: dict[str, RenderOptions] = {}
+                    if isinstance(data.get("_msgs"), dict):
+                        for mk, sub in list(data["_msgs"].items())[-12:]:
+                            if isinstance(sub, dict):
+                                msgs_parsed[str(mk)] = RenderOptions(**{k: v for k, v in sub.items() if k in valid})
+                    self._draft_msgs_cache[uid] = msgs_parsed
                     self._draft_cache[uid] = (now_m, RenderOptions(**{k: v for k, v in data.items() if k in valid}))
                 except Exception:
                     self._draft_cache[uid] = (now_m, None)
+                    self._draft_msgs_cache[uid] = {}
             else:
                 self._draft_cache[uid] = (now_m, None)
+                self._draft_msgs_cache[uid] = {}
         return prefs
 
     async def update_pref(self, user_id: int, field: str, value: str) -> None:
@@ -1284,6 +1345,14 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._pending_cache[uid] = (now_m, val)
         return val
 
+    def bind_draft_mem(self, user_id: int, msg_id: int | None, opts: RenderOptions) -> None:
+        if msg_id is None:
+            return
+        if len(self._draft_mem) > 2000:
+            for k in list(self._draft_mem.keys())[:500]:
+                self._draft_mem.pop(k, None)
+        self._draft_mem[(int(user_id), int(msg_id))] = opts
+
     async def save_draft(
         self,
         user_id: int,
@@ -1292,9 +1361,11 @@ class SupabaseDatabase(_PremiumMetaMixin):
         msg_id: int | None = None,
     ) -> None:
         uid = int(user_id)
+        if msg_id is not None:
+            self.bind_draft_mem(uid, msg_id, opts)
+        # Hydrate persisted _msgs once before merging if cold!
         msgs_map = self._draft_msgs_cache.get(uid)
         if msgs_map is None and msg_id is not None:
-            # Hydrate existing _msgs from Supabase before overwriting cache!
             await self.get_draft(uid)
             msgs_map = self._draft_msgs_cache.get(uid)
         if msgs_map is None:
@@ -1321,22 +1392,24 @@ class SupabaseDatabase(_PremiumMetaMixin):
 
     async def get_draft(self, user_id: int, msg_id: int | None = None) -> RenderOptions | None:
         uid = int(user_id)
+        if msg_id is not None:
+            mem = self._draft_mem.get((uid, int(msg_id)))
+            if mem is not None:
+                return mem
         now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
-        if cached and (now_m - cached[0]) < self._state_ttl:
+        if cached and (now_m - cached[0]) < self._state_ttl and uid in self._draft_msgs_cache:
             if msg_id is not None:
-                msgs_map = self._draft_msgs_cache.get(uid) or {}
-                found = msgs_map.get(str(int(msg_id)))
+                found = self._draft_msgs_cache[uid].get(str(int(msg_id)))
                 if found is not None:
                     return found
             return cached[1]
         await self.ensure_user(uid)
         now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
-        if cached and (now_m - cached[0]) < self._state_ttl:
+        if cached and (now_m - cached[0]) < self._state_ttl and uid in self._draft_msgs_cache:
             if msg_id is not None:
-                msgs_map = self._draft_msgs_cache.get(uid) or {}
-                found = msgs_map.get(str(int(msg_id)))
+                found = self._draft_msgs_cache[uid].get(str(int(msg_id)))
                 if found is not None:
                     return found
             return cached[1]

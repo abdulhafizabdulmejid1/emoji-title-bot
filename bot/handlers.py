@@ -375,15 +375,15 @@ async def _report_error(
     fallback_msg: Message,
     text: str,
     reply_markup=None,
-) -> None:
+) -> Message | None:
     """Safely deliver an error message even if status_msg was already deleted."""
     try:
-        await status_msg.edit_text(text, reply_markup=reply_markup)
+        return await status_msg.edit_text(text, reply_markup=reply_markup)
     except Exception:
         try:
-            await fallback_msg.answer(text, reply_markup=reply_markup)
+            return await fallback_msg.answer(text, reply_markup=reply_markup)
         except Exception:
-            pass
+            return None
 
 
 async def _run_import_pack(
@@ -1094,6 +1094,17 @@ def build_router(
             show_alert=True,
         )
 
+    async def _migrate_pending_msg(uid: int, old_mid: int, new_mid: int) -> None:
+        if old_mid == new_mid:
+            return
+        cur_p = await db.get_pending_action(uid)
+        if not cur_p:
+            return
+        for prefix in ("edit_text", "hex", "title"):
+            if cur_p == f"{prefix}:{old_mid}":
+                await db.set_pending_action(uid, f"{prefix}:{new_mid}")
+                return
+
     @router.callback_query(F.data == "fav:reset")
     async def cb_fav_reset(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -1120,7 +1131,9 @@ def build_router(
         await callback.answer("🔄 Reset!")
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
         if sent and sent.message_id != mid:
+            db.bind_draft_mem(uid, sent.message_id, updated)
             await db.save_draft(uid, updated, msg_id=sent.message_id)
+            await _migrate_pending_msg(uid, mid, sent.message_id)
 
     @router.callback_query(F.data.startswith("tpl:"))
     async def cb_template_pick(callback: CallbackQuery) -> None:
@@ -1149,6 +1162,7 @@ def build_router(
         # Send preview first so we bind THIS exact message_id -> opts (never overwritten by other templates!)
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
         mid = sent.message_id if sent else None
+        db.bind_draft_mem(uid, mid, opts)
         try:
             await db.save_draft(uid, opts, sync=True, msg_id=mid)
         except Exception as exc:
@@ -1439,13 +1453,15 @@ def build_router(
                 return
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
             await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
-        except Exception as exc:
+        except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
                     await asyncio.shield(db.release_no_wm_credit(uid))
                     credit_reserved = False
                 except Exception:
                     pass
+            if not isinstance(exc, Exception):
+                raise
             logger.exception("Glossy badge pack failed for user %d", uid)
             await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
 
@@ -1511,6 +1527,7 @@ def build_router(
         opts = badge_to_render_options(meta.bid, prefs.lang)
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
         mid = sent.message_id if sent else None
+        db.bind_draft_mem(uid, mid, opts)
         try:
             await db.save_draft(uid, opts, sync=True, msg_id=mid)
         except Exception as exc:
@@ -2088,6 +2105,7 @@ def build_router(
             updated = RenderOptions(**{**draft.__dict__, "color": parsed.key})
             sent = await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             new_mid = sent.message_id if sent else t_mid
+            db.bind_draft_mem(uid, new_mid, updated)
             try:
                 await db.save_draft(uid, updated, sync=True, msg_id=new_mid)
             except Exception as exc:
@@ -2145,6 +2163,7 @@ def build_router(
             )
             sent = await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             new_mid = sent.message_id if sent else t_mid
+            db.bind_draft_mem(uid, new_mid, updated)
             try:
                 await db.save_draft(uid, updated, sync=True, msg_id=new_mid)
             except Exception as exc:
@@ -2207,6 +2226,7 @@ def build_router(
             updated = RenderOptions(**{**draft.__dict__, "pack_title": raw[:50], "append_pack_name": ""})
             sent = await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             new_mid = sent.message_id if sent else t_mid
+            db.bind_draft_mem(uid, new_mid, updated)
             try:
                 await db.save_draft(uid, updated, sync=True, msg_id=new_mid)
             except Exception as exc:
@@ -2265,6 +2285,7 @@ def build_router(
             lines=lines_mode,
         )
         sent = await _send_or_update_preview(message, renderer, prefs.lang, opts, edit_existing=False)
+        db.bind_draft_mem(uid, sent.message_id if sent else None, opts)
         await db.save_draft(uid, opts, msg_id=sent.message_id if sent else None)
 
     # ---------- Image-to-Sticker Studio callbacks ----------
@@ -2825,7 +2846,9 @@ def build_router(
         await db.save_draft(uid, updated, msg_id=mid)
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
         if sent and sent.message_id != mid:
+            db.bind_draft_mem(uid, sent.message_id, updated)
             await db.save_draft(uid, updated, msg_id=sent.message_id)
+            await _migrate_pending_msg(uid, mid, sent.message_id)
 
     @router.callback_query(F.data.startswith("set:"))
     async def cb_set(callback: CallbackQuery) -> None:
@@ -2940,7 +2963,9 @@ def build_router(
             reply_markup_override=keep_kb,
         )
         if sent and sent.message_id != mid:
+            db.bind_draft_mem(uid, sent.message_id, updated)
             await db.save_draft(uid, updated, msg_id=sent.message_id)
+            await _migrate_pending_msg(uid, mid, sent.message_id)
 
     @router.callback_query(F.data.startswith("tog:"))
     async def cb_toggle(callback: CallbackQuery) -> None:
@@ -2974,7 +2999,9 @@ def build_router(
         await callback.answer("✓")
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
         if sent and sent.message_id != mid:
+            db.bind_draft_mem(uid, sent.message_id, updated)
             await db.save_draft(uid, updated, msg_id=sent.message_id)
+            await _migrate_pending_msg(uid, mid, sent.message_id)
 
     @router.callback_query(F.data.startswith("ask:"))
     async def cb_ask(callback: CallbackQuery) -> None:
@@ -3086,7 +3113,9 @@ def build_router(
             )
             if not fb_pre or get_add_cooldown_remaining() > 25:
                 rl_txt, rl_kb = _format_rate_limit_msg(create_rem, lang, retry_cb="act:chpack")
-                await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                rl_msg = await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                db.bind_draft_mem(uid, rl_msg.message_id, draft)
+                await db.save_draft(uid, draft, msg_id=rl_msg.message_id)
                 return
 
         status_msg = await callback.message.answer(
@@ -3281,14 +3310,19 @@ def build_router(
                 await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
                 return
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb="act:chpack")
-            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
-        except Exception as exc:
+            rl_msg = await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+            if rl_msg:
+                db.bind_draft_mem(uid, rl_msg.message_id, draft)
+                await db.save_draft(uid, draft, msg_id=rl_msg.message_id)
+        except BaseException as exc:
             if credit_reserved and not pack_created:
                 try:
                     await asyncio.shield(db.release_no_wm_credit(uid))
                     credit_reserved = False
                 except Exception:
                     pass
+            if not isinstance(exc, Exception):
+                raise
             logger.exception("Channel pack failed for user %d", uid)
             await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
 
