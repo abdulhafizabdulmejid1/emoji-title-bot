@@ -13,6 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from .bidi_text import shape_for_render
 from .fonts import FontManager
 from .renderer import RenderedEmoji, _draw_runs_mask, _fit_font_size, _measure_line_bounds
 
@@ -170,7 +171,9 @@ def _split_badge_lines(text: str, fonts: FontManager, font_key: str, box_w: floa
     if "|" in text or "\n" in text:
         parts = [p.strip() for p in text.replace("|", "\n").splitlines() if p.strip()]
         if parts:
-            return parts[:2]
+            if len(parts) > 2:
+                return [parts[0], " ".join(parts[1:])]
+            return parts
     if not clean:
         return ["TEXT"]
     single = [clean]
@@ -245,7 +248,8 @@ def render_custom_badge_rgba(bid_or_key: str, text: str, fonts: FontManager) -> 
     cw, ch = zw * ss + pad_ss * 2, zh * ss + pad_ss * 2
     inner_w = zw * ss * 0.90
     inner_h = zh * ss * 0.84
-    lines = _split_badge_lines(raw_text, fonts, font_key, inner_w, inner_h)
+    raw_lines = _split_badge_lines(raw_text, fonts, font_key, inner_w, inner_h)
+    lines = [shape_for_render(ln) for ln in raw_lines]
     font_size = _fit_font_size(fonts, lines, font_key, inner_w, inner_h, line_gap_ratio=0.10)
     stroke_w = max(2, int(round(font_size * 0.085)))
 

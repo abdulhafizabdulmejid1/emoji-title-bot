@@ -1664,6 +1664,18 @@ def build_router(
                 return
         await callback.answer("🎨")
         opts = badge_to_render_options(meta.bid, prefs.lang)
+        prev_mid = callback.message.message_id if callback.message else None
+        prev_draft = await db.get_draft(uid, msg_id=prev_mid) if prev_mid is not None else None
+        if prev_draft and prev_draft.badge_bid == meta.bid and prev_draft.text.strip():
+            custom_t = prev_draft.text.strip()
+            opts = RenderOptions(
+                **{
+                    **opts.__dict__,
+                    "text": custom_t,
+                    "lines": 2 if ("\n" in custom_t or "|" in custom_t) else 1,
+                    "font": default_font_for_text(custom_t, opts.font),
+                }
+            )
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
         mid = sent.message_id if sent else None
         db.bind_draft_mem(uid, mid, opts)
@@ -2254,7 +2266,8 @@ def build_router(
                 return
             clean_txt = raw.strip()[:40]
             back_cb = "tplview:prem" if meta.is_premium else "tplview:free"
-            prev = await asyncio.to_thread(render_custom_badge_preview, meta.bid, clean_txt, renderer.fonts)
+            async with _limiter.render_semaphore:
+                prev = await asyncio.to_thread(render_custom_badge_preview, meta.bid, clean_txt, renderer.fonts)
             cap = (
                 f"✨ <b>{meta.emoji} {html.escape(clean_txt)}</b>\n"
                 "ትክክለኛው የ3D ዲዛይን ተጠብቋል — ፓክ ለመፍጠር መጠን ይምረጡ!"
@@ -3933,10 +3946,7 @@ def build_router(
                 await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
                 return
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
-            rl_msg = await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
-            if retry_draft is not None and rl_msg:
-                db.bind_draft_mem(uid, rl_msg.message_id, retry_draft)
-                await db.save_draft(uid, retry_draft, msg_id=rl_msg.message_id)
+            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except BaseException as exc:
             try:
                 await _refund_credit_once()
