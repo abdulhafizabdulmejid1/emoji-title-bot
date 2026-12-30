@@ -23,7 +23,7 @@ from aiogram.types import (
 )
 
 from .config import Settings
-from .db import Database
+from .db import Database, RefundPreWriteError
 from .effects import (
     EFFECT_CONFETTI,
     EFFECT_FIRE,
@@ -368,6 +368,28 @@ async def _send_or_update_preview(
 
 
 _img_decode_semaphore = asyncio.Semaphore(1)
+
+
+def _make_credit_refunder(db: Database, uid: int, is_active):
+    """Refund a reserved No-Watermark credit at most once; retry only if failure happened before any write."""
+    refund_task: asyncio.Task[None] | None = None
+    refunded = False
+
+    async def _refund() -> None:
+        nonlocal refund_task, refunded
+        if refunded or not is_active():
+            return
+        if refund_task is None:
+            refund_task = asyncio.create_task(db.release_no_wm_credit(uid))
+        try:
+            await asyncio.shield(refund_task)
+        except RefundPreWriteError:
+            if refund_task.done():
+                refund_task = None
+            raise
+        refunded = True
+
+    return _refund
 
 
 async def _report_error(
@@ -1288,16 +1310,7 @@ def build_router(
         pack_created = False
         created_short_name = ""
         pack_title = raw_title
-        refund_task: asyncio.Task[None] | None = None
-
-        async def _refund_credit_once() -> None:
-            nonlocal credit_reserved, refund_task
-            if not credit_reserved or pack_created:
-                return
-            if refund_task is None:
-                refund_task = asyncio.create_task(db.release_no_wm_credit(uid))
-            await asyncio.shield(refund_task)
-            credit_reserved = False
+        _refund_credit_once = _make_credit_refunder(db, uid, lambda: credit_reserved and not pack_created)
 
         try:
             async with _limiter.render_semaphore:
@@ -3140,16 +3153,7 @@ def build_router(
             if lang == "am"
             else f"\n🔥 <b>Included:</b> <code>{words_list}</code>"
         )
-        refund_task: asyncio.Task[None] | None = None
-
-        async def _refund_credit_once() -> None:
-            nonlocal credit_reserved, refund_task
-            if not credit_reserved or pack_created:
-                return
-            if refund_task is None:
-                refund_task = asyncio.create_task(db.release_no_wm_credit(uid))
-            await asyncio.shield(refund_task)
-            credit_reserved = False
+        _refund_credit_once = _make_credit_refunder(db, uid, lambda: credit_reserved and not pack_created)
 
         try:
             async with _limiter.render_semaphore:
@@ -3368,6 +3372,7 @@ def build_router(
         pack_title = draft.pack_title or draft.text
         res_fmt = "static"
         res_repaint = False
+        _refund_credit_once = _make_credit_refunder(db, uid, lambda: credit_reserved and not pack_created)
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(renderer.render_pack_assets, draft)
@@ -3518,11 +3523,10 @@ def build_router(
                 disable_web_page_preview=True,
             )
         except PackRateLimitError as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
                 try:
                     existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
@@ -3555,11 +3559,10 @@ def build_router(
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb="act:build")
             await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except BaseException as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if not isinstance(exc, Exception):
                 raise
             logger.exception("Pack build failed for user %d", uid)
@@ -3608,6 +3611,7 @@ def build_router(
         pack_created = False
         created_short_name = ""
         pack_title = f"Photo Grid {cols}x{rows}"
+        _refund_credit_once = _make_credit_refunder(db, uid, lambda: credit_reserved and not pack_created)
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(renderer.split_image_to_tiles, raw_bytes, cols, rows)
@@ -3673,9 +3677,7 @@ def build_router(
                     on_created=_mark_split_created,
                 )
             except PackRateLimitError as rl_exc:
-                if credit_reserved and not pack_created:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
+                await _refund_credit_once()
                 if rl_exc.phase == "create" and fb_pack and get_add_cooldown_remaining() <= 25:
                     added, total_count, need_new, all_items = await append_tiles_to_pack(
                         bot, uid, fb_pack.short_name, res.tiles, on_progress=on_prog, on_flood=on_flood
@@ -3717,11 +3719,10 @@ def build_router(
                 disable_web_page_preview=True,
             )
         except PackRateLimitError as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
                 try:
                     existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
@@ -3754,11 +3755,10 @@ def build_router(
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
             await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except BaseException as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if not isinstance(exc, Exception):
                 raise
             logger.exception("Image split failed for user %d", uid)

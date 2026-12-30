@@ -19,6 +19,10 @@ from .presets import RenderOptions
 logger = logging.getLogger(__name__)
 
 
+class RefundPreWriteError(RuntimeError):
+    """Raised when release_no_wm_credit fails before attempting any DB write."""
+
+
 @dataclass
 class UserPrefs:
     user_id: int
@@ -932,7 +936,10 @@ class Database(_PremiumMetaMixin):
 
     async def release_no_wm_credit(self, user_id: int) -> None:
         async with self._meta_lock:
-            meta = await self._load_meta()
+            try:
+                meta = await self._load_meta()
+            except Exception as exc:
+                raise RefundPreWriteError(str(exc)) from exc
             rewards = meta.setdefault("rewards", {})
             k = str(int(user_id))
             st = rewards.get(k)
@@ -1810,7 +1817,10 @@ class SupabaseDatabase(_PremiumMetaMixin):
 
     async def release_no_wm_credit(self, user_id: int) -> None:
         async with self._meta_lock:
-            meta = await self._load_meta()
+            try:
+                meta = await self._load_meta()
+            except Exception as exc:
+                raise RefundPreWriteError(str(exc)) from exc
             rewards = meta.setdefault("rewards", {})
             k = str(int(user_id))
             st = rewards.get(k)
