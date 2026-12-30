@@ -543,7 +543,15 @@ def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100) -> Inl
     """Signature templates grid: GREEN premium/VIP (incl. full-width Row 1 VIP) + free templates."""
     from .templates import TEMPLATES, is_seasonal_unlocked
 
-    rows: list[list[InlineKeyboardButton]] = []
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(
+                text=("✨ 40 ዝግጁ 3D ባጆች (Exact!)" if lang == "am" else "✨ 40 Glossy Badges (Exact!)"),
+                callback_data="gb:menu:0",
+                style="primary",
+            )
+        ]
+    ]
     featured = [t for t in TEMPLATES if t.featured_blue]
     # Seasonal holiday buttons stay completely hidden until their actual holiday arrives!
     free_t = [
@@ -595,6 +603,72 @@ def templates_kb(lang: str, is_vip: bool = False, stars_price: int = 100) -> Inl
         pro_lbl = f"⭐ PRO — {stars_price} Stars"
         rows.append([InlineKeyboardButton(text=pro_lbl, callback_data="stars:buy", style="success")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def glossy_badges_kb(lang: str, page: int = 0) -> InlineKeyboardMarkup:
+    """Paginated grid of all 40 exact glossy 3D badge templates (20 per page)."""
+    from .glossy_badges import GLOSSY_BADGES
+
+    per_page = 20
+    total_pages = max(1, (len(GLOSSY_BADGES) + per_page - 1) // per_page)
+    page = max(0, min(page, total_pages - 1))
+    chunk = GLOSSY_BADGES[page * per_page : (page + 1) * per_page]
+
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(
+                text=("🔥 40 ባጆች በ1 ፓክ (80)" if lang == "am" else "🔥 Get All 40 Pack (80)"),
+                callback_data="gb:all",
+                style="success",
+            )
+        ]
+    ]
+    for i in range(0, len(chunk), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=f"{b.emoji} {b.label_am if lang == 'am' else b.label_en}",
+                    callback_data=f"gb:pick:{b.key}",
+                )
+                for b in chunk[i : i + 2]
+            ]
+        )
+    nav_row: list[InlineKeyboardButton] = []
+    if page > 0:
+        nav_row.append(InlineKeyboardButton(text="⬅️ Prev", callback_data=f"gb:menu:{page - 1}"))
+    nav_row.append(InlineKeyboardButton(text=f"📄 {page + 1}/{total_pages}", callback_data="noop"))
+    if page + 1 < total_pages:
+        nav_row.append(InlineKeyboardButton(text="Next ➡️", callback_data=f"gb:menu:{page + 1}"))
+    rows.append(nav_row)
+    rows.append([InlineKeyboardButton(text=tr(lang, "btn_back"), callback_data="nav:templates")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def glossy_badge_detail_kb(lang: str, key: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=("✅ ፓክ ፍጠር (2 Tiles)" if lang == "am" else "✅ Create Pack (2 Tiles)"),
+                    callback_data=f"gb:build:{key}:2",
+                    style="success",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("↔️ ሰፊ ፓክ (3 Tiles)" if lang == "am" else "↔️ Wide Pack (3 Tiles)"),
+                    callback_data=f"gb:build:{key}:3",
+                    style="primary",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("⬅️ ወደ 40 ባጆች" if lang == "am" else "⬅️ All 40 Badges"),
+                    callback_data="gb:menu:0",
+                )
+            ],
+        ]
+    )
 
 
 def invite_kb(lang: str, invite_url: str, stars_price: int = 100) -> InlineKeyboardMarkup:

@@ -54,6 +54,8 @@ from .keyboards import (
     confirm_delete_kb,
     fmt_picker_kb,
     font_picker_kb,
+    glossy_badge_detail_kb,
+    glossy_badges_kb,
     image_emoji_picker_kb,
     image_studio_kb,
     invite_kb,
@@ -1156,6 +1158,319 @@ def build_router(
             return
         # Keep edit_text bound to THIS exact template message!
         await db.set_pending_action(uid, f"edit_text:{mid}" if mid is not None else "edit_text")
+
+    # ---------- 40 Exact Glossy 3D Badges (pixel-faithful crops, zero design changes!) ----------
+    @router.callback_query(F.data == "noop")
+    async def cb_noop(callback: CallbackQuery) -> None:
+        await callback.answer()
+
+    @router.callback_query(F.data.startswith("gb:menu:"))
+    async def cb_glossy_menu(callback: CallbackQuery) -> None:
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        raw_page = callback.data.split(":", 2)[2]
+        page = int(raw_page) if raw_page.isdigit() else 0
+        await callback.answer()
+        txt = (
+            "✨ <b>40 ዝግጁ 3D Glossy ባጆች</b>\n\n"
+            "ማንኛውንም ባጅ በመንካት በቀጥታ (ምንም ዲዛይን ሳይቀየር) ወደ Telegram ኢሞጂ ይቀይሩ — ወይም <b>ሁሉንም 40 በ1 ፓክ</b> ይውሰዱ!"
+            if prefs.lang == "am"
+            else "✨ <b>40 Exact Glossy 3D Badges</b>\n\n"
+            "Tap any badge for the exact original glossy artwork as a Telegram custom emoji — or grab <b>All 40 in 1 Pack</b>!"
+        )
+        await _safe_edit_markup(callback.message, txt, glossy_badges_kb(prefs.lang, page=page))
+
+    @router.callback_query(F.data.startswith("gb:pick:"))
+    async def cb_glossy_pick(callback: CallbackQuery) -> None:
+        from .glossy_badges import GLOSSY_BADGE_MAP, render_badge_preview
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 2)[2]
+        meta = GLOSSY_BADGE_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        await callback.answer(f"{meta.emoji} {meta.label_am if prefs.lang == 'am' else meta.label_en}")
+        prev = await asyncio.to_thread(render_badge_preview, key)
+        cap = (
+            f"✨ <b>{meta.emoji} {meta.label_am if prefs.lang == 'am' else meta.label_en}</b>\n"
+            "ትክክለኛው 3D Glossy ባጅ — ፓክ ለመፍጠር መጠን ይምረጡ!"
+            if prefs.lang == "am"
+            else f"✨ <b>{meta.emoji} {meta.label_en}</b>\n"
+            "Exact glossy 3D badge — pick tile width to create your emoji pack!"
+        )
+        await callback.message.answer_photo(
+            BufferedInputFile(prev, filename=f"{key}.png"),
+            caption=cap,
+            reply_markup=glossy_badge_detail_kb(prefs.lang, key),
+        )
+
+    async def _build_glossy_pack(
+        callback: CallbackQuery,
+        bot: Bot,
+        tiles_builder,
+        expected_total: int,
+        raw_title: str,
+        retry_cb: str,
+        extra_note: str = "",
+    ) -> None:
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        lang = prefs.lang
+        wait_b = _limiter.check_cooldown("build", uid, 15.0)
+        if wait_b > 0:
+            await callback.answer(
+                f"⏳ እባክዎ {wait_b:.0f} ሰከንድ ይጠብቁ!" if lang == "am" else f"⏳ Please wait {wait_b:.0f}s before building another pack.",
+                show_alert=True,
+            )
+            return
+        await callback.answer("✨")
+        if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+            return
+
+        create_rem = get_create_cooldown_remaining()
+        fb_pre = None
+        if create_rem > 25:
+            fb_pre = await _find_fallback_pack(
+                db, uid, sticker_type="custom_emoji", needs_repainting=False,
+                needed_slots=expected_total, preferred_format="static",
+            )
+            if not fb_pre or get_add_cooldown_remaining() > 25:
+                rl_txt, rl_kb = _format_rate_limit_msg(create_rem, lang, retry_cb=retry_cb)
+                await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                return
+
+        status_msg = await callback.message.answer(
+            tr(lang, "rendering", bar=_progress_bar(0, expected_total), done=0, total=expected_total)
+        )
+        credit_reserved = False
+        pack_created = False
+        created_short_name = ""
+        pack_title = raw_title
+        try:
+            async with _limiter.render_semaphore:
+                tiles_list = await asyncio.to_thread(tiles_builder)
+            total_t = len(tiles_list)
+            await status_msg.edit_text(
+                tr(lang, "uploading", bar=_progress_bar(0, total_t), done=0, total=total_t)
+            )
+            on_prog = _make_throttled_progress(status_msg, lang, "uploading", min_interval=2.0)
+
+            async def on_flood(sec: int) -> None:
+                try:
+                    await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
+                except Exception:
+                    pass
+
+            async def _finish_gb_appended(target_short: str, added_n: int, total_n: int, all_items_list) -> None:
+                await db.update_pack_count(target_short, total_n, [it.to_dict() for it in all_items_list] if all_items_list else None)
+                existing_pk = await db.get_pack_by_short_name(uid, target_short)
+                note = (
+                    "\n\nℹ️ <i>ሳይጠብቁ ወዲያውኑ እንዲደርስዎት ባለው ፓክዎ ላይ ተጨምሯል!</i>"
+                    if lang == "am"
+                    else "\n\nℹ️ <i>Added to your existing pack so you didn't have to wait!</i>"
+                )
+                try:
+                    await status_msg.delete()
+                except TelegramBadRequest:
+                    pass
+                await send_with_effect(
+                    callback.message,
+                    tr(
+                        lang,
+                        "appended_ok",
+                        added=added_n,
+                        title=html.escape(existing_pk.title if existing_pk else target_short),
+                        count=total_n,
+                        link=f"https://t.me/addemoji/{target_short}",
+                    )
+                    + extra_note
+                    + note,
+                    effect_id=EFFECT_CONFETTI,
+                    reply_markup=pack_done_kb(lang, target_short, existing_pk.title if existing_pk else target_short, existing_pk.id if existing_pk else None, bot_username),
+                    disable_web_page_preview=True,
+                )
+
+            if get_create_cooldown_remaining() > 25:
+                fb_pack = fb_pre or await _find_fallback_pack(
+                    db, uid, sticker_type="custom_emoji", needs_repainting=False,
+                    needed_slots=total_t, preferred_format="static",
+                )
+                if fb_pack and get_add_cooldown_remaining() <= 25:
+                    added, total_count, need_new, all_items = await append_tiles_to_pack(
+                        bot, uid, fb_pack.short_name, tiles_list, on_progress=on_prog, on_flood=on_flood
+                    )
+                    if not need_new:
+                        await _finish_gb_appended(fb_pack.short_name, added, total_count, all_items)
+                        return
+                raise PackRateLimitError(get_create_cooldown_remaining(), "create")
+
+            def _mark_gb_created(name: str) -> None:
+                nonlocal pack_created, created_short_name
+                pack_created = True
+                created_short_name = name
+
+            pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
+                db, settings, bot_username, uid, lang, raw_title
+            )
+            try:
+                short_name, count, items = await upload_new_emoji_pack(
+                    bot=bot,
+                    user_id=uid,
+                    bot_username=bot_username,
+                    title=pack_title,
+                    tiles=tiles_list,
+                    needs_repainting=False,
+                    on_progress=on_prog,
+                    on_flood=on_flood,
+                    on_created=_mark_gb_created,
+                )
+            except PackRateLimitError as rl_exc:
+                if credit_reserved and not pack_created:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
+                if rl_exc.phase == "create" and get_add_cooldown_remaining() <= 25:
+                    fb_pack = await _find_fallback_pack(
+                        db, uid, sticker_type="custom_emoji", needs_repainting=False,
+                        needed_slots=total_t, preferred_format="static",
+                    )
+                    if fb_pack:
+                        added, total_count, need_new, all_items = await append_tiles_to_pack(
+                            bot, uid, fb_pack.short_name, tiles_list, on_progress=on_prog, on_flood=on_flood
+                        )
+                        if not need_new:
+                            await _finish_gb_appended(fb_pack.short_name, added, total_count, all_items)
+                            return
+                raise
+            pack_created = True
+            await db.record_pack(
+                user_id=uid,
+                short_name=short_name,
+                title=pack_title,
+                sticker_format="static",
+                emoji_count=count,
+                source="created",
+                needs_repainting=False,
+                emoji_items=[it.to_dict() for it in items],
+            )
+            saved = await db.get_pack_by_short_name(uid, short_name)
+            try:
+                await status_msg.delete()
+            except TelegramBadRequest:
+                pass
+            await send_with_effect(
+                callback.message,
+                tr(
+                    lang,
+                    "created_ok",
+                    title=html.escape(pack_title),
+                    count=count,
+                    fmt=_fmt_display(lang, "static"),
+                    repaint_tag="",
+                    link=f"https://t.me/addemoji/{short_name}",
+                )
+                + extra_note
+                + wm_note,
+                effect_id=EFFECT_CONFETTI,
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
+                disable_web_page_preview=True,
+            )
+        except PackRateLimitError as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
+                except Exception:
+                    pass
+            if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
+                try:
+                    existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
+                    await db.update_pack_count(exc.short_name, (existing_fb.emoji_count if existing_fb else 0) + exc.uploaded)
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>{exc.uploaded} ኢሞጂዎች ወደ ፓክዎ ተጨምረዋል!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>{exc.uploaded} emoji(s) added to your pack!</b>\n🔗 https://t.me/addemoji/{exc.short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            if pack_created and created_short_name:
+                saved_cnt = max(int(exc.uploaded or 0), min(expected_total, 50))
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, "static", saved_cnt, "created", False, [])
+                except Exception:
+                    pass
+                partial_msg = (
+                    f"✅ <b>ፓኩ በከፊል ተፈጥሯል!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                    if lang == "am"
+                    else f"✅ <b>Pack started!</b>\n🔗 https://t.me/addemoji/{created_short_name}\n\n"
+                )
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
+                return
+            rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
+            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+        except Exception as exc:
+            if credit_reserved and not pack_created:
+                try:
+                    await asyncio.shield(db.release_no_wm_credit(uid))
+                    credit_reserved = False
+                except Exception:
+                    pass
+            logger.exception("Glossy badge pack failed for user %d", uid)
+            await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
+
+    @router.callback_query(F.data.startswith("gb:build:"))
+    async def cb_glossy_build(callback: CallbackQuery, bot: Bot) -> None:
+        from .glossy_badges import GLOSSY_BADGE_MAP, slice_badge_tiles
+
+        if not await guard_callback(callback):
+            return
+        parts = callback.data.split(":")
+        key = parts[2] if len(parts) > 2 else ""
+        tiles_n = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 2
+        tiles_n = max(1, min(3, tiles_n))
+        meta = GLOSSY_BADGE_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        await _build_glossy_pack(
+            callback,
+            bot,
+            lambda: slice_badge_tiles(key, tiles_n),
+            tiles_n,
+            meta.label_en,
+            f"gb:build:{key}:{tiles_n}",
+        )
+
+    @router.callback_query(F.data == "gb:all")
+    async def cb_glossy_all(callback: CallbackQuery, bot: Bot) -> None:
+        from .glossy_badges import render_all_glossy_tiles
+
+        if not await guard_callback(callback):
+            return
+        prefs = await db.ensure_user(callback.from_user.id)
+        extra = (
+            "\n🔥 <b>40 ሙሉ 3D Glossy ባጆች (80 ኢሞጂ) ተካትተዋል!</b>"
+            if prefs.lang == "am"
+            else "\n🔥 <b>All 40 Exact Glossy 3D Badges (80 emojis) included!</b>"
+        )
+        await _build_glossy_pack(
+            callback,
+            bot,
+            lambda: render_all_glossy_tiles(2),
+            80,
+            "40 Glossy Badges",
+            "gb:all",
+            extra_note=extra,
+        )
 
     _COUNTRY_CHOICES: tuple[tuple[str, str], ...] = (
         ("ET", "🇪🇹 Ethiopia"), ("SA", "🇸🇦 Saudi"), ("AE", "🇦🇪 UAE"), ("EG", "🇪🇬 Egypt"),
