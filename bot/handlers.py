@@ -1450,6 +1450,31 @@ def build_router(
             f"gb:build:{key}:{tiles_n}",
         )
 
+    @router.callback_query(F.data.startswith("gb:edit:"))
+    async def cb_glossy_edit(callback: CallbackQuery) -> None:
+        from .glossy_badges import GLOSSY_BADGE_MAP, badge_to_render_options
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 2)[2]
+        meta = GLOSSY_BADGE_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        await callback.answer("✏️")
+        opts = badge_to_render_options(key, prefs.lang)
+        sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
+        mid = sent.message_id if sent else None
+        try:
+            await db.save_draft(uid, opts, sync=True, msg_id=mid)
+        except Exception as exc:
+            logger.warning("Failed to save glossy edit draft for %d: %s", uid, exc)
+            await callback.message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+            return
+        await db.set_pending_action(uid, f"edit_text:{mid}" if mid is not None else "edit_text")
+
     @router.callback_query(F.data == "gb:all")
     async def cb_glossy_all(callback: CallbackQuery, bot: Bot) -> None:
         from .glossy_badges import render_all_glossy_tiles

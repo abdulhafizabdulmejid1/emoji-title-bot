@@ -146,3 +146,75 @@ def render_all_glossy_tiles(tiles_per_badge: int = 2) -> list[RenderedEmoji]:
     for b in GLOSSY_BADGES:
         all_tiles.extend(slice_badge_tiles(b.key, tiles=tiles_per_badge))
     return all_tiles
+
+
+# Exact editable Studio presets matching every single glossy badge so tapping "Edit Text"
+# keeps the badge's visual style, color, font, animation & vector FX!
+# Format: key -> (style, color, font, animation, fx)
+GLOSSY_EDIT_PRESETS: dict[str, tuple[str, str, str, str, str]] = {
+    "live": ("pill", "red", "impact", "pulse", "live_dot"),
+    "breaking": ("stripe", "crimson", "impact", "shimmer", "breaking_bars"),
+    "update": ("dashed", "blue", "geo", "sheen", "update_sync"),
+    "news": ("double", "black", "impact", "sheen", "breaking_bars"),
+    "alert": ("square", "gold", "impact", "pulse", "urgent_alert"),
+    "urgent": ("square", "red", "impact", "glitch", "urgent_alert"),
+    "announcement": ("pill", "emerald", "bold", "shimmer", "join_arrow"),
+    "trending": ("banner3d", "purple", "akira", "pulse", "new_burst"),
+    "sale": ("ticket", "red", "impact", "sheen", "sale_slash"),
+    "new": ("chatbubble", "emerald", "impact", "drift", "new_burst"),
+    "price": ("pill", "blue", "impact", "glow", "sale_slash"),
+    "discount": ("ticket", "purple", "impact", "sheen", "sale_slash"),
+    "offer": ("banner3d", "sunset", "impact", "pulse", "hot_flame"),
+    "sold": ("pill", "emerald", "bold", "glow", "verified_seal"),
+    "available": ("pill", "blue", "bold", "glow", "verified_seal"),
+    "out_of_stock": ("stripe", "black", "impact", "fade", "urgent_alert"),
+    "welcome": ("pill", "emerald", "rounded", "drift", "welcome_sparkles"),
+    "join_us": ("chatbubble", "blue", "bold", "sway", "join_arrow"),
+    "follow": ("pill", "purple", "bold", "drift", "join_arrow"),
+    "subscribe": ("pill", "red", "bold", "pulse", "new_burst"),
+    "share": ("pill", "blue", "bold", "sheen", "join_arrow"),
+    "thank_you": ("pill", "emerald", "rounded", "glow", "welcome_sparkles"),
+    "admin": ("luxury", "black", "akira", "glow", "vip_crown"),
+    "official": ("double", "blue", "serif", "glow", "official_crest"),
+    "tech": ("stripe", "emerald", "geo", "sheen", "pro_circuit"),
+    "online": ("pill", "blue", "bold", "pulse", "live_dot"),
+    "download": ("pill", "purple", "impact", "drift", "drop_splash"),
+    "free": ("pill", "gold", "impact", "shimmer", "new_burst"),
+    "premium": ("luxury", "black", "akira", "glow", "king_tiara"),
+    "new_drop": ("shield", "emerald", "impact", "glow", "drop_splash"),
+    "software": ("dashed", "blue", "geo", "sheen", "update_sync"),
+    "ai": ("stripe", "purple", "akira", "shimmer", "pro_circuit"),
+    "vip": ("luxury", "gold", "akira", "glow", "vip_crown"),
+    "dm_us": ("chatbubble", "emerald", "bold", "sway", "join_arrow"),
+    "coming_soon": ("glass", "purple", "akira", "fade", "soon_clock"),
+    "exclusive": ("banner3d", "red", "akira", "shimmer", "diamond_crest"),
+    "limited": ("ribbon", "crimson", "impact", "fade", "limited_seal"),
+    "open": ("rounded", "emerald", "bold", "breathe", "open_marquee"),
+    "closed": ("square", "black", "impact", "fade", "urgent_alert"),
+    "success": ("pill", "emerald", "bold", "glow", "verified_seal"),
+}
+
+
+def badge_to_render_options(key: str, lang: str = "en"):
+    from .presets import ETHIOPIC_FONT_KEYS, RenderOptions
+
+    meta = GLOSSY_BADGE_MAP[key]
+    style, color, font, anim, fx = GLOSSY_EDIT_PRESETS.get(key, ("pill", "diamond", "bold", "shimmer", ""))
+    txt = meta.label_am if lang == "am" else meta.label_en
+    if lang in ("am", "ti"):
+        use_font = font if font in ETHIOPIC_FONT_KEYS else "geez_futura"
+    elif lang in ("ar", "fa", "zh", "hi", "ru"):
+        use_font = "bold"
+    else:
+        use_font = font if font not in ETHIOPIC_FONT_KEYS else "impact"
+    return RenderOptions(
+        text=txt,
+        mode="banner",
+        style=style,
+        color=color,
+        font=use_font,
+        fmt="tgs",
+        animation=anim,
+        lines=1,
+        template_fx=fx,
+    )

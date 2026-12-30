@@ -659,7 +659,11 @@ def glossy_badge_detail_kb(lang: str, key: str) -> InlineKeyboardMarkup:
                     text=("↔️ ሰፊ ፓክ (3 Tiles)" if lang == "am" else "↔️ Wide Pack (3 Tiles)"),
                     callback_data=f"gb:build:{key}:3",
                     style="primary",
-                )
+                ),
+                InlineKeyboardButton(
+                    text=("✏️ ጽሁፍ ቀይር" if lang == "am" else "✏️ Edit Text"),
+                    callback_data=f"gb:edit:{key}",
+                ),
             ],
             [
                 InlineKeyboardButton(
