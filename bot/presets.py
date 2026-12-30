@@ -64,6 +64,7 @@ class RenderOptions:
     pack_title: str = ""
     append_pack_name: str = ""
     template_fx: str = ""
+    badge_bid: str = ""           # non-empty when editing text inside an exact 3D glossy badge
 
 
 # Curated order matching the exact stepper sequence (💎 Diamond Blue #1, 🔴 Red #2!)

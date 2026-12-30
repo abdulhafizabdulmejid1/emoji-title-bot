@@ -7,17 +7,30 @@ Every badge lives as a spotless, silky-smooth 4x anti-aliased RGBA PNG:
 from __future__ import annotations
 
 import io
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
-from .renderer import RenderedEmoji
+from .fonts import FontManager
+from .renderer import RenderedEmoji, _draw_runs_mask, _fit_font_size, _measure_line_bounds
 
 ASSETS_ROOT = Path(__file__).resolve().parent.parent / "assets"
 FREE_DIR = ASSETS_ROOT / "glossy_badges"
 PREMIUM_DIR = ASSETS_ROOT / "premium_badges"
+FREE_BLANK_DIR = ASSETS_ROOT / "glossy_blank"
+PREMIUM_BLANK_DIR = ASSETS_ROOT / "premium_blank"
+ZONES_PATH = ASSETS_ROOT / "badge_text_zones.json"
 TILE_SIZE = 100
+_ZONES_CACHE: dict[str, dict] | None = None
+
+
+def _get_zones() -> dict[str, dict]:
+    global _ZONES_CACHE
+    if _ZONES_CACHE is None:
+        _ZONES_CACHE = json.loads(ZONES_PATH.read_text(encoding="utf-8")) if ZONES_PATH.exists() else {}
+    return _ZONES_CACHE
 
 
 @dataclass(frozen=True)
@@ -33,6 +46,10 @@ class GlossyBadge:
     @property
     def image_path(self) -> Path:
         return (PREMIUM_DIR if self.is_premium else FREE_DIR) / f"{self.key}.png"
+
+    @property
+    def blank_path(self) -> Path:
+        return (PREMIUM_BLANK_DIR if self.is_premium else FREE_BLANK_DIR) / f"{self.key}.webp"
 
 
 FREE_BADGES: tuple[GlossyBadge, ...] = (
@@ -133,9 +150,169 @@ def load_badge_rgba(bid_or_key: str) -> Image.Image:
     return Image.open(meta.image_path).convert("RGBA")
 
 
-def render_badge_preview(bid_or_key: str) -> bytes:
-    """Render exact 3D badge centered on a sleek dark Telegram-style card PNG."""
-    badge = load_badge_rgba(bid_or_key)
+def _is_upright_script(text: str) -> bool:
+    for ch in text:
+        cp = ord(ch)
+        # Ethiopic, Arabic/Persian, Devanagari, CJK keep upright strokes for crisp legibility
+        if (
+            0x1200 <= cp <= 0x137F
+            or 0x0600 <= cp <= 0x06FF
+            or 0x0750 <= cp <= 0x077F
+            or 0x0900 <= cp <= 0x097F
+            or 0x4E00 <= cp <= 0x9FFF
+        ):
+            return True
+    return False
+
+
+def _split_badge_lines(text: str, fonts: FontManager, font_key: str, box_w: float, box_h: float) -> list[str]:
+    clean = " ".join(text.replace("|", "\n").splitlines()).strip()
+    if "|" in text or "\n" in text:
+        parts = [p.strip() for p in text.replace("|", "\n").splitlines() if p.strip()]
+        if parts:
+            return parts[:2]
+    if not clean:
+        return ["TEXT"]
+    single = [clean]
+    if " " not in clean:
+        return single
+    words = clean.split()
+    if len(words) < 2:
+        return single
+    # Compare 1-line vs balanced 2-line fit; prefer 2 lines if text fits noticeably larger!
+    sz1 = _fit_font_size(fonts, single, font_key, box_w, box_h, line_gap_ratio=0.10)
+    best_split = single
+    best_sz = sz1
+    for cut in range(1, len(words)):
+        pair = [" ".join(words[:cut]), " ".join(words[cut:])]
+        sz2 = _fit_font_size(fonts, pair, font_key, box_w, box_h, line_gap_ratio=0.10)
+        if sz2 > best_sz * 1.18:
+            best_sz = sz2
+            best_split = pair
+    return best_split
+
+
+def _make_vgrad_rgba(w: int, h: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int]) -> Image.Image:
+    grad = Image.new("RGBA", (w, h))
+    px = []
+    for y in range(h):
+        t = y / max(1, h - 1)
+        # Slight glossy top-heavy curve
+        t_s = t * t * (3.0 - 2.0 * t)
+        r = int(round(top_rgb[0] + (bot_rgb[0] - top_rgb[0]) * t_s))
+        g = int(round(top_rgb[1] + (bot_rgb[1] - top_rgb[1]) * t_s))
+        b = int(round(top_rgb[2] + (bot_rgb[2] - top_rgb[2]) * t_s))
+        px.append((r, g, b, 255))
+    col = Image.new("RGBA", (1, h))
+    col.putdata(px)
+    return col.resize((w, h), Image.Resampling.NEAREST)
+
+
+def render_custom_badge_rgba(bid_or_key: str, text: str, fonts: FontManager) -> Image.Image:
+    """Paint user's custom text directly onto the exact blank 3D glossy badge base."""
+    from .presets import default_font_for_text
+
+    meta = resolve_badge(bid_or_key)
+    if not meta:
+        raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
+    base_file = meta.blank_path if meta.blank_path.exists() else meta.image_path
+    base = Image.open(base_file).convert("RGBA")
+    zone = _get_zones().get(meta.bid) or {
+        "box": [0.12, 0.27, 0.65, 0.78],
+        "mode": "white",
+        "angle": 4.0,
+        "shear": 0.16,
+        "fill_top": [255, 255, 255],
+        "fill_bot": [222, 232, 246],
+        "shadow": [10, 14, 24],
+    }
+
+    x0f, y0f, x1f, y1f = zone["box"]
+    bw, bh = base.size
+    bx0, by0 = int(round(bw * x0f)), int(round(bh * y0f))
+    bx1, by1 = int(round(bw * x1f)), int(round(bh * y1f))
+    zw, zh = max(24, bx1 - bx0), max(18, by1 - by0)
+
+    raw_text = (text or "").strip()[:40] or meta.label_en
+    upright = _is_upright_script(raw_text)
+    if not upright:
+        raw_text = raw_text.upper()
+    font_key = default_font_for_text(raw_text, "impact")
+
+    # 3x supersampled text layer so strokes, bevels, and rotated edges are silky smooth
+    ss = 3
+    pad_ss = 22 * ss
+    cw, ch = zw * ss + pad_ss * 2, zh * ss + pad_ss * 2
+    inner_w = zw * ss * 0.90
+    inner_h = zh * ss * 0.84
+    lines = _split_badge_lines(raw_text, fonts, font_key, inner_w, inner_h)
+    font_size = _fit_font_size(fonts, lines, font_key, inner_w, inner_h, line_gap_ratio=0.10)
+    stroke_w = max(2, int(round(font_size * 0.085)))
+
+    face_mask = _draw_runs_mask((cw, ch), fonts, lines, font_key, font_size, stroke_width=0, line_gap_ratio=0.10)
+    outline_mask = _draw_runs_mask((cw, ch), fonts, lines, font_key, font_size, stroke_width=stroke_w, line_gap_ratio=0.10)
+
+    # Trim-free 3D shadow + outer dark outline + glossy vertical gradient face
+    layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    sh_rgb = tuple(int(c) for c in zone.get("shadow", [10, 14, 24]))
+    is_dark_text = zone.get("mode") == "dark"
+
+    if is_dark_text:
+        # Bright yellow-white outer rim behind black letters on yellow badges (ALERT, FREE)
+        rim = Image.new("RGBA", (cw, ch), (255, 232, 110, 200))
+        rim_m = outline_mask.filter(ImageFilter.GaussianBlur(radius=1.5))
+        layer.paste(rim, (0, 0), rim_m)
+    else:
+        # Soft drop shadow + thick 3D dark extrusion offset down-right
+        drop_blur = outline_mask.filter(ImageFilter.GaussianBlur(radius=5.0))
+        drop_layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 165))
+        layer.paste(drop_layer, (4 * ss // 2, 7 * ss // 2), drop_blur)
+        ext_layer = Image.new("RGBA", (cw, ch), (*sh_rgb, 255))
+        for step in range(max(2, ss), 0, -1):
+            layer.paste(ext_layer, (step, step + 2), outline_mask)
+        # Crisp dark border around letters
+        border_layer = Image.new("RGBA", (cw, ch), (*sh_rgb, 245))
+        layer.paste(border_layer, (0, 0), outline_mask)
+
+    top_rgb = tuple(int(c) for c in zone.get("fill_top", [255, 255, 255]))
+    bot_rgb = tuple(int(c) for c in zone.get("fill_bot", [222, 232, 246]))
+    grad = _make_vgrad_rgba(cw, ch, top_rgb, bot_rgb)
+    # Add subtle crisp specular shine band along top 42% of the glyph height for white/gold text
+    if not is_dark_text:
+        gloss = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(gloss)
+        gd.rectangle((0, 0, cw, int(ch * 0.48)), fill=(255, 255, 255, 48))
+        grad = Image.alpha_composite(grad, gloss)
+    layer.paste(grad, (0, 0), face_mask)
+
+    # Apply italic shear (skipped for Amharic/Arabic/CJK) + subtle badge tilt angle
+    shear_x = 0.0 if upright else float(zone.get("shear", 0.16))
+    if abs(shear_x) > 0.01:
+        xshift = int(abs(shear_x) * ch * 0.5)
+        layer = layer.transform(
+            (cw, ch),
+            Image.Transform.AFFINE,
+            (1.0, shear_x, -shear_x * (ch / 2.0), 0.0, 1.0, 0.0),
+            resample=Image.Resampling.BICUBIC,
+        )
+        _ = xshift
+
+    angle = 0.0 if upright else float(zone.get("angle", 4.0))
+    if abs(angle) > 0.2:
+        layer = layer.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
+
+    # Downsample to exact badge ROI size with padding so rotated corners never clip
+    dw = max(1, cw // ss)
+    dh = max(1, ch // ss)
+    small = layer.resize((dw, dh), Image.Resampling.LANCZOS)
+    pad_px = pad_ss // ss
+    cx = bx0 - pad_px
+    cy = by0 - pad_px
+    base.alpha_composite(small, (cx, cy))
+    return base
+
+
+def _rgba_to_card_png(badge: Image.Image) -> bytes:
     cw, ch = 560, 260
     card = Image.new("RGBA", (cw, ch), (17, 24, 39, 255))
     d = ImageDraw.Draw(card)
@@ -151,13 +328,8 @@ def render_badge_preview(bid_or_key: str) -> bytes:
     return buf.getvalue()
 
 
-def slice_badge_tiles(bid_or_key: str, tiles: int = 2) -> list[RenderedEmoji]:
-    """Slice an exact 3D badge into `tiles` seamless 100×100 transparent static custom emoji tiles."""
-    badge_meta = resolve_badge(bid_or_key)
-    if not badge_meta:
-        raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
+def _slice_rgba_to_tiles(src: Image.Image, prefix: str, alt_emoji: str, tiles: int = 2) -> list[RenderedEmoji]:
     n_tiles = max(1, min(3, int(tiles)))
-    src = Image.open(badge_meta.image_path).convert("RGBA")
     tw, th = n_tiles * TILE_SIZE, TILE_SIZE
     canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
     ratio = min((tw - 4) / src.width, (th - 4) / src.height)
@@ -178,14 +350,42 @@ def slice_badge_tiles(bid_or_key: str, tiles: int = 2) -> list[RenderedEmoji]:
             data = buf.getvalue()
         out.append(
             RenderedEmoji(
-                filename=f"{badge_meta.bid}_{i + 1}.webp",
+                filename=f"{prefix}_{i + 1}.webp",
                 data=data,
                 sticker_format="static",
-                alt=badge_meta.emoji,
-                label=f"{badge_meta.bid}_{i + 1}",
+                alt=alt_emoji,
+                label=f"{prefix}_{i + 1}",
             )
         )
     return out
+
+
+def render_custom_badge_preview(bid_or_key: str, text: str, fonts: FontManager) -> bytes:
+    """Render exact 3D badge with user's custom text onto a sleek dark Telegram preview card."""
+    return _rgba_to_card_png(render_custom_badge_rgba(bid_or_key, text, fonts))
+
+
+def slice_custom_badge_tiles(bid_or_key: str, text: str, fonts: FontManager, tiles: int = 2) -> list[RenderedEmoji]:
+    """Slice a custom-text exact 3D badge into `tiles` seamless 100×100 transparent static emoji tiles."""
+    badge_meta = resolve_badge(bid_or_key)
+    if not badge_meta:
+        raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
+    rgba = render_custom_badge_rgba(badge_meta.bid, text, fonts)
+    return _slice_rgba_to_tiles(rgba, f"{badge_meta.bid}_c", badge_meta.emoji, tiles=tiles)
+
+
+def render_badge_preview(bid_or_key: str) -> bytes:
+    """Render exact 3D badge centered on a sleek dark Telegram-style card PNG."""
+    return _rgba_to_card_png(load_badge_rgba(bid_or_key))
+
+
+def slice_badge_tiles(bid_or_key: str, tiles: int = 2) -> list[RenderedEmoji]:
+    """Slice an exact 3D badge into `tiles` seamless 100×100 transparent static custom emoji tiles."""
+    badge_meta = resolve_badge(bid_or_key)
+    if not badge_meta:
+        raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
+    src = Image.open(badge_meta.image_path).convert("RGBA")
+    return _slice_rgba_to_tiles(src, badge_meta.bid, badge_meta.emoji, tiles=tiles)
 
 
 # Editable Studio presets matching every Free & Premium badge so "Edit Text" preserves the vibe!

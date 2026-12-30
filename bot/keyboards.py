@@ -627,6 +627,41 @@ def glossy_badge_detail_kb(lang: str, bid: str, back_page: int = 0) -> InlineKey
     )
 
 
+def custom_badge_detail_kb(lang: str, bid: str, back_page: int = 0) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=("✅ ፓክ ፍጠር (2 Tiles)" if lang == "am" else "✅ Create Pack (2 Tiles)"),
+                    callback_data="gbc:build:2",
+                    style="success",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("↔️ ሰፊ ፓክ (3 Tiles)" if lang == "am" else "↔️ Wide Pack (3 Tiles)"),
+                    callback_data="gbc:build:3",
+                    style="primary",
+                ),
+                InlineKeyboardButton(
+                    text=("✏️ ጽሁፍ ቀይር" if lang == "am" else "✏️ Edit Text"),
+                    callback_data=f"gb:edit:{bid}",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("🎨 አኒሜትድ ስቱዲዮ" if lang == "am" else "🎨 Animated Studio"),
+                    callback_data=f"gb:studio:{bid}",
+                ),
+                InlineKeyboardButton(
+                    text=("⬅️ ቴምፕሌቶች" if lang == "am" else "⬅️ Templates"),
+                    callback_data=f"tplpg:{back_page}",
+                ),
+            ],
+        ]
+    )
+
+
 def invite_kb(lang: str, invite_url: str, stars_price: int = 100) -> InlineKeyboardMarkup:
     share_txt = quote(
         "💎 Free unlimited Telegram Custom Emoji & Photo-to-Sticker Bot!"

@@ -54,6 +54,7 @@ from .keyboards import (
     confirm_delete_kb,
     fmt_picker_kb,
     font_picker_kb,
+    custom_badge_detail_kb,
     glossy_badge_detail_kb,
     image_emoji_picker_kb,
     image_studio_kb,
@@ -1276,6 +1277,7 @@ def build_router(
         raw_title: str,
         retry_cb: str,
         extra_note: str = "",
+        retry_draft: RenderOptions | None = None,
     ) -> None:
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
@@ -1300,7 +1302,10 @@ def build_router(
             )
             if not fb_pre or get_add_cooldown_remaining() > 25:
                 rl_txt, rl_kb = _format_rate_limit_msg(create_rem, lang, retry_cb=retry_cb)
-                await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                rl_msg = await callback.message.answer(rl_txt, reply_markup=rl_kb)
+                if retry_draft is not None and rl_msg:
+                    db.bind_draft_mem(uid, rl_msg.message_id, retry_draft)
+                    await db.save_draft(uid, retry_draft, msg_id=rl_msg.message_id)
                 return
 
         status_msg = await callback.message.answer(
@@ -1472,7 +1477,10 @@ def build_router(
                 await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
                 return
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
-            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+            rl_msg = await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+            if retry_draft is not None and rl_msg:
+                db.bind_draft_mem(uid, rl_msg.message_id, retry_draft)
+                await db.save_draft(uid, retry_draft, msg_id=rl_msg.message_id)
         except BaseException as exc:
             try:
                 await _refund_credit_once()
@@ -1518,9 +1526,50 @@ def build_router(
             f"gb:build:{meta.bid}:{tiles_n}",
         )
 
+    @router.callback_query(F.data.startswith("gbc:build:"))
+    async def cb_custom_glossy_build(callback: CallbackQuery, bot: Bot) -> None:
+        from .glossy_badges import resolve_badge, slice_custom_badge_tiles
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = callback.data.split(":")
+        tiles_n = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 2
+        tiles_n = max(1, min(3, tiles_n))
+        mid = callback.message.message_id if callback.message else None
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.badge_bid:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = resolve_badge(draft.badge_bid)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        if meta.is_premium:
+            _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+            if not is_vip:
+                await callback.answer(
+                    f"🔒 Invite {VIP_INVITES} friends or unlock /premium (Stars)!"
+                    if prefs.lang != "am"
+                    else f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙ!",
+                    show_alert=True,
+                )
+                return
+        custom_text = draft.text
+        await _build_glossy_pack(
+            callback,
+            bot,
+            lambda: slice_custom_badge_tiles(meta.bid, custom_text, renderer.fonts, tiles_n),
+            tiles_n,
+            custom_text[:50],
+            f"gbc:build:{tiles_n}",
+            retry_draft=draft,
+        )
+
     @router.callback_query(F.data.startswith("gb:edit:"))
     async def cb_glossy_edit(callback: CallbackQuery) -> None:
-        from .glossy_badges import badge_to_render_options, resolve_badge
+        from .glossy_badges import resolve_badge
 
         if not await guard_callback(callback):
             return
@@ -1542,6 +1591,41 @@ def build_router(
                 )
                 return
         await callback.answer("✏️")
+        await db.set_pending_action(uid, f"gb_text:{meta.bid}")
+        lbl = meta.label_am if prefs.lang == "am" else meta.label_en
+        prompt = (
+            f"✏️ <b>{meta.emoji} {lbl}</b> — የራስዎን ጽሁፍ ይላኩ!\n"
+            "የ3D ዲዛይኑ እና አይኮኑ ሳይቀየር በውስጡ በትክክል ይቀመጣል (አማርኛ/English/العربية)።"
+            if prefs.lang == "am"
+            else f"✏️ <b>{meta.emoji} {lbl}</b> — send your new text!\n"
+            "It will be painted right inside this exact 3D badge (design & icon stay 100% identical)."
+        )
+        await callback.message.answer(prompt, reply_markup=cancel_kb(prefs.lang))
+
+    @router.callback_query(F.data.startswith("gb:studio:"))
+    async def cb_glossy_studio(callback: CallbackQuery) -> None:
+        from .glossy_badges import badge_to_render_options, resolve_badge
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        bid = callback.data.split(":", 2)[2]
+        meta = resolve_badge(bid)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        if meta.is_premium:
+            _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+            if not is_vip:
+                await callback.answer(
+                    f"🔒 Invite {VIP_INVITES} friends or unlock /premium (Stars)!"
+                    if prefs.lang != "am"
+                    else f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙ!",
+                    show_alert=True,
+                )
+                return
+        await callback.answer("🎨")
         opts = badge_to_render_options(meta.bid, prefs.lang)
         sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
         mid = sent.message_id if sent else None
@@ -1549,7 +1633,7 @@ def build_router(
         try:
             await db.save_draft(uid, opts, sync=True, msg_id=mid)
         except Exception as exc:
-            logger.warning("Failed to save glossy edit draft for %d: %s", uid, exc)
+            logger.warning("Failed to save glossy studio draft for %d: %s", uid, exc)
             await callback.message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
             return
         await db.set_pending_action(uid, f"edit_text:{mid}" if mid is not None else "edit_text")
@@ -2107,6 +2191,69 @@ def build_router(
                 return
             await db.set_pending_action(uid, None)
             await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
+            return
+
+        if pending and pending.startswith("gb_text:"):
+            from .glossy_badges import FREE_BADGES, PREMIUM_BADGES, render_custom_badge_preview, resolve_badge
+
+            bid = pending.split(":", 1)[1]
+            meta = resolve_badge(bid)
+            if not meta:
+                await db.set_pending_action(uid, None)
+                await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
+                return
+            if meta.is_premium:
+                _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+                if not is_vip:
+                    await db.set_pending_action(uid, None)
+                    await message.answer(
+                        f"🔒 Invite {VIP_INVITES} friends or unlock /premium (Stars)!"
+                        if prefs.lang != "am"
+                        else f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም /premium (Stars) ይጠቀሙ!"
+                    )
+                    return
+            if not is_text_allowed(raw):
+                await message.answer(tr(prefs.lang, "moderation_blocked"))
+                return
+            clean_txt = raw.strip()[:40]
+            back_page = 0
+            if not meta.featured:
+                ordered = [b.bid for b in FREE_BADGES] + [b.bid for b in PREMIUM_BADGES if not b.featured]
+                if meta.bid in ordered:
+                    back_page = ordered.index(meta.bid) // 20
+            prev = await asyncio.to_thread(render_custom_badge_preview, meta.bid, clean_txt, renderer.fonts)
+            cap = (
+                f"✨ <b>{meta.emoji} {html.escape(clean_txt)}</b>\n"
+                "ትክክለኛው የ3D ዲዛይን ተጠብቋል — ፓክ ለመፍጠር መጠን ይምረጡ!"
+                if prefs.lang == "am"
+                else f"✨ <b>{meta.emoji} {html.escape(clean_txt)}</b>\n"
+                "Exact 3D badge updated — pick tile width to create your pack!"
+            )
+            sent = await message.answer_photo(
+                BufferedInputFile(prev, filename=f"{meta.bid}_custom.png"),
+                caption=cap,
+                reply_markup=custom_badge_detail_kb(prefs.lang, meta.bid, back_page=back_page),
+            )
+            opts = RenderOptions(
+                text=clean_txt,
+                mode="banner",
+                style="pill",
+                color="diamond",
+                font="bold",
+                fmt="static",
+                animation="none",
+                lines=1,
+                badge_bid=meta.bid,
+            )
+            new_mid = sent.message_id if sent else None
+            db.bind_draft_mem(uid, new_mid, opts)
+            try:
+                await db.save_draft(uid, opts, sync=True, msg_id=new_mid)
+            except Exception as exc:
+                logger.warning("Failed to save custom badge draft for %d: %s", uid, exc)
+                await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+                return
+            await db.set_pending_action(uid, None)
             return
 
         if pending and (pending == "hex" or pending.startswith("hex:")):
@@ -3753,7 +3900,10 @@ def build_router(
                 await _report_error(status_msg, callback.message, partial_msg + rl_txt, reply_markup=rl_kb)
                 return
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
-            await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+            rl_msg = await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+            if retry_draft is not None and rl_msg:
+                db.bind_draft_mem(uid, rl_msg.message_id, retry_draft)
+                await db.save_draft(uid, retry_draft, msg_id=rl_msg.message_id)
         except BaseException as exc:
             try:
                 await _refund_credit_once()
