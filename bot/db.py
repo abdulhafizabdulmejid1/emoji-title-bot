@@ -591,9 +591,22 @@ class Database(_PremiumMetaMixin):
         await self.conn.commit()
 
     async def set_pending_action(self, user_id: int, action: str | None) -> None:
-        await self.ensure_user(user_id)
-        await self.conn.execute("UPDATE users SET pending_action = ? WHERE user_id = ?", (action, user_id))
-        await self.conn.commit()
+        uid = int(user_id)
+        async with self._user_lock(uid):
+            await self.ensure_user(uid)
+            await self.conn.execute("UPDATE users SET pending_action = ? WHERE user_id = ?", (action, uid))
+            await self.conn.commit()
+
+    async def replace_pending_action_if_eq(self, user_id: int, expected: str, new_value: str) -> bool:
+        uid = int(user_id)
+        async with self._user_lock(uid):
+            await self.ensure_user(uid)
+            cur = await self.conn.execute(
+                "UPDATE users SET pending_action = ? WHERE user_id = ? AND pending_action = ?",
+                (new_value, uid, expected),
+            )
+            await self.conn.commit()
+            return (cur.rowcount or 0) > 0
 
     async def get_pending_action(self, user_id: int) -> str | None:
         await self.ensure_user(user_id)
@@ -1017,7 +1030,15 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._bg_tasks: set[asyncio.Task[Any]] = set()
         self._user_flush_locks: dict[int, asyncio.Lock] = {}
         self._pending_ver: dict[int, int] = {}
+        self._pending_flushed_ver: dict[int, int] = {}
         self._draft_ver: dict[int, int] = {}
+        self._draft_flushed_ver: dict[int, int] = {}
+
+    def _has_unflushed_pending(self, uid: int) -> bool:
+        return self._pending_flushed_ver.get(uid, 0) < self._pending_ver.get(uid, 0)
+
+    def _has_unflushed_draft(self, uid: int) -> bool:
+        return self._draft_flushed_ver.get(uid, 0) < self._draft_ver.get(uid, 0)
 
     def _spawn_bg(self, coro) -> None:
         task = asyncio.create_task(coro)
@@ -1206,13 +1227,15 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._prefs_cache[uid] = (now_m, prefs)
         # Warm pending_action & draft caches from the exact same GET only if not already dirty in RAM
         if len(self._pending_cache) > 1000:
-            self._pending_cache.clear()
-        if uid not in self._pending_cache:
+            for k in [u for u in list(self._pending_cache.keys()) if not self._has_unflushed_pending(u)]:
+                self._pending_cache.pop(k, None)
+        if uid not in self._pending_cache and not self._has_unflushed_pending(uid):
             self._pending_cache[uid] = (now_m, row.get("pending_action"))
         if len(self._draft_cache) > 1000:
-            self._draft_cache.clear()
-            self._draft_msgs_cache.clear()
-        if uid not in self._draft_cache:
+            for k in [u for u in list(self._draft_cache.keys()) if not self._has_unflushed_draft(u)]:
+                self._draft_cache.pop(k, None)
+                self._draft_msgs_cache.pop(k, None)
+        if uid not in self._draft_cache and not self._has_unflushed_draft(uid):
             dj = row.get("draft_json")
             if dj:
                 try:
@@ -1267,11 +1290,15 @@ class SupabaseDatabase(_PremiumMetaMixin):
                     json_body={"pending_action": action},
                     extra_headers={"Prefer": "return=minimal"},
                 )
+                if ver > self._pending_flushed_ver.get(uid, 0):
+                    self._pending_flushed_ver[uid] = ver
         except Exception as exc:
             logger.warning("Background pending patch failed for %d: %s", uid, exc)
             if self._pending_ver.get(uid) == ver:
                 # Don't leave a failed write looking saved in cache; allow retry & DB reload
                 self._pending_cache.pop(uid, None)
+                if ver > self._pending_flushed_ver.get(uid, 0):
+                    self._pending_flushed_ver[uid] = ver
 
     async def _flush_draft(self, uid: int, ver: int, payload: str, *, raise_on_error: bool = False) -> None:
         try:
@@ -1285,41 +1312,61 @@ class SupabaseDatabase(_PremiumMetaMixin):
                     json_body={"draft_json": payload},
                     extra_headers={"Prefer": "return=minimal"},
                 )
+                if ver > self._draft_flushed_ver.get(uid, 0):
+                    self._draft_flushed_ver[uid] = ver
         except Exception as exc:
             logger.warning("Background draft patch failed for %d: %s", uid, exc)
             if self._draft_ver.get(uid) == ver:
                 self._draft_cache.pop(uid, None)
+                if ver > self._draft_flushed_ver.get(uid, 0):
+                    self._draft_flushed_ver[uid] = ver
             if raise_on_error:
                 raise
 
     async def set_pending_action(self, user_id: int, action: str | None) -> None:
         uid = int(user_id)
-        now_m = time.monotonic()
-        cached = self._pending_cache.get(uid)
-        if cached and cached[1] == action and (now_m - cached[0]) < self._state_ttl:
-            return  # Already matches — skip redundant cross-continent PATCH!
-        self._pending_cache[uid] = (now_m, action)
-        ver = self._pending_ver.get(uid, 0) + 1
-        self._pending_ver[uid] = ver
-        await self.ensure_user(uid)
+        async with self._user_lock(uid):
+            now_m = time.monotonic()
+            cached = self._pending_cache.get(uid)
+            if cached and cached[1] == action and ((now_m - cached[0]) < self._state_ttl or self._has_unflushed_pending(uid)):
+                return  # Already matches — skip redundant cross-continent PATCH!
+            await self.ensure_user(uid)
+            self._pending_cache[uid] = (time.monotonic(), action)
+            ver = self._pending_ver.get(uid, 0) + 1
+            self._pending_ver[uid] = ver
         self._spawn_bg(self._flush_pending(uid, ver, action))
+
+    async def replace_pending_action_if_eq(self, user_id: int, expected: str, new_value: str) -> bool:
+        uid = int(user_id)
+        async with self._user_lock(uid):
+            await self.get_pending_action(uid)
+            cached = self._pending_cache.get(uid)
+            if not cached or cached[1] != expected:
+                return False
+            self._pending_cache[uid] = (time.monotonic(), new_value)
+            ver = self._pending_ver.get(uid, 0) + 1
+            self._pending_ver[uid] = ver
+        self._spawn_bg(self._flush_pending(uid, ver, new_value))
+        return True
 
     async def get_pending_action(self, user_id: int) -> str | None:
         uid = int(user_id)
         now_m = time.monotonic()
         cached = self._pending_cache.get(uid)
-        if cached and (now_m - cached[0]) < self._state_ttl:
+        if cached and ((now_m - cached[0]) < self._state_ttl or self._has_unflushed_pending(uid)):
             return cached[1]
         await self.ensure_user(uid)
         now_m = time.monotonic()
         cached = self._pending_cache.get(uid)
-        if cached and (now_m - cached[0]) < self._state_ttl:
+        if cached and ((now_m - cached[0]) < self._state_ttl or self._has_unflushed_pending(uid)):
             return cached[1]
         rows, _ = await self._req(
             "GET",
             "users",
             params={"user_id": f"eq.{uid}", "select": "pending_action", "limit": "1"},
         )
+        if self._has_unflushed_pending(uid) and uid in self._pending_cache:
+            return self._pending_cache[uid][1]
         val = rows[0].get("pending_action") if rows else None
         self._pending_cache[uid] = (now_m, val)
         return val
@@ -1378,7 +1425,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
                 return mem
         now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
-        if cached and (now_m - cached[0]) < self._state_ttl and uid in self._draft_msgs_cache:
+        if cached and ((now_m - cached[0]) < self._state_ttl or self._has_unflushed_draft(uid)) and uid in self._draft_msgs_cache:
             if msg_id is not None:
                 found = self._draft_msgs_cache[uid].get(str(int(msg_id)))
                 if found is not None:
@@ -1387,7 +1434,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
         await self.ensure_user(uid)
         now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
-        if cached and (now_m - cached[0]) < self._state_ttl and uid in self._draft_msgs_cache:
+        if cached and ((now_m - cached[0]) < self._state_ttl or self._has_unflushed_draft(uid)) and uid in self._draft_msgs_cache:
             if msg_id is not None:
                 found = self._draft_msgs_cache[uid].get(str(int(msg_id)))
                 if found is not None:
@@ -1398,6 +1445,12 @@ class SupabaseDatabase(_PremiumMetaMixin):
             "users",
             params={"user_id": f"eq.{uid}", "select": "draft_json", "limit": "1"},
         )
+        if self._has_unflushed_draft(uid) and uid in self._draft_cache and uid in self._draft_msgs_cache:
+            if msg_id is not None:
+                found = self._draft_msgs_cache[uid].get(str(int(msg_id)))
+                if found is not None:
+                    return found
+            return self._draft_cache[uid][1]
         if not rows or not rows[0].get("draft_json"):
             self._draft_cache[uid] = (now_m, None)
             self._draft_msgs_cache[uid] = {}

@@ -1102,7 +1102,7 @@ def build_router(
             return
         for prefix in ("edit_text", "hex", "title"):
             if cur_p == f"{prefix}:{old_mid}":
-                await db.set_pending_action(uid, f"{prefix}:{new_mid}")
+                await db.replace_pending_action_if_eq(uid, cur_p, f"{prefix}:{new_mid}")
                 return
 
     @router.callback_query(F.data == "fav:reset")
@@ -1288,6 +1288,17 @@ def build_router(
         pack_created = False
         created_short_name = ""
         pack_title = raw_title
+        refund_task: asyncio.Task[None] | None = None
+
+        async def _refund_credit_once() -> None:
+            nonlocal credit_reserved, refund_task
+            if not credit_reserved or pack_created:
+                return
+            if refund_task is None:
+                refund_task = asyncio.create_task(db.release_no_wm_credit(uid))
+            await asyncio.shield(refund_task)
+            credit_reserved = False
+
         try:
             async with _limiter.render_semaphore:
                 tiles_list = await asyncio.to_thread(tiles_builder)
@@ -1367,9 +1378,7 @@ def build_router(
                     on_created=_mark_gb_created,
                 )
             except PackRateLimitError as rl_exc:
-                if credit_reserved and not pack_created:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
+                await _refund_credit_once()
                 if rl_exc.phase == "create" and get_add_cooldown_remaining() <= 25:
                     fb_pack = await _find_fallback_pack(
                         db, uid, sticker_type="custom_emoji", needs_repainting=False,
@@ -1417,12 +1426,10 @@ def build_router(
                 disable_web_page_preview=True,
             )
         except PackRateLimitError as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
                 try:
                     existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
@@ -1454,12 +1461,10 @@ def build_router(
             rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
             await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
         except BaseException as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if not isinstance(exc, Exception):
                 raise
             logger.exception("Glossy badge pack failed for user %d", uid)
@@ -3135,6 +3140,17 @@ def build_router(
             if lang == "am"
             else f"\n🔥 <b>Included:</b> <code>{words_list}</code>"
         )
+        refund_task: asyncio.Task[None] | None = None
+
+        async def _refund_credit_once() -> None:
+            nonlocal credit_reserved, refund_task
+            if not credit_reserved or pack_created:
+                return
+            if refund_task is None:
+                refund_task = asyncio.create_task(db.release_no_wm_credit(uid))
+            await asyncio.shield(refund_task)
+            credit_reserved = False
+
         try:
             async with _limiter.render_semaphore:
                 res = await asyncio.to_thread(_render_channel_pack_assets, draft)
@@ -3223,9 +3239,7 @@ def build_router(
                     on_created=_mark_cp_created,
                 )
             except PackRateLimitError as rl_exc:
-                if credit_reserved and not pack_created:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
+                await _refund_credit_once()
                 if rl_exc.phase == "create" and get_add_cooldown_remaining() <= 25:
                     fb_pack = await _find_fallback_pack(
                         db, uid, sticker_type="custom_emoji", needs_repainting=res.needs_repainting,
@@ -3274,12 +3288,10 @@ def build_router(
                 disable_web_page_preview=True,
             )
         except PackRateLimitError as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if exc.phase == "add" and exc.short_name and exc.uploaded > 0 and not pack_created:
                 try:
                     existing_fb = await db.get_pack_by_short_name(uid, exc.short_name)
@@ -3315,12 +3327,10 @@ def build_router(
                 db.bind_draft_mem(uid, rl_msg.message_id, draft)
                 await db.save_draft(uid, draft, msg_id=rl_msg.message_id)
         except BaseException as exc:
-            if credit_reserved and not pack_created:
-                try:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
-                except Exception:
-                    pass
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
             if not isinstance(exc, Exception):
                 raise
             logger.exception("Channel pack failed for user %d", uid)
@@ -3455,9 +3465,7 @@ def build_router(
                     on_created=_mark_build_created,
                 )
             except PackRateLimitError as rl_exc:
-                if credit_reserved and not pack_created:
-                    await asyncio.shield(db.release_no_wm_credit(uid))
-                    credit_reserved = False
+                await _refund_credit_once()
                 if rl_exc.phase == "create" and get_add_cooldown_remaining() <= 25:
                     fb_pack = await _find_fallback_pack(
                         db, uid, sticker_type="custom_emoji", needs_repainting=res.needs_repainting,
