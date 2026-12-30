@@ -230,34 +230,34 @@ GOLD_STYLE_KEYS: frozenset[str] = frozenset({"luxury", "double", "banner3d"})
 
 TEMPLATES: tuple[EmojiTemplate, ...] = (
     # Featured VIP template — sits full-width GREEN on row 1 (unlocked at 3+ invites!)
-    EmojiTemplate("vip", "👑", "VIP", "VIP", "rounded", "gold", "glow", "akira", "vip_crown", vip_only=True, featured_blue=True),
-    # Free signature templates (11)
+    EmojiTemplate("vip", "👑", "VIP", "VIP", "luxury", "gold", "glow", "akira", "vip_crown", vip_only=True, featured_blue=True),
+    # Free signature templates (11 — EVERY SINGLE ONE visually distinct!)
     EmojiTemplate("live", "🔴", "LIVE", "LIVE", "pill", "red", "pulse", "impact", "live_dot"),
-    EmojiTemplate("sale", "🏷️", "SALE -50%", "SALE -50%", "stripe", "red", "sheen", "impact", "sale_slash"),
+    EmojiTemplate("sale", "🏷️", "SALE -50%", "SALE -50%", "ticket", "red", "sheen", "impact", "sale_slash"),
     EmojiTemplate("open", "🟢", "OPEN", "OPEN", "rounded", "emerald", "breathe", "bold", "open_marquee"),
     EmojiTemplate("new", "🆕", "NEW", "NEW", "chatbubble", "cyber", "drift", "bold", "new_burst"),
-    EmojiTemplate("breaking", "⚡", "BREAKING", "BREAKING", "stripe", "orange", "shimmer", "impact", "bolt_flash"),
-    EmojiTemplate("welcome", "✨", "WELCOME", "WELCOME", "pill", "diamond", "shimmer", "bold", "aurora_ribbon"),
-    EmojiTemplate("fresh", "💠", "NEW DROP", "NEW DROP", "shield", "diamond", "glow", "impact", "diamond_crest"),
-    EmojiTemplate("update", "🔄", "UPDATE", "UPDATE", "pill", "cyber", "shimmer", "bold", "aurora_ribbon"),
-    EmojiTemplate("soon", "⏳", "COMING SOON", "COMING SOON", "stripe", "gold", "glow", "impact", "bolt_flash"),
-    EmojiTemplate("hot", "🔥", "HOT DEAL", "HOT DEAL", "rounded", "orange", "pulse", "impact", "sale_slash"),
-    EmojiTemplate("join", "📢", "JOIN US", "JOIN US", "pill", "emerald", "breathe", "bold", "open_marquee"),
-    # Exclusive VIP Referral Reward templates (GREEN, unlocked at 3+ invites!)
-    EmojiTemplate("official", "💎", "OFFICIAL", "OFFICIAL", "luxury", "diamond", "glow", "akira", "verified_seal", vip_only=True),
-    EmojiTemplate("pro", "🔷", "PRO", "PRO", "double", "cyber", "sheen", "akira", "pro_circuit", vip_only=True),
-    EmojiTemplate("king", "👑", "KING", "KING", "luxury", "gold", "breathe", "akira", "king_tiara", vip_only=True),
-    EmojiTemplate("limited", "🌹", "LIMITED", "LIMITED", "neon", "rose", "fade", "impact", "limited_seal", vip_only=True),
-    EmojiTemplate("verified", "✅", "VERIFIED", "VERIFIED", "luxury", "emerald", "glow", "akira", "verified_seal", vip_only=True),
-    EmojiTemplate("exclusive", "💫", "EXCLUSIVE", "EXCLUSIVE", "double", "diamond", "shimmer", "akira", "diamond_crest", vip_only=True),
-    EmojiTemplate("best", "🏆", "BEST SELLER", "BEST", "luxury", "gold", "pulse", "akira", "king_tiara", vip_only=True),
-    EmojiTemplate("urgent", "🚨", "URGENT", "URGENT", "neon", "red", "pulse", "impact", "live_dot", vip_only=True),
+    EmojiTemplate("breaking", "📺", "BREAKING", "BREAKING", "stripe", "crimson", "shimmer", "impact", "breaking_bars"),
+    EmojiTemplate("welcome", "💜", "WELCOME", "WELCOME", "pill", "lavender", "drift", "rounded", "welcome_sparkles"),
+    EmojiTemplate("fresh", "💠", "NEW DROP", "NEW DROP", "shield", "ocean", "glow", "impact", "drop_splash"),
+    EmojiTemplate("update", "🔄", "UPDATE", "UPDATE", "dashed", "teal", "sheen", "geo", "update_sync"),
+    EmojiTemplate("soon", "⏳", "COMING SOON", "COMING SOON", "glass", "purple", "fade", "akira", "soon_clock"),
+    EmojiTemplate("hot", "🔥", "HOT DEAL", "HOT DEAL", "banner3d", "sunset", "pulse", "akira", "hot_flame"),
+    EmojiTemplate("join", "✈️", "JOIN US", "JOIN US", "chatbubble", "blue", "sway", "bold", "join_arrow"),
+    # Exclusive VIP Referral Reward templates (GREEN, unlocked at 3+ invites — ALL UNIQUE!)
+    EmojiTemplate("official", "🏛️", "OFFICIAL", "OFFICIAL", "double", "blue", "glow", "serif", "official_crest", vip_only=True),
+    EmojiTemplate("pro", "⚡", "PRO", "PRO", "stripe", "black", "sheen", "akira", "pro_circuit", vip_only=True),
+    EmojiTemplate("king", "👑", "KING", "KING", "luxury", "champagne", "breathe", "akira", "king_tiara", vip_only=True),
+    EmojiTemplate("limited", "🌹", "LIMITED", "LIMITED", "ribbon", "rose", "fade", "impact", "limited_seal", vip_only=True),
+    EmojiTemplate("verified", "✅", "VERIFIED", "VERIFIED", "pill", "emerald", "glow", "bold", "verified_seal", vip_only=True),
+    EmojiTemplate("exclusive", "💎", "EXCLUSIVE", "EXCLUSIVE", "block3d", "aurora", "shimmer", "akira", "diamond_crest", vip_only=True),
+    EmojiTemplate("best", "🏆", "BEST SELLER", "BEST", "shield", "gold", "pulse", "impact", "best_trophy", vip_only=True),
+    EmojiTemplate("urgent", "🚨", "URGENT", "URGENT", "square", "red", "glitch", "impact", "urgent_alert", vip_only=True),
     # Seasonal Islamic & Neutral Event Templates (auto-unlock FREE for ALL users on Ramadan & Eid days!)
     EmojiTemplate("ramadan", "🌙", "RAMADAN", "RAMADAN KAREEM", "luxury", "gold", "glow", "akira", "king_tiara", vip_only=True, seasonal="ramadan"),
-    EmojiTemplate("eid", "✨", "EID MUBARAK", "EID MUBARAK", "luxury", "emerald", "shimmer", "akira", "aurora_ribbon", vip_only=True, seasonal="eid"),
+    EmojiTemplate("eid", "✨", "EID MUBARAK", "EID MUBARAK", "luxury", "emerald", "shimmer", "akira", "welcome_sparkles", vip_only=True, seasonal="eid"),
     EmojiTemplate("eid_fitr", "🌙", "EID AL-FITR", "EID AL-FITR", "double", "gold", "glow", "akira", "diamond_crest", vip_only=True, seasonal="eid"),
-    EmojiTemplate("eid_adha", "🕌", "EID AL-ADHA", "EID AL-ADHA", "double", "emerald", "breathe", "akira", "diamond_crest", vip_only=True, seasonal="eid"),
-    EmojiTemplate("new_year", "🎉", "2026", "2026", "pill", "gold", "shimmer", "impact", "aurora_ribbon", seasonal="new_year"),
+    EmojiTemplate("eid_adha", "🕌", "EID AL-ADHA", "EID AL-ADHA", "double", "emerald", "breathe", "akira", "official_crest", vip_only=True, seasonal="eid"),
+    EmojiTemplate("new_year", "🎉", "2026", "2026", "pill", "gold", "shimmer", "impact", "new_burst", seasonal="new_year"),
 )
 
 TEMPLATE_MAP: dict[str, EmojiTemplate] = {t.key: t for t in TEMPLATES}

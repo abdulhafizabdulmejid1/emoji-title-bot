@@ -580,13 +580,38 @@ class Database(_PremiumMetaMixin):
         row = await cur.fetchone()
         return row["pending_action"] if row else None
 
-    async def save_draft(self, user_id: int, opts: RenderOptions, sync: bool = False) -> None:
+    async def save_draft(
+        self,
+        user_id: int,
+        opts: RenderOptions,
+        sync: bool = False,
+        msg_id: int | None = None,
+    ) -> None:
         await self.ensure_user(user_id)
-        payload = json.dumps(opts.__dict__, ensure_ascii=False)
+        msgs: dict[str, dict[str, Any]] = {}
+        cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = ?", (user_id,))
+        row = await cur.fetchone()
+        if row and row["draft_json"]:
+            try:
+                old = json.loads(row["draft_json"])
+                if isinstance(old.get("_msgs"), dict):
+                    msgs = dict(old["_msgs"])
+            except Exception:
+                pass
+        if msg_id is not None:
+            mk = str(int(msg_id))
+            msgs.pop(mk, None)
+            msgs[mk] = dict(opts.__dict__)
+            while len(msgs) > 12:
+                msgs.pop(next(iter(msgs)))
+        body: dict[str, Any] = dict(opts.__dict__)
+        if msgs:
+            body["_msgs"] = msgs
+        payload = json.dumps(body, ensure_ascii=False)
         await self.conn.execute("UPDATE users SET draft_json = ? WHERE user_id = ?", (payload, user_id))
         await self.conn.commit()
 
-    async def get_draft(self, user_id: int) -> RenderOptions | None:
+    async def get_draft(self, user_id: int, msg_id: int | None = None) -> RenderOptions | None:
         await self.ensure_user(user_id)
         cur = await self.conn.execute("SELECT draft_json FROM users WHERE user_id = ?", (user_id,))
         row = await cur.fetchone()
@@ -594,6 +619,10 @@ class Database(_PremiumMetaMixin):
             return None
         data = json.loads(row["draft_json"])
         valid = set(RenderOptions.__dataclass_fields__.keys())
+        if msg_id is not None and isinstance(data.get("_msgs"), dict):
+            sub = data["_msgs"].get(str(int(msg_id)))
+            if isinstance(sub, dict):
+                return RenderOptions(**{k: v for k, v in sub.items() if k in valid})
         return RenderOptions(**{k: v for k, v in data.items() if k in valid})
 
     @staticmethod
@@ -950,6 +979,7 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._prefs_ttl = 300.0
         self._pending_cache: dict[int, tuple[float, str | None]] = {}
         self._draft_cache: dict[int, tuple[float, RenderOptions | None]] = {}
+        self._draft_msgs_cache: dict[int, dict[str, RenderOptions]] = {}
         self._ref_cache: dict[int, tuple[float, tuple[int, int | None, bool]]] = {}
         self._state_ttl = 120.0
         self._ref_ttl = 60.0
@@ -1254,28 +1284,61 @@ class SupabaseDatabase(_PremiumMetaMixin):
         self._pending_cache[uid] = (now_m, val)
         return val
 
-    async def save_draft(self, user_id: int, opts: RenderOptions, sync: bool = False) -> None:
+    async def save_draft(
+        self,
+        user_id: int,
+        opts: RenderOptions,
+        sync: bool = False,
+        msg_id: int | None = None,
+    ) -> None:
         uid = int(user_id)
+        msgs_map = self._draft_msgs_cache.get(uid)
+        if msgs_map is None and msg_id is not None:
+            # Hydrate existing _msgs from Supabase before overwriting cache!
+            await self.get_draft(uid)
+            msgs_map = self._draft_msgs_cache.get(uid)
+        if msgs_map is None:
+            msgs_map = {}
+            self._draft_msgs_cache[uid] = msgs_map
+        if msg_id is not None:
+            mk = str(int(msg_id))
+            msgs_map.pop(mk, None)
+            msgs_map[mk] = opts
+            while len(msgs_map) > 12:
+                msgs_map.pop(next(iter(msgs_map)))
         self._draft_cache[uid] = (time.monotonic(), opts)
         ver = self._draft_ver.get(uid, 0) + 1
         self._draft_ver[uid] = ver
         await self.ensure_user(uid)
-        payload = json.dumps(opts.__dict__, ensure_ascii=False)
+        body: dict[str, Any] = dict(opts.__dict__)
+        if msgs_map:
+            body["_msgs"] = {k: dict(v.__dict__) for k, v in msgs_map.items()}
+        payload = json.dumps(body, ensure_ascii=False)
         if sync:
             await self._flush_draft(uid, ver, payload, raise_on_error=True)
         else:
             self._spawn_bg(self._flush_draft(uid, ver, payload))
 
-    async def get_draft(self, user_id: int) -> RenderOptions | None:
+    async def get_draft(self, user_id: int, msg_id: int | None = None) -> RenderOptions | None:
         uid = int(user_id)
         now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
         if cached and (now_m - cached[0]) < self._state_ttl:
+            if msg_id is not None:
+                msgs_map = self._draft_msgs_cache.get(uid) or {}
+                found = msgs_map.get(str(int(msg_id)))
+                if found is not None:
+                    return found
             return cached[1]
         await self.ensure_user(uid)
         now_m = time.monotonic()
         cached = self._draft_cache.get(uid)
         if cached and (now_m - cached[0]) < self._state_ttl:
+            if msg_id is not None:
+                msgs_map = self._draft_msgs_cache.get(uid) or {}
+                found = msgs_map.get(str(int(msg_id)))
+                if found is not None:
+                    return found
             return cached[1]
         rows, _ = await self._req(
             "GET",
@@ -1284,11 +1347,20 @@ class SupabaseDatabase(_PremiumMetaMixin):
         )
         if not rows or not rows[0].get("draft_json"):
             self._draft_cache[uid] = (now_m, None)
+            self._draft_msgs_cache[uid] = {}
             return None
         data = json.loads(rows[0]["draft_json"])
         valid = set(RenderOptions.__dataclass_fields__.keys())
+        msgs_parsed: dict[str, RenderOptions] = {}
+        if isinstance(data.get("_msgs"), dict):
+            for mk, sub in list(data["_msgs"].items())[-12:]:
+                if isinstance(sub, dict):
+                    msgs_parsed[str(mk)] = RenderOptions(**{k: v for k, v in sub.items() if k in valid})
+        self._draft_msgs_cache[uid] = msgs_parsed
         opts = RenderOptions(**{k: v for k, v in data.items() if k in valid})
         self._draft_cache[uid] = (now_m, opts)
+        if msg_id is not None and str(int(msg_id)) in msgs_parsed:
+            return msgs_parsed[str(int(msg_id))]
         return opts
 
     async def record_pack(

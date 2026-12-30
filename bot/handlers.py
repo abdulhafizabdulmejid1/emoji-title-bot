@@ -115,7 +115,7 @@ from .telegram_packs import (
 )
 
 logger = logging.getLogger(__name__)
-_preview_seq: dict[int, int] = {}
+_preview_seq: dict[Any, int] = {}
 _limiter = RateLimiter(max_users=1000)
 
 
@@ -308,15 +308,16 @@ async def _send_or_update_preview(
     *,
     caption_override: str | None = None,
     reply_markup_override=None,
-) -> None:
+) -> Message | None:
     caption = caption_override if caption_override is not None else _format_preview_caption(lang, opts, 1)
     kb = reply_markup_override if reply_markup_override is not None else studio_kb(lang, opts, renderer.video_available)
     if len(_preview_seq) > 1000:
         _preview_seq.clear()
+    seq_key = (uid, target_message.message_id) if (uid is not None and edit_existing) else uid
     my_seq = 0
-    if uid is not None:
-        my_seq = _preview_seq.get(uid, 0) + 1
-        _preview_seq[uid] = my_seq
+    if seq_key is not None:
+        my_seq = _preview_seq.get(seq_key, 0) + 1
+        _preview_seq[seq_key] = my_seq
 
     # Step 1: check edit capability (skip wasted loader upload on fast text-studio taps!)
     can_edit = edit_existing and bool(target_message.photo or target_message.animation or target_message.document)
@@ -324,8 +325,8 @@ async def _send_or_update_preview(
     # Step 2 (fast!): render silent auto-playing MP4 (or GIF fallback) guarded by render_semaphore (OOM safe!)
     async with _limiter.render_semaphore:
         res: RenderResult = await asyncio.to_thread(renderer.render_preview, opts)
-    if uid is not None and _preview_seq.get(uid) != my_seq:
-        return  # Newer tap arrived — skip stale frame!
+    if seq_key is not None and _preview_seq.get(seq_key) != my_seq:
+        return None  # Newer tap arrived — skip stale frame!
 
     pm = res.preview_media
     filename = pm.filename if pm is not None else ("preview.gif" if res.preview_is_gif else "preview.png")
@@ -345,7 +346,7 @@ async def _send_or_update_preview(
                 else InputMediaPhoto(media=media_file, caption=caption)
             )
             await target_message.edit_media(media=media, reply_markup=kb)
-            return
+            return target_message
         except TelegramBadRequest as exc:
             logger.warning("edit_media fallback: %s", exc)
             try:
@@ -354,7 +355,7 @@ async def _send_or_update_preview(
                 pass
 
     if res.preview_is_gif:
-        await target_message.answer_animation(
+        return await target_message.answer_animation(
             media_file,
             caption=caption,
             reply_markup=kb,
@@ -362,8 +363,7 @@ async def _send_or_update_preview(
             height=pm.height if pm else None,
             duration=pm.duration if pm else None,
         )
-    else:
-        await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
+    return await target_message.answer_photo(media_file, caption=caption, reply_markup=kb)
 
 
 _img_decode_semaphore = asyncio.Semaphore(1)
@@ -1074,7 +1074,7 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -1099,7 +1099,8 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -1114,9 +1115,11 @@ def build_router(
             lines=1,
             template_fx="",
         )
-        await db.save_draft(uid, updated, sync=True)
+        await db.save_draft(uid, updated, sync=True, msg_id=mid)
         await callback.answer("🔄 Reset!")
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+        sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+        if sent and sent.message_id != mid:
+            await db.save_draft(uid, updated, msg_id=sent.message_id)
 
     @router.callback_query(F.data.startswith("tpl:"))
     async def cb_template_pick(callback: CallbackQuery) -> None:
@@ -1142,16 +1145,17 @@ def build_router(
             return
         await callback.answer(f"{tpl.emoji} {tpl.label_for(prefs.lang)}")
         opts = tpl.to_options(prefs.lang)
-        # Flush synchronously to Supabase so editing right away (or after restart) never reverts to an older template!
+        # Send preview first so we bind THIS exact message_id -> opts (never overwritten by other templates!)
+        sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
+        mid = sent.message_id if sent else None
         try:
-            await db.save_draft(uid, opts, sync=True)
+            await db.save_draft(uid, opts, sync=True, msg_id=mid)
         except Exception as exc:
             logger.warning("Failed to save template draft for %d: %s", uid, exc)
             await callback.message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
             return
-        # Keep edit_text active so typing any word right away updates THIS template (keeps its FX)!
-        await db.set_pending_action(uid, "edit_text")
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
+        # Keep edit_text bound to THIS exact template message!
+        await db.set_pending_action(uid, f"edit_text:{mid}" if mid is not None else "edit_text")
 
     _COUNTRY_CHOICES: tuple[tuple[str, str], ...] = (
         ("ET", "🇪🇹 Ethiopia"), ("SA", "🇸🇦 Saudi"), ("AE", "🇦🇪 UAE"), ("EG", "🇪🇬 Egypt"),
@@ -1708,25 +1712,27 @@ def build_router(
             await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
             return
 
-        if pending == "hex":
+        if pending and (pending == "hex" or pending.startswith("hex:")):
             parsed = parse_custom_color(raw)
             if not parsed:
                 await message.answer(tr(prefs.lang, "invalid_hex"), reply_markup=cancel_kb(prefs.lang))
                 return
-            draft = await db.get_draft(uid)
+            t_mid = int(pending.split(":", 1)[1]) if ":" in pending and pending.split(":", 1)[1].isdigit() else None
+            draft = await db.get_draft(uid, msg_id=t_mid)
             if not draft:
                 await db.set_pending_action(uid, None)
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "color": parsed.key})
+            sent = await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
+            new_mid = sent.message_id if sent else t_mid
             try:
-                await db.save_draft(uid, updated, sync=True)
+                await db.save_draft(uid, updated, sync=True, msg_id=new_mid)
             except Exception as exc:
                 logger.warning("Failed to save updated draft for %d: %s", uid, exc)
                 await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
                 return
             await db.set_pending_action(uid, None)
-            await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
         if pending and pending.startswith("img_caption:"):
@@ -1754,14 +1760,15 @@ def build_router(
                 await _run_import_pack(message, bot, db, uid, prefs.lang, names[0], bot_username)
             return
 
-        if pending == "edit_text":
+        if pending and (pending == "edit_text" or pending.startswith("edit_text:")):
             if not is_text_allowed(raw):
                 await message.answer(tr(prefs.lang, "moderation_blocked"), reply_markup=cancel_kb(prefs.lang))
                 return
             if len(raw) > settings.max_text_len:
                 await message.answer(tr(prefs.lang, "text_too_long", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
                 return
-            draft = await db.get_draft(uid)
+            t_mid = int(pending.split(":", 1)[1]) if ":" in pending and pending.split(":", 1)[1].isdigit() else None
+            draft = await db.get_draft(uid, msg_id=t_mid)
             if not draft:
                 await db.set_pending_action(uid, None)
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=reply_menu_kb(prefs.lang))
@@ -1774,15 +1781,19 @@ def build_router(
                     "lines": 2 if ("\n" in raw or "|" in raw) else 1,
                 }
             )
+            sent = await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
+            new_mid = sent.message_id if sent else t_mid
             try:
-                await db.save_draft(uid, updated, sync=True)
+                await db.save_draft(uid, updated, sync=True, msg_id=new_mid)
             except Exception as exc:
                 logger.warning("Failed to save updated draft for %d: %s", uid, exc)
                 await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
                 return
             # Stay ready for quick re-edits if user is customizing a template!
-            await db.set_pending_action(uid, "edit_text" if updated.template_fx else None)
-            await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
+            await db.set_pending_action(
+                uid,
+                (f"edit_text:{new_mid}" if new_mid is not None else "edit_text") if updated.template_fx else None,
+            )
             return
 
         if pending and pending.startswith("rename:"):
@@ -1821,24 +1832,26 @@ def build_router(
             await send_with_effect(message, ok_msg, effect_id=EFFECT_CONFETTI, reply_markup=pack_detail_kb(prefs.lang, pack))
             return
 
-        if pending == "title":
+        if pending and (pending == "title" or pending.startswith("title:")):
             if not is_text_allowed(raw):
                 await message.answer(tr(prefs.lang, "moderation_blocked"))
                 return
-            draft = await db.get_draft(uid)
+            t_mid = int(pending.split(":", 1)[1]) if ":" in pending and pending.split(":", 1)[1].isdigit() else None
+            draft = await db.get_draft(uid, msg_id=t_mid)
             if not draft:
                 await db.set_pending_action(uid, None)
                 await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
                 return
             updated = RenderOptions(**{**draft.__dict__, "pack_title": raw[:50], "append_pack_name": ""})
+            sent = await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
+            new_mid = sent.message_id if sent else t_mid
             try:
-                await db.save_draft(uid, updated, sync=True)
+                await db.save_draft(uid, updated, sync=True, msg_id=new_mid)
             except Exception as exc:
                 logger.warning("Failed to save updated draft for %d: %s", uid, exc)
                 await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
                 return
             await db.set_pending_action(uid, None)
-            await _send_or_update_preview(message, renderer, prefs.lang, updated, edit_existing=False)
             return
 
         if not is_text_allowed(raw):
@@ -1889,8 +1902,8 @@ def build_router(
             animation=use_anim,
             lines=lines_mode,
         )
-        await db.save_draft(uid, opts)
-        await _send_or_update_preview(message, renderer, prefs.lang, opts, edit_existing=False)
+        sent = await _send_or_update_preview(message, renderer, prefs.lang, opts, edit_existing=False)
+        await db.save_draft(uid, opts, msg_id=sent.message_id if sent else None)
 
     # ---------- Image-to-Sticker Studio callbacks ----------
     @router.callback_query(F.data.startswith("ist:"))
@@ -2379,7 +2392,7 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -2413,7 +2426,8 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -2446,8 +2460,10 @@ def build_router(
 
         updated = RenderOptions(**d)
         await callback.answer()
-        await db.save_draft(uid, updated)
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+        await db.save_draft(uid, updated, msg_id=mid)
+        sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+        if sent and sent.message_id != mid:
+            await db.save_draft(uid, updated, msg_id=sent.message_id)
 
     @router.callback_query(F.data.startswith("set:"))
     async def cb_set(callback: CallbackQuery) -> None:
@@ -2455,7 +2471,8 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -2515,7 +2532,7 @@ def build_router(
                 d["append_pack_name"] = pack.short_name if pack else ""
 
         updated = RenderOptions(**d)
-        await db.save_draft(uid, updated)
+        await db.save_draft(uid, updated, msg_id=mid)
         await callback.answer("✓")
 
         # Keep the current picker open so users can preview & compare options right in place!
@@ -2550,7 +2567,7 @@ def build_router(
             keep_cap = tr(lang, "pick_append")
             keep_kb = append_picker_kb(lang, packs, updated.append_pack_name)
 
-        await _send_or_update_preview(
+        sent = await _send_or_update_preview(
             callback.message,
             renderer,
             lang,
@@ -2560,6 +2577,8 @@ def build_router(
             caption_override=keep_cap,
             reply_markup_override=keep_kb,
         )
+        if sent and sent.message_id != mid:
+            await db.save_draft(uid, updated, msg_id=sent.message_id)
 
     @router.callback_query(F.data.startswith("tog:"))
     async def cb_toggle(callback: CallbackQuery) -> None:
@@ -2567,7 +2586,8 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -2588,9 +2608,11 @@ def build_router(
             d["unique_letters"] = not draft.unique_letters
 
         updated = RenderOptions(**d)
-        await db.save_draft(uid, updated)
+        await db.save_draft(uid, updated, msg_id=mid)
         await callback.answer("✓")
-        await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+        sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, updated, edit_existing=True, uid=uid)
+        if sent and sent.message_id != mid:
+            await db.save_draft(uid, updated, msg_id=sent.message_id)
 
     @router.callback_query(F.data.startswith("ask:"))
     async def cb_ask(callback: CallbackQuery) -> None:
@@ -2598,16 +2620,17 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
         what = callback.data.split(":", 1)[1]
         await callback.answer()
         if what == "hex":
-            await db.set_pending_action(uid, "hex")
+            await db.set_pending_action(uid, f"hex:{mid}")
             await send_alt_effect(callback.message, tr(prefs.lang, "ask_hex"), reply_markup=cancel_kb(prefs.lang))
         elif what == "text":
-            await db.set_pending_action(uid, "edit_text")
+            await db.set_pending_action(uid, f"edit_text:{mid}")
             await send_alt_effect(callback.message, tr(prefs.lang, "ask_edit_text", max_len=settings.max_text_len), reply_markup=cancel_kb(prefs.lang))
         elif what == "title":
-            await db.set_pending_action(uid, "title")
+            await db.set_pending_action(uid, f"title:{mid}")
             await send_alt_effect(callback.message, tr(prefs.lang, "ask_pack_title"), reply_markup=cancel_kb(prefs.lang))
 
     @router.callback_query(F.data == "act:studio")
@@ -2616,7 +2639,7 @@ def build_router(
             return
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
-        draft = await db.get_draft(uid)
+        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
         if not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
@@ -2673,7 +2696,7 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
-        draft = await db.get_draft(uid)
+        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
         if not draft:
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return
@@ -2915,7 +2938,7 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         lang = prefs.lang
-        draft = await db.get_draft(uid)
+        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
         if not draft:
             await callback.answer(tr(lang, "no_active_draft"), show_alert=True)
             return

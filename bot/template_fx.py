@@ -223,22 +223,192 @@ def apply_template_fx_pillow(canvas: Image.Image, fx: str, palette: ColorPalette
         _spark(d, w - 38 * sc, h - 52 * sc, 12 * sc, (*glow, 225))
 
     elif fx == "diamond_crest":
-        # Top faceted diamond gem + crisp symmetric corner notches
-        cx, cy, s = w * 0.5, 36 * sc, 20 * sc
-        d.polygon([(cx, cy - s), (cx + s * 1.15, cy), (cx, cy + s), (cx - s * 1.15, cy)], fill=(*hi, 250), outline=(*bg2, 240), width=max(1, int(2.5 * sc)))
-        d.polygon([(cx, cy - s * 0.55), (cx + s * 0.62, cy), (cx, cy + s * 0.55), (cx - s * 0.62, cy)], fill=(255, 255, 255, 245))
-        _brackets(d, 16 * sc, 48 * sc, w - 16 * sc, h - 46 * sc, 26 * sc, max(2, int(4 * sc)), (*hi, 230))
+        # Top faceted diamond gem + platinum corner locks + diagonal crystal rays
+        cx, cy, s = w * 0.5, 36 * sc, 21 * sc
+        d.line([(cx - 48 * sc, cy + 4 * sc), (cx - 110 * sc, cy + 4 * sc)], fill=(*hi, 190), width=max(2, int(3 * sc)))
+        d.line([(cx + 48 * sc, cy + 4 * sc), (cx + 110 * sc, cy + 4 * sc)], fill=(*hi, 190), width=max(2, int(3 * sc)))
+        d.polygon([(cx, cy - s), (cx + s * 1.25, cy), (cx, cy + s), (cx - s * 1.25, cy)], fill=(*hi, 250), outline=(*bg2, 240), width=max(1, int(2.5 * sc)))
+        d.polygon([(cx, cy - s * 0.55), (cx + s * 0.65, cy), (cx, cy + s * 0.55), (cx - s * 0.65, cy)], fill=(255, 255, 255, 248))
+        _brackets(d, 16 * sc, 48 * sc, w - 16 * sc, h - 46 * sc, 28 * sc, max(2, int(4.5 * sc)), (*hi, 235))
+        _spark(d, 38 * sc, h - 54 * sc, 13 * sc, (255, 255, 255, 235))
+        _spark(d, w - 38 * sc, 54 * sc, 13 * sc, (*hi, 235))
 
     elif fx == "verified_seal":
-        # Crisp verified checkmark badge seal on top-right corner
-        sx, sy, sr = w - 42 * sc, 48 * sc, 25 * sc
-        d.ellipse((sx - sr - 4 * sc, sy - sr - 4 * sc, sx + sr + 4 * sc, sy + sr + 4 * sc), fill=(255, 255, 255, 245))
-        d.ellipse((sx - sr, sy - sr, sx + sr, sy + sr), fill=(37, 150, 255, 255))
-        lw = max(3, int(6 * sc))
+        # Clean modern social badge: ONLY a crisp sky-blue verified checkmark circle pinned top-right!
+        sx, sy, sr = w - 40 * sc, 50 * sc, 28 * sc
+        d.ellipse((sx - sr - 5 * sc, sy - sr - 5 * sc, sx + sr + 5 * sc, sy + sr + 5 * sc), fill=(255, 255, 255, 255))
+        d.ellipse((sx - sr, sy - sr, sx + sr, sy + sr), fill=(29, 155, 240, 255))
+        lw = max(3, int(6.5 * sc))
         d.line([(sx - sr * 0.44, sy + sr * 0.04), (sx - sr * 0.12, sy + sr * 0.36), (sx + sr * 0.48, sy - sr * 0.30)], fill=(255, 255, 255, 255), width=lw, joint="curve")
-        _spark(d, 36 * sc, 54 * sc, 15 * sc, (*hi, 245))
-        _spark(d, 48 * sc, h - 54 * sc, 11 * sc, (*glow, 225))
-        _brackets(d, 12 * sc, 40 * sc, w - 12 * sc, h - 40 * sc, 22 * sc, max(2, int(3.5 * sc)), (*hi, 215))
+
+    elif fx == "official_crest":
+        # Prestigious institutional seal: ornate golden laurel wreath wings tucked cleanly inside sides + royal top star!
+        cy = h * 0.5
+        for side in (-1, 1):
+            bx = w * 0.5 + side * (w * 0.5 - 56 * sc)
+            for k in range(-2, 3):
+                ly = cy + k * 21 * sc
+                ang_x = bx - side * (abs(k) * 5 * sc)
+                leaf = [
+                    (ang_x, ly - 10 * sc),
+                    (ang_x + side * 15 * sc, ly - 2 * sc),
+                    (ang_x + side * 4 * sc, ly + 10 * sc),
+                    (ang_x - side * 10 * sc, ly + 2 * sc),
+                ]
+                d.polygon(leaf, fill=(*gold, 255), outline=(*gold_edge, 230), width=max(1, int(2 * sc)))
+        _spark(d, w * 0.5, 36 * sc, 22 * sc, (*gold, 255))
+        d.line([(w * 0.5 - 98 * sc, 36 * sc), (w * 0.5 - 30 * sc, 36 * sc)], fill=(*gold, 240), width=max(2, int(4 * sc)))
+        d.line([(w * 0.5 + 30 * sc, 36 * sc), (w * 0.5 + 98 * sc, 36 * sc)], fill=(*gold, 240), width=max(2, int(4 * sc)))
+        d.line([(w * 0.5 - 78 * sc, h - 42 * sc), (w * 0.5 + 78 * sc, h - 42 * sc)], fill=(*gold, 225), width=max(2, int(3.5 * sc)))
+
+    elif fx == "breaking_bars":
+        # TV Newsroom lower-third: bold slanted alert hazard stripes + amber ticker bars top & bottom
+        amber = (255, 196, 0, 245)
+        bar_h = 10 * sc
+        d.rounded_rectangle((18 * sc, 38 * sc, w - 18 * sc, 38 * sc + bar_h), radius=int(4 * sc), fill=amber)
+        d.rounded_rectangle((18 * sc, h - 38 * sc - bar_h, w - 18 * sc, h - 38 * sc), radius=int(4 * sc), fill=amber)
+        for sx in (26 * sc, 48 * sc, w - 70 * sc, w - 48 * sc):
+            d.polygon(
+                [(sx, 54 * sc), (sx + 14 * sc, 54 * sc), (sx + 2 * sc, h - 54 * sc), (sx - 12 * sc, h - 54 * sc)],
+                fill=(255, 255, 255, 85),
+            )
+        _spark(d, 40 * sc, 38 * sc + bar_h * 0.5, 11 * sc, (255, 255, 255, 250))
+        _spark(d, w - 40 * sc, h - 38 * sc - bar_h * 0.5, 11 * sc, (255, 255, 255, 250))
+
+    elif fx == "welcome_sparkles":
+        # Warm dreamy greeting: sweeping ribbon smile-arc beneath + floating pastel hearts/stars
+        pink_hi = (255, 182, 224, 245)
+        lw = max(2, int(4.5 * sc))
+        arc_w = min(w * 0.56, 260 * sc)
+        d.arc((w * 0.5 - arc_w * 0.5, h - 78 * sc, w * 0.5 + arc_w * 0.5, h - 30 * sc), start=15, end=165, fill=(255, 255, 255, 235), width=lw)
+        # Mini cute heart top-left
+        hx, hy, hs = 46 * sc, 56 * sc, 11 * sc
+        d.ellipse((hx - hs, hy - hs * 0.8, hx + hs * 0.1, hy + hs * 0.3), fill=pink_hi)
+        d.ellipse((hx - hs * 0.1, hy - hs * 0.8, hx + hs, hy + hs * 0.3), fill=pink_hi)
+        d.polygon([(hx - hs * 0.96, hy), (hx + hs * 0.96, hy), (hx, hy + hs * 1.15)], fill=pink_hi)
+        _spark(d, w - 44 * sc, 56 * sc, 18 * sc, (255, 255, 255, 248))
+        _spark(d, w - 68 * sc, 72 * sc, 10 * sc, pink_hi)
+        _spark(d, 56 * sc, h - 56 * sc, 13 * sc, (*gold, 235))
+        _spark(d, w * 0.5, 34 * sc, 14 * sc, (255, 255, 255, 240))
+
+    elif fx == "drop_splash":
+        # Fashion/Sneaker Drop: triple speed chevrons `»` on both sides + crisp top teardrop gem
+        lw = max(3, int(5.5 * sc))
+        cy = h * 0.5
+        for ox in (32 * sc, 50 * sc):
+            d.line([(ox - 8 * sc, cy - 22 * sc), (ox + 6 * sc, cy), (ox - 8 * sc, cy + 22 * sc)], fill=(*hi, 235), width=lw, joint="curve")
+        for ox in (w - 32 * sc, w - 50 * sc):
+            d.line([(ox + 8 * sc, cy - 22 * sc), (ox - 6 * sc, cy), (ox + 8 * sc, cy + 22 * sc)], fill=(*hi, 235), width=lw, joint="curve")
+        # Droplet crest on top
+        dx, dy, ds = w * 0.5, 34 * sc, 15 * sc
+        d.polygon([(dx, dy - ds * 1.25), (dx + ds * 0.9, dy + ds * 0.2), (dx, dy + ds * 0.95), (dx - ds * 0.9, dy + ds * 0.2)], fill=(125, 211, 252, 250))
+        d.ellipse((dx - ds * 0.65, dy - ds * 0.1, dx + ds * 0.65, dy + ds * 1.1), fill=(125, 211, 252, 250))
+        d.ellipse((dx - ds * 0.25, dy + ds * 0.25, dx + ds * 0.1, dy + ds * 0.6), fill=(255, 255, 255, 240))
+
+    elif fx == "update_sync":
+        # Tech changelog badge: circular refresh arcs cleanly inset on left + glowing status dots `•••` on right
+        cx, cy, r = 58 * sc, h * 0.5, 22 * sc
+        lw = max(3, int(6 * sc))
+        d.arc((cx - r, cy - r, cx + r, cy + r), start=-150, end=-20, fill=(255, 255, 255, 255), width=lw)
+        d.arc((cx - r, cy - r, cx + r, cy + r), start=30, end=160, fill=(*hi, 255), width=lw)
+        d.polygon([(cx + r * 0.92, cy - r * 0.28), (cx + r * 0.45, cy - r * 0.6), (cx + r * 1.15, cy - r * 0.72)], fill=(255, 255, 255, 255))
+        d.polygon([(cx - r * 0.92, cy + r * 0.28), (cx - r * 0.45, cy + r * 0.6), (cx - r * 1.15, cy + r * 0.72)], fill=(*hi, 255))
+        # Terminal status pills on right
+        for i in range(3):
+            dr = (8.0 - i * 1.2) * sc
+            px = w - 42 * sc - i * 20 * sc
+            d.ellipse((px - dr, cy - dr, px + dr, cy + dr), fill=(255, 255, 255, 250 - i * 40))
+
+    elif fx == "soon_clock":
+        # Teaser Countdown: glowing hourglass centered on top crest + twin stars + dotted progress bar along bottom
+        hx, hy, hs = w * 0.5, 34 * sc, 21 * sc
+        d.polygon([(hx - hs * 0.85, hy - hs * 0.9), (hx + hs * 0.85, hy - hs * 0.9), (hx, hy)], fill=(255, 255, 255, 245))
+        d.polygon([(hx - hs * 0.85, hy + hs * 0.9), (hx + hs * 0.85, hy + hs * 0.9), (hx, hy)], fill=(*gold, 255))
+        lw = max(2, int(4.5 * sc))
+        d.line([(hx - hs, hy - hs * 0.9), (hx + hs, hy - hs * 0.9)], fill=(255, 255, 255, 255), width=lw)
+        d.line([(hx - hs, hy + hs * 0.9), (hx + hs, hy + hs * 0.9)], fill=(*gold, 255), width=lw)
+        _spark(d, hx - 58 * sc, hy + 4 * sc, 12 * sc, (*hi, 235))
+        _spark(d, hx + 58 * sc, hy + 4 * sc, 12 * sc, (*gold, 235))
+        # Rising countdown dots along bottom edge
+        n_dots = 9
+        for i in range(n_dots):
+            px = w * 0.18 + i * ((w * 0.64) / (n_dots - 1))
+            r_d = (5.5 + (2.0 if i < 5 else 0.0)) * sc
+            col = (*gold, 255) if i < 5 else (255, 255, 255, 140)
+            d.ellipse((px - r_d, h - 42 * sc - r_d, px + r_d, h - 42 * sc + r_d), fill=col)
+
+    elif fx == "hot_flame":
+        # Blazing HOT DEAL: bold layered red/orange/yellow flames rising on BOTH sides + warm gold sparks!
+        def _draw_flame(fx_c: float, fy_b: float, s_f: float, flip: int = 1) -> None:
+            outer = [
+                (fx_c, fy_b),
+                (fx_c - 26 * s_f * flip, fy_b - 22 * s_f),
+                (fx_c - 22 * s_f * flip, fy_b - 62 * s_f),
+                (fx_c - 6 * s_f * flip, fy_b - 44 * s_f),
+                (fx_c + 5 * s_f * flip, fy_b - 94 * s_f),
+                (fx_c + 24 * s_f * flip, fy_b - 52 * s_f),
+                (fx_c + 30 * s_f * flip, fy_b - 18 * s_f),
+            ]
+            inner = [
+                (fx_c, fy_b - 5 * s_f),
+                (fx_c - 13 * s_f * flip, fy_b - 20 * s_f),
+                (fx_c - 6 * s_f * flip, fy_b - 40 * s_f),
+                (fx_c + 4 * s_f * flip, fy_b - 62 * s_f),
+                (fx_c + 14 * s_f * flip, fy_b - 26 * s_f),
+            ]
+            d.polygon(outer, fill=(255, 69, 0, 255))
+            d.polygon(inner, fill=(255, 224, 24, 255))
+
+        _draw_flame(52 * sc, h - 40 * sc, 1.38 * sc, flip=1)
+        _draw_flame(w - 52 * sc, h - 40 * sc, 1.38 * sc, flip=-1)
+        # Golden ember rim & flying sparks
+        d.line([(62 * sc, 42 * sc), (w - 62 * sc, 42 * sc)], fill=(255, 214, 10, 245), width=max(2, int(4.5 * sc)))
+        _spark(d, w * 0.5, 34 * sc, 19 * sc, (255, 230, 80, 255))
+        _spark(d, 86 * sc, 54 * sc, 13 * sc, (255, 240, 140, 245))
+        _spark(d, w - 86 * sc, 54 * sc, 13 * sc, (255, 240, 140, 245))
+
+    elif fx == "join_arrow":
+        # Telegram Invite CTA: sleek paper-plane icon on left + bold forward double chevrons on right
+        px, py, ps = 48 * sc, h * 0.5, 26 * sc
+        d.polygon(
+            [(px - ps, py - ps * 0.1), (px + ps, py - ps * 0.78), (px + ps * 0.42, py + ps * 0.82), (px - ps * 0.08, py + ps * 0.22)],
+            fill=(255, 255, 255, 250),
+        )
+        d.polygon(
+            [(px - ps * 0.08, py + ps * 0.22), (px + ps * 0.72, py - ps * 0.55), (px + ps * 0.08, py + ps * 0.38)],
+            fill=(*bg1, 200),
+        )
+        lw = max(3, int(6 * sc))
+        for ox in (w - 52 * sc, w - 34 * sc):
+            d.line([(ox - 9 * sc, py - 18 * sc), (ox + 7 * sc, py), (ox - 9 * sc, py + 18 * sc)], fill=(255, 255, 255, 240), width=lw, joint="curve")
+
+    elif fx == "best_trophy":
+        # #1 Champion Gold Medal: gleaming gold seal with star & crisp red ribbons + victory rays
+        mx, my, mr = 64 * sc, h * 0.5 - 6 * sc, 28 * sc
+        d.polygon([(mx - 12 * sc, my + 12 * sc), (mx - 22 * sc, my + 50 * sc), (mx - 4 * sc, my + 38 * sc)], fill=(220, 38, 38, 255))
+        d.polygon([(mx + 12 * sc, my + 12 * sc), (mx + 22 * sc, my + 50 * sc), (mx + 4 * sc, my + 38 * sc)], fill=(220, 38, 38, 255))
+        d.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=(*gold, 255), outline=(*gold_edge, 255), width=max(2, int(4.5 * sc)))
+        _spark(d, mx, my, 16 * sc, (255, 255, 255, 255))
+        _spark(d, w - 48 * sc, 52 * sc, 20 * sc, (*gold, 255))
+        _spark(d, w - 48 * sc, h - 52 * sc, 15 * sc, (255, 255, 255, 245))
+
+    elif fx == "urgent_alert":
+        # Emergency Alert Siren: diagonal yellow/black hazard stripes top & bottom + warning triangle `!`
+        yel = (255, 214, 10, 255)
+        blk = (20, 20, 20, 240)
+        sh = 14 * sc
+        for by in (34 * sc, h - 34 * sc - sh):
+            d.rectangle((14 * sc, by, w - 14 * sc, by + sh), fill=yel)
+            step = 26 * sc
+            sx = 14 * sc
+            while sx < w - 14 * sc:
+                d.polygon([(sx, by + sh), (sx + 10 * sc, by), (sx + 20 * sc, by), (sx + 10 * sc, by + sh)], fill=blk)
+                sx += step
+        # Warning triangle `!` on left
+        tx, ty, ts = 46 * sc, h * 0.5, 28 * sc
+        d.polygon([(tx, ty - ts), (tx + ts, ty + ts * 0.8), (tx - ts, ty + ts * 0.8)], fill=yel, outline=blk, width=max(2, int(3.5 * sc)))
+        d.line([(tx, ty - ts * 0.35), (tx, ty + ts * 0.25)], fill=blk, width=max(3, int(6 * sc)))
+        d.ellipse((tx - 4 * sc, ty + ts * 0.42 - 4 * sc, tx + 4 * sc, ty + ts * 0.42 + 4 * sc), fill=blk)
 
     elif fx == "pro_circuit":
         # High-tech chamfer corners + node dots + glowing side ticks
@@ -453,4 +623,70 @@ def build_tgs_fx_layers(
         for i, pos in enumerate(([-188, -134], [188, -134], [-188, 134], [188, 134])):
             layers.append(_circle_layer(ind, f"nd{i}", pos, 18, glow, p_ks, s_ks, r_ks, o_ks, op))
             ind += 1
+    elif fx == "hot_flame":
+        fl1 = [[-196, 124], [-216, 86], [-210, 42], [-192, 62], [-178, 12], [-164, 58], [-156, 98]]
+        fl2 = [[196, 124], [216, 86], [210, 42], [192, 62], [178, 12], [164, 58], [156, 98]]
+        layers.append(_poly_layer(ind, "fl_l", fl1, (255, 214, 10), p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=(255, 69, 0), stroke_w=8))
+        ind += 1
+        layers.append(_poly_layer(ind, "fl_r", fl2, (255, 214, 10), p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=(255, 69, 0), stroke_w=8))
+        ind += 1
+        layers.append(_poly_layer(ind, "fl_sp", _star_pts(0, -148, 22), (255, 230, 80), p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "official_crest":
+        for side in (-1, 1):
+            for k in (-1, 0, 1):
+                lx = side * (196 - abs(k) * 8)
+                ly = k * 34
+                lf = [[lx, ly - 16], [lx + side * 20, ly - 4], [lx + side * 6, ly + 16], [lx - side * 12, ly + 4]]
+                layers.append(_poly_layer(ind, f"lr{side}_{k}", lf, gold, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold_edge, stroke_w=3))
+                ind += 1
+        layers.append(_poly_layer(ind, "off_st", _star_pts(0, -152, 26), gold, p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "breaking_bars":
+        layers.append(_poly_layer(ind, "bk_t", [[-205, -138], [205, -138], [205, -120], [-205, -120]], (255, 196, 0), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "bk_b", [[-205, 120], [205, 120], [205, 138], [-205, 138]], (255, 196, 0), p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "welcome_sparkles":
+        layers.append(_poly_layer(ind, "wk_st1", _star_pts(0, -150, 22), (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "wk_st2", _star_pts(-166, -122, 20), (255, 182, 224), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "wk_st3", _star_pts(166, -122, 24), (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "drop_splash":
+        dr = [[0, -172], [22, -134], [0, -118], [-22, -134]]
+        layers.append(_poly_layer(ind, "dr_gem", dr, (125, 211, 252), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "dr_cl", [[-194, -26], [-174, 0], [-194, 26], [-182, 0]], hi, p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "dr_cr", [[194, -26], [174, 0], [194, 26], [182, 0]], hi, p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "update_sync":
+        layers.append(_circle_layer(ind, "up_c", [-184, 0], 42, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        for i in range(3):
+            layers.append(_circle_layer(ind, f"up_d{i}", [160 + i * 22, 0], 12, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+    elif fx == "soon_clock":
+        layers.append(_poly_layer(ind, "sn_t", [[-20, -172], [20, -172], [0, -148]], (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "sn_b", [[-20, -124], [20, -124], [0, -148]], gold, p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        for i in range(5):
+            layers.append(_circle_layer(ind, f"sn_d{i}", [-80 + i * 40, 128], 14, gold if i < 3 else (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+    elif fx == "join_arrow":
+        pp = [[-206, -4], [-156, -28], [-170, 26], [-184, 8]]
+        layers.append(_poly_layer(ind, "jn_pp", pp, (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "jn_ar", [[168, -22], [190, 0], [168, 22], [178, 0]], (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "best_trophy":
+        layers.append(_poly_layer(ind, "bs_st", _star_pts(-184, 0, 20), (255, 255, 255), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_circle_layer(ind, "bs_md", [-184, 0], 54, gold, p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "bs_sp", _star_pts(182, -124, 24), gold, p_ks, s_ks, r_ks, o_ks, op))
+    elif fx == "urgent_alert":
+        tri = [[-184, -38], [-152, 24], [-216, 24]]
+        layers.append(_poly_layer(ind, "ur_tri", tri, (255, 214, 10), p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=(20, 20, 20), stroke_w=5))
+        ind += 1
+        layers.append(_poly_layer(ind, "ur_t", [[-205, -140], [205, -140], [205, -120], [-205, -120]], (255, 214, 10), p_ks, s_ks, r_ks, o_ks, op))
+        ind += 1
+        layers.append(_poly_layer(ind, "ur_b", [[-205, 120], [205, 120], [205, 140], [-205, 140]], (255, 214, 10), p_ks, s_ks, r_ks, o_ks, op))
     return layers
