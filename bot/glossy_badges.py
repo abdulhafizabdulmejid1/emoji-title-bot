@@ -15,7 +15,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from .bidi_text import shape_for_render
 from .fonts import FontManager
-from .renderer import RenderedEmoji, _draw_runs_mask, _fit_font_size, _measure_line_bounds
+from .renderer import RenderedEmoji
+from .text_engine import TextStyleSpec, render_styled_text_layer, split_balanced_lines
 
 ASSETS_ROOT = Path(__file__).resolve().parent.parent / "assets"
 FREE_DIR = ASSETS_ROOT / "glossy_badges"
@@ -151,70 +152,12 @@ def load_badge_rgba(bid_or_key: str) -> Image.Image:
     return Image.open(meta.image_path).convert("RGBA")
 
 
-def _is_upright_script(text: str) -> bool:
-    for ch in text:
-        cp = ord(ch)
-        # Ethiopic, Arabic/Persian, Devanagari, CJK keep upright strokes for crisp legibility
-        if (
-            0x1200 <= cp <= 0x137F
-            or 0x0600 <= cp <= 0x06FF
-            or 0x0750 <= cp <= 0x077F
-            or 0x0900 <= cp <= 0x097F
-            or 0x4E00 <= cp <= 0x9FFF
-        ):
-            return True
-    return False
-
-
 def _split_badge_lines(text: str, fonts: FontManager, font_key: str, box_w: float, box_h: float) -> list[str]:
-    clean = " ".join(text.replace("|", "\n").splitlines()).strip()
-    if "|" in text or "\n" in text:
-        parts = [p.strip() for p in text.replace("|", "\n").splitlines() if p.strip()]
-        if parts:
-            if len(parts) > 2:
-                return [parts[0], " ".join(parts[1:])]
-            return parts
-    if not clean:
-        return ["TEXT"]
-    single = [clean]
-    if " " not in clean:
-        return single
-    words = clean.split()
-    if len(words) < 2:
-        return single
-    # Compare 1-line vs balanced 2-line fit; prefer 2 lines if text fits noticeably larger!
-    sz1 = _fit_font_size(fonts, single, font_key, box_w, box_h, line_gap_ratio=0.10)
-    best_split = single
-    best_sz = sz1
-    for cut in range(1, len(words)):
-        pair = [" ".join(words[:cut]), " ".join(words[cut:])]
-        sz2 = _fit_font_size(fonts, pair, font_key, box_w, box_h, line_gap_ratio=0.10)
-        if sz2 > best_sz * 1.18:
-            best_sz = sz2
-            best_split = pair
-    return best_split
-
-
-def _make_vgrad_rgba(w: int, h: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int]) -> Image.Image:
-    grad = Image.new("RGBA", (w, h))
-    px = []
-    for y in range(h):
-        t = y / max(1, h - 1)
-        # Slight glossy top-heavy curve
-        t_s = t * t * (3.0 - 2.0 * t)
-        r = int(round(top_rgb[0] + (bot_rgb[0] - top_rgb[0]) * t_s))
-        g = int(round(top_rgb[1] + (bot_rgb[1] - top_rgb[1]) * t_s))
-        b = int(round(top_rgb[2] + (bot_rgb[2] - top_rgb[2]) * t_s))
-        px.append((r, g, b, 255))
-    col = Image.new("RGBA", (1, h))
-    col.putdata(px)
-    return col.resize((w, h), Image.Resampling.NEAREST)
+    return split_balanced_lines(text, fonts, font_key, box_w, box_h, max_lines=2, line_gap_ratio=0.10)
 
 
 def render_custom_badge_rgba(bid_or_key: str, text: str, fonts: FontManager) -> Image.Image:
-    """Paint user's custom text directly onto the exact blank 3D glossy badge base."""
-    from .presets import default_font_for_text
-
+    """Paint user's custom text directly onto the exact blank 3D glossy badge base using the shared text_engine."""
     meta = resolve_badge(bid_or_key)
     if not meta:
         raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
@@ -223,10 +166,21 @@ def render_custom_badge_rgba(bid_or_key: str, text: str, fonts: FontManager) -> 
     zone = _get_zones().get(meta.bid) or {
         "box": [0.12, 0.27, 0.65, 0.78],
         "mode": "white",
+        "font_key": "impact",
+        "font_weight": "bold",
         "angle": 4.0,
-        "shear": 0.16,
+        "shear": 0.14,
+        "letter_spacing": 0.015,
+        "stroke_ratio": 0.032,
+        "shadow_alpha": 140,
+        "extrude_steps": 0,
+        "min_font_size": 10,
+        "max_font_size": 220,
+        "align": "center",
+        "safe_pad_x": 0.04,
+        "safe_pad_y": 0.06,
         "fill_top": [255, 255, 255],
-        "fill_bot": [222, 232, 246],
+        "fill_bot": [232, 238, 248],
         "shadow": [10, 14, 24],
     }
 
@@ -237,82 +191,39 @@ def render_custom_badge_rgba(bid_or_key: str, text: str, fonts: FontManager) -> 
     zw, zh = max(24, bx1 - bx0), max(18, by1 - by0)
 
     raw_text = (text or "").strip()[:40] or meta.label_en
-    upright = _is_upright_script(raw_text)
-    if not upright:
-        raw_text = raw_text.upper()
-    font_key = default_font_for_text(raw_text, "impact")
+    is_dark = zone.get("mode") == "dark"
+    spec = TextStyleSpec(
+        font_key=str(zone.get("font_key", "impact")),
+        font_weight=str(zone.get("font_weight", "bold")),
+        uppercase=False,  # Always preserve user's uppercase, lowercase & mixed-case text!
+        letter_spacing=float(zone.get("letter_spacing", 0.015)),
+        fill_top=tuple(int(c) for c in zone.get("fill_top", [255, 255, 255])),
+        fill_bot=tuple(int(c) for c in zone.get("fill_bot", [232, 238, 248])),
+        stroke_rgb=tuple(int(c) for c in zone.get("shadow", [10, 14, 24])),
+        stroke_ratio=float(zone.get("stroke_ratio", 0.0 if is_dark else 0.032)),
+        shadow_rgb=tuple(int(c) for c in zone.get("shadow", [10, 14, 24])),
+        shadow_alpha=int(zone.get("shadow_alpha", 0 if is_dark else 140)),
+        shadow_offset=(0.03, 0.055),
+        shadow_blur=0.05,
+        extrude_steps=int(zone.get("extrude_steps", 0)),
+        shear_x=float(zone.get("shear", 0.14)),
+        angle_deg=float(zone.get("angle", 4.0)),
+        align=str(zone.get("align", "center")),
+        min_font_size=int(zone.get("min_font_size", 10)),
+        max_font_size=int(zone.get("max_font_size", 220)),
+        line_gap_ratio=0.10,
+        safe_pad_x=float(zone.get("safe_pad_x", 0.04)),
+        safe_pad_y=float(zone.get("safe_pad_y", 0.06)),
+        gloss_highlight=not is_dark,
+        is_dark_text=is_dark,
+        max_lines=2,
+    )
 
-    # 3x supersampled text layer so strokes, bevels, and rotated edges are silky smooth
-    ss = 3
-    pad_ss = 22 * ss
-    cw, ch = zw * ss + pad_ss * 2, zh * ss + pad_ss * 2
-    inner_w = zw * ss * 0.90
-    inner_h = zh * ss * 0.84
-    raw_lines = _split_badge_lines(raw_text, fonts, font_key, inner_w, inner_h)
-    lines = [shape_for_render(ln) for ln in raw_lines]
-    font_size = _fit_font_size(fonts, lines, font_key, inner_w, inner_h, line_gap_ratio=0.10)
-    stroke_w = max(2, int(round(font_size * 0.085)))
-
-    face_mask = _draw_runs_mask((cw, ch), fonts, lines, font_key, font_size, stroke_width=0, line_gap_ratio=0.10)
-    outline_mask = _draw_runs_mask((cw, ch), fonts, lines, font_key, font_size, stroke_width=stroke_w, line_gap_ratio=0.10)
-
-    # Trim-free 3D shadow + outer dark outline + glossy vertical gradient face
-    layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-    sh_rgb = tuple(int(c) for c in zone.get("shadow", [10, 14, 24]))
-    is_dark_text = zone.get("mode") == "dark"
-
-    if is_dark_text:
-        # Bright yellow-white outer rim behind black letters on yellow badges (ALERT, FREE)
-        rim = Image.new("RGBA", (cw, ch), (255, 232, 110, 200))
-        rim_m = outline_mask.filter(ImageFilter.GaussianBlur(radius=1.5))
-        layer.paste(rim, (0, 0), rim_m)
-    else:
-        # Soft drop shadow + thick 3D dark extrusion offset down-right
-        drop_blur = outline_mask.filter(ImageFilter.GaussianBlur(radius=5.0))
-        drop_layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 165))
-        layer.paste(drop_layer, (4 * ss // 2, 7 * ss // 2), drop_blur)
-        ext_layer = Image.new("RGBA", (cw, ch), (*sh_rgb, 255))
-        for step in range(max(2, ss), 0, -1):
-            layer.paste(ext_layer, (step, step + 2), outline_mask)
-        # Crisp dark border around letters
-        border_layer = Image.new("RGBA", (cw, ch), (*sh_rgb, 245))
-        layer.paste(border_layer, (0, 0), outline_mask)
-
-    top_rgb = tuple(int(c) for c in zone.get("fill_top", [255, 255, 255]))
-    bot_rgb = tuple(int(c) for c in zone.get("fill_bot", [222, 232, 246]))
-    grad = _make_vgrad_rgba(cw, ch, top_rgb, bot_rgb)
-    # Add subtle crisp specular shine band along top 42% of the glyph height for white/gold text
-    if not is_dark_text:
-        gloss = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(gloss)
-        gd.rectangle((0, 0, cw, int(ch * 0.48)), fill=(255, 255, 255, 48))
-        grad = Image.alpha_composite(grad, gloss)
-    layer.paste(grad, (0, 0), face_mask)
-
-    # Apply italic shear (skipped for Amharic/Arabic/CJK) + subtle badge tilt angle
-    shear_x = 0.0 if upright else float(zone.get("shear", 0.16))
-    if abs(shear_x) > 0.01:
-        xshift = int(abs(shear_x) * ch * 0.5)
-        layer = layer.transform(
-            (cw, ch),
-            Image.Transform.AFFINE,
-            (1.0, shear_x, -shear_x * (ch / 2.0), 0.0, 1.0, 0.0),
-            resample=Image.Resampling.BICUBIC,
-        )
-        _ = xshift
-
-    angle = 0.0 if upright else float(zone.get("angle", 4.0))
-    if abs(angle) > 0.2:
-        layer = layer.rotate(angle, resample=Image.Resampling.BICUBIC, expand=False)
-
-    # Downsample to exact badge ROI size with padding so rotated corners never clip
-    dw = max(1, cw // ss)
-    dh = max(1, ch // ss)
-    small = layer.resize((dw, dh), Image.Resampling.LANCZOS)
-    pad_px = pad_ss // ss
-    cx = bx0 - pad_px
-    cy = by0 - pad_px
-    base.alpha_composite(small, (cx, cy))
+    small, _ = render_styled_text_layer(fonts, raw_text, zw, zh, spec, ss=3)
+    # Mathematically center tight ink layer inside the exact text-safe zone!
+    px = max(0, min(bw - small.width, (bx0 + bx1 - small.width) // 2))
+    py = max(0, min(bh - small.height, (by0 + by1 - small.height) // 2))
+    base.alpha_composite(small, (px, py))
     return base
 
 

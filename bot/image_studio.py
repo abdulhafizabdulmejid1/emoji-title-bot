@@ -396,76 +396,74 @@ def _apply_filter(img: Image.Image, flt: str) -> Image.Image:
 
 
 def _draw_caption(canvas: Image.Image, caption: str, style: str, border: str, fonts: FontManager | None) -> Image.Image:
-    text = shape_for_render((caption or "").strip())
-    if not text:
+    from .text_engine import TextStyleSpec, render_styled_text_layer
+
+    raw_text = (caption or "").strip()
+    if not raw_text:
         return canvas
     out = canvas.copy()
     is_polaroid = style == "polaroid"
-    max_w = 340 if is_polaroid else 390
-    font_size = 52 if len(text) <= 8 else (44 if len(text) <= 14 else (34 if len(text) <= 22 else 28))
 
-    def _measure_runs(sz: int):
-        tmp_dr = ImageDraw.Draw(out)
-        if fonts is not None:
-            runs = fonts.split_runs(text, "impact", sz)
-        else:
-            from PIL import ImageFont
-
-            runs = [(text, ImageFont.load_default())]
-        total_w = 0
-        min_y, max_y = 0, 0
-        for rtxt, rfont in runs:
-            bb = tmp_dr.textbbox((0, 0), rtxt, font=rfont)
-            total_w += bb[2] - bb[0]
-            min_y = min(min_y, bb[1])
-            max_y = max(max_y, bb[3])
-        return runs, total_w, max_y - min_y, min_y
-
-    runs, tw, th, min_y = _measure_runs(font_size)
-    while tw > max_w and font_size > 22 and fonts is not None:
-        font_size -= 4
-        runs, tw, th, min_y = _measure_runs(font_size)
-
-    def _paint_runs(draw: ImageDraw.ImageDraw, x0: int, y0: int, fill: tuple[int, int, int, int]) -> None:
-        cx = x0
-        for rtxt, rfont in runs:
-            bb = draw.textbbox((0, 0), rtxt, font=rfont)
-            draw.text((cx - bb[0], y0 - min_y), rtxt, font=rfont, fill=fill)
-            cx += bb[2] - bb[0]
-
-    if is_polaroid:
-        cap_layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-        cdr = ImageDraw.Draw(cap_layer)
-        _paint_runs(cdr, (CANVAS - tw) // 2, 412 - th // 2, (15, 23, 42, 255))
-        cap_layer = cap_layer.rotate(-3.5, resample=Image.Resampling.BICUBIC, expand=False)
-        out.alpha_composite(cap_layer)
+    if fonts is not None:
+        max_w = 330 if is_polaroid else 390
+        max_h = 84 if is_polaroid else 74
+        border_spec = IMG_BORDERS.get(border, IMG_BORDERS["diamond"])[2]
+        c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
+        luma = 0.299 * c1[0] + 0.587 * c1[1] + 0.114 * c1[2]
+        fg_rgb = (15, 23, 42) if (is_polaroid or luma > 205) else (255, 255, 255)
+        spec = TextStyleSpec(
+            font_key="impact",
+            uppercase=False,
+            letter_spacing=0.015,
+            fill_top=fg_rgb,
+            fill_bot=fg_rgb,
+            stroke_ratio=0.0,
+            shadow_alpha=0 if (is_polaroid or luma > 205) else 95,
+            shadow_offset=(0.0, 0.05),
+            shadow_blur=0.04,
+            angle_deg=-3.5 if is_polaroid else 0.0,
+            min_font_size=14,
+            max_font_size=54,
+            safe_pad_x=0.03,
+            safe_pad_y=0.06,
+            gloss_highlight=False,
+            is_dark_text=is_polaroid or luma > 205,
+            max_lines=2,
+        )
+        txt_rgba, _ = render_styled_text_layer(fonts, raw_text, max_w, max_h, spec, ss=2)
+        if is_polaroid:
+            out.alpha_composite(txt_rgba, ((CANVAS - txt_rgba.width) // 2, 412 - txt_rgba.height // 2))
+            return out
+        px_pad, py_pad = 30, 14
+        pw = min(468, max(120, txt_rgba.width + px_pad * 2))
+        ph = min(116, max(54, txt_rgba.height + py_pad * 2))
+        px0 = (CANVAS - pw) // 2
+        py0 = CANVAS - ph - 20
+        pill_grad = _horizontal_gradient(pw, ph, c1, c2)
+        mask = Image.new("L", (pw, ph), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=ph // 2, fill=255)
+        pill_grad.putalpha(mask)
+        pill_layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+        pill_layer.alpha_composite(pill_grad, (px0, py0))
+        rim_mask = Image.new("L", (pw, ph), 0)
+        ImageDraw.Draw(rim_mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=ph // 2, outline=255, width=4)
+        rim = Image.new("RGBA", (pw, ph), (255, 255, 255, 195))
+        rim.putalpha(rim_mask)
+        pill_layer.alpha_composite(rim, (px0, py0))
+        pill_layer = _add_drop_shadow(pill_layer, offset=(0, 8), blur=10, opacity=130)
+        out.alpha_composite(pill_layer)
+        out.alpha_composite(txt_rgba, ((CANVAS - txt_rgba.width) // 2, py0 + (ph - txt_rgba.height) // 2))
         return out
 
-    # Floating sleek gradient pill badge at bottom
-    border_spec = IMG_BORDERS.get(border, IMG_BORDERS["diamond"])[2]
-    c1, c2 = border_spec if border_spec is not None else ((44, 136, 207), (87, 171, 231))
-    px_pad, py_pad = 32, 16
-    pw, ph = min(468, tw + px_pad * 2), max(56, th + py_pad * 2)
-    px0 = (CANVAS - pw) // 2
-    py0 = CANVAS - ph - 22
-    pill_grad = _horizontal_gradient(pw, ph, c1, c2)
-    mask = Image.new("L", (pw, ph), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=ph // 2, fill=255)
-    pill_grad.putalpha(mask)
-    pill_layer = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-    pill_layer.alpha_composite(pill_grad, (px0, py0))
-    # Crisp thin white inner rim on colored pill
-    rim_mask = Image.new("L", (pw, ph), 0)
-    ImageDraw.Draw(rim_mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=ph // 2, outline=255, width=4)
-    rim = Image.new("RGBA", (pw, ph), (255, 255, 255, 195))
-    rim.putalpha(rim_mask)
-    pill_layer.alpha_composite(rim, (px0, py0))
-    pill_layer = _add_drop_shadow(pill_layer, offset=(0, 8), blur=10, opacity=130)
-    out.alpha_composite(pill_layer)
-    dr2 = ImageDraw.Draw(out)
-    luma = 0.299 * c1[0] + 0.587 * c1[1] + 0.114 * c1[2]
-    fg = (15, 23, 42, 255) if luma > 205 else (255, 255, 255, 255)
-    _paint_runs(dr2, (CANVAS - tw) // 2, py0 + (ph - th) // 2, fg)
+    # Minimal fallback only when fonts=None
+    text = shape_for_render(raw_text)
+    from PIL import ImageFont
+
+    dr = ImageDraw.Draw(out)
+    f = ImageFont.load_default()
+    bb = dr.textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    dr.text(((CANVAS - tw) // 2, CANVAS - th - 36), text, font=f, fill=(255, 255, 255, 255))
     return out
 
 

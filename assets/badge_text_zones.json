@@ -2,28 +2,39 @@
   "f_live": {
     "box": [
       0.18,
-      0.3,
-      0.67,
-      0.8
+      0.25,
+      0.715,
+      0.82
     ],
     "mode": "white",
     "bg": "color",
-    "angle": 6.0,
-    "shear": 0.18,
+    "font_key": "impact",
+    "font_weight": "bold",
+    "angle": 7.0,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 225
@@ -31,101 +42,145 @@
   "f_breaking": {
     "box": [
       0.15,
-      0.39,
-      0.89,
-      0.84
+      0.37,
+      0.895,
+      0.85
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 7.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 239
   },
   "f_update": {
     "box": [
-      0.1,
-      0.25,
-      0.63,
-      0.78
+      0.09,
+      0.24,
+      0.645,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
-    "angle": 4.0,
-    "shear": 0.18,
+    "font_key": "impact",
+    "font_weight": "bold",
+    "angle": 5.0,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 179
   },
   "f_news": {
     "box": [
-      0.14,
-      0.28,
-      0.61,
-      0.79
+      0.13,
+      0.27,
+      0.615,
+      0.81
     ],
     "mode": "white",
     "bg": "dark",
-    "angle": 4.0,
-    "shear": 0.18,
+    "font_key": "impact",
+    "font_weight": "bold",
+    "angle": 5.0,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 193
   },
   "f_alert": {
     "box": [
-      0.11,
-      0.25,
-      0.61,
-      0.76
+      0.1,
+      0.24,
+      0.615,
+      0.78
     ],
     "mode": "dark",
     "bg": "yellow",
-    "angle": 4.0,
-    "shear": 0.18,
+    "font_key": "impact",
+    "font_weight": "bold",
+    "angle": 5.0,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.0,
+    "shadow_alpha": 0,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       28,
       32,
@@ -138,8 +193,8 @@
     ],
     "shadow": [
       255,
-      220,
-      80
+      224,
+      90
     ],
     "w": 420,
     "h": 182
@@ -147,115 +202,159 @@
   "f_urgent": {
     "box": [
       0.08,
-      0.39,
-      0.56,
-      0.76
+      0.38,
+      0.565,
+      0.78
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 237
   },
   "f_announcement": {
     "box": [
-      0.27,
-      0.25,
-      0.92,
-      0.76
+      0.26,
+      0.23,
+      0.925,
+      0.78
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.01,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 173
   },
   "f_trending": {
     "box": [
-      0.12,
-      0.3,
-      0.7,
-      0.8
+      0.11,
+      0.28,
+      0.705,
+      0.81
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 205
   },
   "f_sale": {
     "box": [
-      0.14,
-      0.25,
-      0.64,
-      0.8
+      0.13,
+      0.24,
+      0.65,
+      0.81
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 6.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 184
@@ -263,144 +362,199 @@
   "f_new": {
     "box": [
       0.12,
-      0.26,
-      0.62,
-      0.81
+      0.25,
+      0.63,
+      0.82
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 193
   },
   "f_price": {
     "box": [
-      0.13,
-      0.25,
-      0.59,
-      0.79
+      0.12,
+      0.24,
+      0.595,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.018,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 198
   },
   "f_discount": {
     "box": [
-      0.1,
-      0.26,
-      0.68,
-      0.79
+      0.09,
+      0.25,
+      0.685,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.15,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 196
   },
   "f_offer": {
     "box": [
-      0.11,
-      0.26,
-      0.62,
-      0.8
+      0.1,
+      0.25,
+      0.625,
+      0.81
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.018,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 189
   },
   "f_sold": {
     "box": [
-      0.14,
-      0.26,
-      0.62,
-      0.78
+      0.13,
+      0.25,
+      0.625,
+      0.79
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 194
@@ -408,28 +562,39 @@
   "f_available": {
     "box": [
       0.09,
-      0.26,
-      0.66,
-      0.79
+      0.25,
+      0.665,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 178
@@ -443,356 +608,499 @@
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.01,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 185
   },
   "f_welcome": {
     "box": [
-      0.11,
-      0.26,
-      0.67,
-      0.78
+      0.1,
+      0.25,
+      0.675,
+      0.79
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 175
   },
   "f_join_us": {
     "box": [
-      0.1,
-      0.29,
-      0.59,
-      0.78
+      0.09,
+      0.28,
+      0.595,
+      0.79
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 181
   },
   "f_follow": {
     "box": [
-      0.11,
-      0.26,
-      0.64,
-      0.8
+      0.1,
+      0.25,
+      0.645,
+      0.81
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 183
   },
   "f_subscribe": {
     "box": [
-      0.1,
-      0.26,
+      0.09,
+      0.25,
       0.72,
-      0.79
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 174
   },
   "f_share": {
     "box": [
-      0.12,
-      0.26,
-      0.59,
-      0.79
+      0.11,
+      0.25,
+      0.6,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.018,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 187
   },
   "f_thank_you": {
     "box": [
-      0.11,
-      0.26,
-      0.7,
-      0.76
+      0.1,
+      0.25,
+      0.705,
+      0.77
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 185
   },
   "f_admin": {
     "box": [
-      0.11,
-      0.27,
-      0.6,
-      0.79
+      0.1,
+      0.26,
+      0.605,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.018,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 178
   },
   "f_official": {
     "box": [
-      0.1,
-      0.27,
-      0.61,
-      0.79
+      0.09,
+      0.26,
+      0.625,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 183
   },
   "f_tech": {
     "box": [
-      0.12,
-      0.26,
-      0.58,
-      0.79
+      0.11,
+      0.25,
+      0.59,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 171
   },
   "f_online": {
     "box": [
-      0.1,
-      0.26,
-      0.63,
-      0.79
+      0.09,
+      0.25,
+      0.635,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.016,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 177
   },
   "f_download": {
     "box": [
-      0.09,
-      0.27,
-      0.71,
-      0.79
+      0.08,
+      0.25,
+      0.715,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.15,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 177
   },
   "f_free": {
     "box": [
-      0.14,
-      0.25,
-      0.61,
-      0.78
+      0.13,
+      0.24,
+      0.615,
+      0.79
     ],
     "mode": "dark",
     "bg": "yellow",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.0,
+    "shadow_alpha": 0,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       28,
       32,
@@ -805,66 +1113,88 @@
     ],
     "shadow": [
       255,
-      220,
-      80
+      224,
+      90
     ],
     "w": 420,
     "h": 178
   },
   "f_premium": {
     "box": [
-      0.09,
-      0.27,
-      0.63,
-      0.79
+      0.08,
+      0.26,
+      0.635,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 176
   },
   "f_new_drop": {
     "box": [
-      0.09,
-      0.26,
-      0.66,
-      0.8
+      0.08,
+      0.25,
+      0.665,
+      0.81
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 188
@@ -872,85 +1202,118 @@
   "f_software": {
     "box": [
       0.08,
-      0.28,
-      0.63,
-      0.77
+      0.27,
+      0.635,
+      0.78
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 173
   },
   "f_ai": {
     "box": [
-      0.22,
-      0.22,
-      0.55,
-      0.81
+      0.21,
+      0.21,
+      0.555,
+      0.82
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.025,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 191
   },
   "f_vip": {
     "box": [
-      0.25,
-      0.34,
-      0.74,
-      0.82
+      0.24,
+      0.33,
+      0.75,
+      0.83
     ],
     "mode": "gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 0.0,
-    "shear": 0.06,
+    "shear": 0.04,
+    "letter_spacing": 0.03,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 1,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -958,231 +1321,319 @@
   },
   "f_dm_us": {
     "box": [
-      0.11,
-      0.25,
-      0.6,
-      0.77
+      0.1,
+      0.24,
+      0.605,
+      0.78
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.018,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 181
   },
   "f_coming_soon": {
     "box": [
-      0.11,
-      0.21,
-      0.64,
+      0.1,
+      0.2,
+      0.645,
       0.85
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 177
   },
   "f_exclusive": {
     "box": [
-      0.1,
-      0.28,
-      0.67,
-      0.79
+      0.09,
+      0.26,
+      0.675,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 185
   },
   "f_limited": {
     "box": [
-      0.11,
-      0.27,
-      0.67,
-      0.8
+      0.1,
+      0.26,
+      0.675,
+      0.81
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 186
   },
   "f_open": {
     "box": [
-      0.14,
-      0.26,
-      0.57,
-      0.78
+      0.13,
+      0.25,
+      0.575,
+      0.79
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 184
   },
   "f_closed": {
     "box": [
-      0.1,
-      0.26,
-      0.65,
-      0.8
+      0.09,
+      0.25,
+      0.655,
+      0.81
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.016,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 180
   },
   "f_success": {
     "box": [
-      0.1,
-      0.26,
-      0.67,
-      0.79
+      0.09,
+      0.25,
+      0.675,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 186
   },
   "p_vip": {
     "box": [
-      0.25,
-      0.35,
-      0.75,
-      0.81
+      0.24,
+      0.34,
+      0.76,
+      0.82
     ],
     "mode": "gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 0.0,
     "shear": 0.0,
+    "letter_spacing": 0.03,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 1,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1190,28 +1641,39 @@
   },
   "p_premium": {
     "box": [
-      0.11,
-      0.33,
-      0.715,
-      0.79
+      0.1,
+      0.32,
+      0.72,
+      0.8
     ],
     "mode": "gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 3.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1219,57 +1681,79 @@
   },
   "p_exclusive": {
     "box": [
-      0.11,
-      0.4,
-      0.88,
-      0.8
+      0.1,
+      0.39,
+      0.885,
+      0.81
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 2.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 243
   },
   "p_special_offer": {
     "box": [
-      0.12,
+      0.11,
       0.22,
-      0.62,
+      0.625,
       0.8
     ],
     "mode": "white_gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1277,28 +1761,39 @@
   },
   "p_limited_time": {
     "box": [
-      0.12,
-      0.29,
-      0.58,
-      0.81
+      0.11,
+      0.28,
+      0.585,
+      0.82
     ],
     "mode": "white_gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1313,21 +1808,32 @@
     ],
     "mode": "white_gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1336,56 +1842,78 @@
   "p_pro": {
     "box": [
       0.39,
-      0.31,
-      0.85,
-      0.78
+      0.3,
+      0.855,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.025,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 210
   },
   "p_best_choice": {
     "box": [
-      0.12,
+      0.11,
       0.22,
-      0.61,
+      0.615,
       0.8
     ],
     "mode": "white_gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 3.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1394,28 +1922,39 @@
   "p_trending": {
     "box": [
       0.1,
-      0.33,
-      0.67,
-      0.78
+      0.32,
+      0.675,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 221
@@ -1423,85 +1962,118 @@
   "p_featured": {
     "box": [
       0.08,
-      0.3,
-      0.69,
-      0.78
+      0.29,
+      0.695,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 198
   },
   "p_new_update": {
     "box": [
-      0.12,
-      0.25,
-      0.58,
-      0.81
+      0.11,
+      0.24,
+      0.585,
+      0.82
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 223
   },
   "p_super_deal": {
     "box": [
-      0.12,
+      0.11,
       0.22,
-      0.58,
+      0.585,
       0.81
     ],
     "mode": "white_gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -1509,58 +2081,80 @@
   },
   "p_subscribe": {
     "box": [
-      0.11,
-      0.31,
-      0.68,
-      0.79
+      0.1,
+      0.3,
+      0.685,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 198
   },
   "p_follow": {
     "box": [
-      0.11,
-      0.31,
-      0.64,
-      0.79
+      0.1,
+      0.3,
+      0.645,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.016,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 198
@@ -1568,28 +2162,39 @@
   "p_join_now": {
     "box": [
       0.1,
-      0.33,
-      0.59,
-      0.78
+      0.32,
+      0.595,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 199
@@ -1597,57 +2202,79 @@
   "p_thank_you": {
     "box": [
       0.1,
-      0.33,
-      0.66,
-      0.79
+      0.32,
+      0.665,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 197
   },
   "p_channel": {
     "box": [
-      0.12,
-      0.33,
-      0.62,
-      0.79
+      0.11,
+      0.32,
+      0.625,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.016,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 207
@@ -1655,28 +2282,39 @@
   "p_official": {
     "box": [
       0.1,
-      0.3,
-      0.64,
-      0.78
+      0.29,
+      0.645,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 195
@@ -1684,28 +2322,39 @@
   "p_shop_now": {
     "box": [
       0.1,
-      0.3,
-      0.66,
-      0.78
+      0.29,
+      0.665,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 179
@@ -1713,72 +2362,105 @@
   "p_discount": {
     "box": [
       0.09,
-      0.3,
-      0.66,
-      0.79
+      0.29,
+      0.665,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 202
   },
   "p_sale": {
     "box": [
-      0.13,
-      0.27,
-      0.66,
-      0.79
+      0.12,
+      0.26,
+      0.665,
+      0.8
     ],
     "mode": "white",
     "bg": "color",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.18,
+    "shear": 0.16,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.035,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 198
   },
   "p_free": {
     "box": [
-      0.13,
-      0.27,
-      0.58,
-      0.79
+      0.12,
+      0.26,
+      0.585,
+      0.8
     ],
     "mode": "dark",
     "bg": "yellow",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.02,
+    "stroke_ratio": 0.0,
+    "shadow_alpha": 0,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       28,
       32,
@@ -1791,8 +2473,8 @@
     ],
     "shadow": [
       255,
-      220,
-      80
+      224,
+      90
     ],
     "w": 420,
     "h": 188
@@ -1800,57 +2482,79 @@
   "p_giveaway": {
     "box": [
       0.09,
-      0.3,
-      0.65,
-      0.79
+      0.29,
+      0.655,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 194
   },
   "p_dont_miss": {
     "box": [
-      0.11,
-      0.32,
-      0.63,
-      0.78
+      0.1,
+      0.31,
+      0.635,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 206
@@ -1858,143 +2562,198 @@
   "p_welcome": {
     "box": [
       0.08,
-      0.3,
-      0.67,
-      0.78
+      0.29,
+      0.675,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 191
   },
   "p_good_news": {
     "box": [
-      0.12,
-      0.23,
-      0.55,
-      0.81
+      0.11,
+      0.22,
+      0.555,
+      0.82
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 203
   },
   "p_update": {
     "box": [
-      0.1,
-      0.28,
-      0.65,
-      0.79
+      0.09,
+      0.27,
+      0.655,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 197
   },
   "p_notice": {
     "box": [
-      0.11,
-      0.3,
-      0.63,
-      0.79
+      0.1,
+      0.29,
+      0.635,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 5.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 202
   },
   "p_alert": {
     "box": [
-      0.11,
-      0.3,
-      0.62,
-      0.79
+      0.1,
+      0.29,
+      0.625,
+      0.8
     ],
     "mode": "gold",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.018,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       244,
-      150
+      152
     ],
     "fill_bot": [
-      244,
+      242,
       178,
-      22
+      24
     ],
     "shadow": [
-      40,
-      18,
+      48,
+      24,
       0
     ],
     "w": 420,
@@ -2003,115 +2762,159 @@
   "p_important": {
     "box": [
       0.09,
-      0.32,
-      0.68,
-      0.79
+      0.31,
+      0.685,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 196
   },
   "p_coming_soon": {
     "box": [
-      0.12,
-      0.25,
-      0.62,
-      0.82
+      0.11,
+      0.24,
+      0.625,
+      0.83
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.14,
+    "shear": 0.12,
+    "letter_spacing": 0.012,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 208
   },
   "p_join_us": {
     "box": [
-      0.11,
-      0.31,
-      0.61,
-      0.79
+      0.1,
+      0.3,
+      0.615,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.015,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 208
   },
   "p_dm_us": {
     "box": [
-      0.12,
-      0.31,
-      0.6,
-      0.79
+      0.11,
+      0.3,
+      0.605,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.016,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 210
@@ -2119,28 +2922,39 @@
   "p_stay_tuned": {
     "box": [
       0.1,
-      0.31,
-      0.63,
-      0.79
+      0.3,
+      0.635,
+      0.8
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 4.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.014,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 199
@@ -2148,28 +2962,39 @@
   "p_thanks": {
     "box": [
       0.1,
-      0.36,
-      0.65,
-      0.78
+      0.35,
+      0.655,
+      0.79
     ],
     "mode": "white",
     "bg": "dark",
+    "font_key": "impact",
+    "font_weight": "bold",
     "angle": 3.0,
-    "shear": 0.16,
+    "shear": 0.14,
+    "letter_spacing": 0.016,
+    "stroke_ratio": 0.03,
+    "shadow_alpha": 140,
+    "extrude_steps": 0,
+    "min_font_size": 10,
+    "max_font_size": 220,
+    "align": "center",
+    "safe_pad_x": 0.04,
+    "safe_pad_y": 0.06,
     "fill_top": [
       255,
       255,
       255
     ],
     "fill_bot": [
-      222,
       232,
-      246
+      238,
+      248
     ],
     "shadow": [
-      10,
-      14,
-      24
+      12,
+      18,
+      30
     ],
     "w": 420,
     "h": 243

@@ -153,16 +153,9 @@ def _extract_letter_chars(text: str, unique_only: bool = False) -> list[str]:
 
 
 def _measure_line_width(fonts: FontManager, line: str, font_key: str, size: int) -> float:
-    if not line:
-        return 0.0
-    width = 0.0
-    for seg, f in fonts.split_runs(line, font_key, size):
-        if hasattr(f, "getlength"):
-            width += float(f.getlength(seg))
-        else:
-            bb = f.getbbox(seg)
-            width += float(bb[2] - bb[0])
-    return width
+    from .text_engine import measure_line_metrics
+
+    return measure_line_metrics(fonts, line, font_key, size).width
 
 
 def estimate_banner_tiles(
@@ -192,27 +185,10 @@ def estimate_banner_tiles(
 def _measure_line_bounds(
     fonts: FontManager, line: str, font_key: str, size: int
 ) -> tuple[float, int, int]:
-    if not line:
-        return 0.0, -size, 0
-    width = 0.0
-    min_top = 10**9
-    max_bot = -10**9
-    for seg, f in fonts.split_runs(line, font_key, size):
-        try:
-            bb = f.getbbox(seg, anchor="ls")
-            min_top = min(min_top, bb[1])
-            max_bot = max(max_bot, bb[3])
-        except (TypeError, ValueError):
-            bb = f.getbbox(seg)
-            min_top = min(min_top, -(bb[3] - bb[1]))
-            max_bot = max(max_bot, 0)
-        if hasattr(f, "getlength"):
-            width += float(f.getlength(seg))
-        else:
-            width += float(bb[2] - bb[0])
-    if min_top > max_bot:
-        min_top, max_bot = -size, 0
-    return width, int(min_top), int(max_bot)
+    from .text_engine import measure_line_metrics
+
+    m = measure_line_metrics(fonts, line, font_key, size)
+    return m.width, m.top, m.bot
 
 
 def _linear_gradient(
@@ -256,27 +232,22 @@ def _fit_font_size(
     max_w: float,
     max_h: float,
     line_gap_ratio: float = 0.16,
+    stroke_ratio: float = 0.0,
 ) -> int:
-    lo, hi = 8, 260
-    best = lo
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        total_h = 0.0
-        fits_w = True
-        for idx, line in enumerate(lines):
-            lw, top, bot = _measure_line_bounds(fonts, line, font_key, mid)
-            if lw > max_w:
-                fits_w = False
-                break
-            total_h += (bot - top)
-            if idx < len(lines) - 1:
-                total_h += mid * line_gap_ratio
-        if fits_w and total_h <= max_h:
-            best = mid
-            lo = mid + 2
-        else:
-            hi = mid - 2
-    return best
+    from .text_engine import _fit_size_raw
+
+    return _fit_size_raw(
+        fonts,
+        lines,
+        font_key,
+        max_w,
+        max_h,
+        line_gap_ratio,
+        letter_spacing=0.0,
+        min_sz=8,
+        max_sz=260,
+        stroke_ratio=stroke_ratio,
+    )
 
 
 def _draw_runs_mask(
@@ -290,17 +261,21 @@ def _draw_runs_mask(
     y_shift: int = 0,
     x_shift: int = 0,
 ) -> Image.Image:
+    from .text_engine import measure_line_metrics
+
     w, h = canvas_size
     mask = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(mask)
-    metrics = [_measure_line_bounds(fonts, line, font_key, font_size) for line in lines]
+    metrics = [measure_line_metrics(fonts, line, font_key, font_size) for line in lines]
     gap = font_size * line_gap_ratio
-    total_h = sum(bot - top for _, top, bot in metrics) + gap * max(0, len(lines) - 1)
+    total_h = sum(m.bot - m.top for m in metrics) + gap * max(0, len(lines) - 1)
     cur_y = (h - total_h) / 2.0 + y_shift
 
-    for line, (lw, top, bot) in zip(lines, metrics):
-        baseline_y = cur_y - top
-        cur_x = (w - lw) / 2.0 + x_shift
+    for line, m in zip(lines, metrics):
+        baseline_y = cur_y - m.top
+        # Center strictly on optical ink bounds so glyph bearings never shift lines off-center!
+        ink_center = (m.x_min_ink + m.x_max_ink) * 0.5
+        cur_x = (w * 0.5) - ink_center + x_shift
         for seg, f in fonts.split_runs(line, font_key, font_size):
             try:
                 draw.text(
@@ -326,7 +301,7 @@ def _draw_runs_mask(
             else:
                 bb = f.getbbox(seg)
                 cur_x += float(bb[2] - bb[0])
-        cur_y += (bot - top) + gap
+        cur_y += (m.bot - m.top) + gap
     return mask
 
 
@@ -636,7 +611,17 @@ def _render_styled_canvas(
     pad_inner_y = max(10, int(round(((margin_y + (20 if len(lines) >= 2 else (36 if style in ("chatbubble", "double", "dashed") else 34)) * sc) if flat_badge else (64 * sc if style == "outline" else (58 * sc if has_bg else 44 * sc))))))
     avail_w = max(80, w - 2 * pad_inner_x)
     avail_h = max(48, h - 2 * pad_inner_y)
-    font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h)
+    # Reserve space for style-specific outline stroke so letters NEVER touch/cross the badge border!
+    est_stroke_ratio = 0.0
+    if style == "outline":
+        est_stroke_ratio = 0.14
+    elif style == "block3d":
+        est_stroke_ratio = 0.10
+    elif style == "neon":
+        est_stroke_ratio = 0.06
+    elif not flat_badge and style not in ("adaptive",):
+        est_stroke_ratio = 0.08 if style == "text" else 0.04
+    font_size = _fit_font_size(fonts, lines, font_key, avail_w, avail_h, stroke_ratio=est_stroke_ratio)
 
     fg_grad = _linear_gradient(w, h, fg1, fg2, horizontal=False)
 
