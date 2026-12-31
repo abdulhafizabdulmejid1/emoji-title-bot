@@ -892,11 +892,11 @@ def build_router(
                 except Exception as exc:
                     logger.debug("Referral record skipped: %s", exc)
 
+        await db.set_pending_action(uid, None)
         # Require BOTH new AND previously-started users to join the channel!
         if not await _ensure_joined_channel(bot, message, uid, prefs.lang):
             return
 
-        await db.set_pending_action(uid, None)
         if payload.lower() == "create":
             await db.set_pending_action(uid, "text")
             await send_with_effect(

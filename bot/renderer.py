@@ -247,6 +247,7 @@ def _fit_font_size(
         min_sz=8,
         max_sz=260,
         stroke_ratio=stroke_ratio,
+        already_shaped=True,
     )
 
 

@@ -7,6 +7,7 @@ use the exact same bounding-box, font-scaling, casing, spacing, and centering ma
 from __future__ import annotations
 
 import math
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Sequence
 
@@ -142,6 +143,27 @@ def normalize_case(text: str, uppercase: bool = False, lowercase: bool = False) 
     return text
 
 
+def _iter_grapheme_clusters(text: str) -> list[str]:
+    """Group each base code point with following combining marks so accents stay attached under tracking."""
+    clusters: list[str] = []
+    for ch in text:
+        if clusters and (unicodedata.combining(ch) != 0 or unicodedata.category(ch) in ("Mn", "Mc", "Me")):
+            clusters[-1] += ch
+        else:
+            clusters.append(ch)
+    return clusters
+
+
+def _cluster_runs(fonts: FontManager, text: str, font_key: str, font_size: int) -> list[tuple[str, object]]:
+    """Pair each grapheme cluster with the font resolved for its base code point."""
+    out: list[tuple[str, object]] = []
+    for cl in _iter_grapheme_clusters(text):
+        runs = fonts.split_runs(cl[0], font_key, font_size)
+        f = runs[0][1] if runs else fonts.split_runs(cl, font_key, font_size)[0][1]
+        out.append((cl, f))
+    return out
+
+
 def _glyph_advance(f, ch: str) -> float:
     if hasattr(f, "getlength"):
         try:
@@ -192,32 +214,30 @@ def measure_line_metrics(
             x_min_ink, x_max_ink = 0.0, cur_x
         return LineMetrics(cur_x, int(min_top), int(max_bot), float(x_min_ink), float(x_max_ink))
 
-    # Per-character tracking for exact uniform letter spacing
+    # Per-cluster tracking keeps combining marks glued to base letters
     cur_x = 0.0
     min_top = 10**9
     max_bot = -10**9
     x_min_ink = 1e9
     x_max_ink = -1e9
-    total_chars = sum(len(seg) for seg, _ in runs)
-    idx = 0
-    for seg, f in runs:
-        for ch in seg:
-            try:
-                bb = f.getbbox(ch, anchor="ls")
-                min_top = min(min_top, bb[1])
-                max_bot = max(max_bot, bb[3])
-                x_min_ink = min(x_min_ink, cur_x + bb[0])
-                x_max_ink = max(x_max_ink, cur_x + bb[2])
-            except (TypeError, ValueError):
-                bb = f.getbbox(ch)
-                min_top = min(min_top, -(bb[3] - bb[1]))
-                max_bot = max(max_bot, 0)
-                x_min_ink = min(x_min_ink, cur_x + bb[0])
-                x_max_ink = max(x_max_ink, cur_x + bb[2])
-            cur_x += _glyph_advance(f, ch)
-            idx += 1
-            if idx < total_chars:
-                cur_x += track
+    clusters = _cluster_runs(fonts, shaped_line, font_key, font_size)
+    total_clusters = len(clusters)
+    for idx, (cl, f) in enumerate(clusters):
+        try:
+            bb = f.getbbox(cl, anchor="ls")
+            min_top = min(min_top, bb[1])
+            max_bot = max(max_bot, bb[3])
+            x_min_ink = min(x_min_ink, cur_x + bb[0])
+            x_max_ink = max(x_max_ink, cur_x + bb[2])
+        except (TypeError, ValueError):
+            bb = f.getbbox(cl)
+            min_top = min(min_top, -(bb[3] - bb[1]))
+            max_bot = max(max_bot, 0)
+            x_min_ink = min(x_min_ink, cur_x + bb[0])
+            x_max_ink = max(x_max_ink, cur_x + bb[2])
+        cur_x += _glyph_advance(f, cl)
+        if idx + 1 < total_clusters:
+            cur_x += track
     if min_top > max_bot:
         min_top, max_bot = -font_size, 0
     if x_min_ink > x_max_ink:
@@ -235,6 +255,11 @@ def split_balanced_lines(
     max_lines: int = 2,
     line_gap_ratio: float = 0.14,
     letter_spacing: float = 0.0,
+    min_font_size: int = 8,
+    stroke_ratio: float = 0.0,
+    shear_x: float = 0.0,
+    angle_deg: float = 0.0,
+    extrude_steps: int = 0,
 ) -> list[str]:
     """Honor explicit line breaks (never dropping overflow) or choose balanced 2-line split."""
     raw = (text or "").replace("|", "\n")
@@ -258,22 +283,55 @@ def split_balanced_lines(
     if len(words) < 2:
         return single
 
-    # Compare 1-line vs balanced 2-line fit; avoid awkward single tiny orphan unless it genuinely fits much bigger
-    sz1 = _fit_size_raw(fonts, single, font_key, max_w, max_h, line_gap_ratio, letter_spacing, 8, 260)
+    min_sz = max(4, int(min_font_size))
+    single_fits_min = _fits_at_size(
+        fonts,
+        [shape_for_render(clean)],
+        font_key,
+        min_sz,
+        max_w,
+        max_h,
+        line_gap_ratio,
+        letter_spacing,
+        stroke_ratio,
+        shear_x,
+        angle_deg,
+        extrude_steps,
+    )
+    # Compare 1-line vs balanced 2-line fit; if 1-line cannot meet min_sz, accept ANY 2-line split that can!
+    sz1 = _fit_size_raw(
+        fonts, single, font_key, max_w, max_h, line_gap_ratio, letter_spacing, min_sz, 260,
+        stroke_ratio=stroke_ratio, shear_x=shear_x, angle_deg=angle_deg, extrude_steps=extrude_steps,
+    )
     best_lines = single
     best_sz = sz1
     best_balance = 1.0
+    best_fits_min = single_fits_min
     for cut in range(1, len(words)):
         pair = [" ".join(words[:cut]), " ".join(words[cut:])]
-        sz2 = _fit_size_raw(fonts, pair, font_key, max_w, max_h, line_gap_ratio, letter_spacing, 8, 260)
+        pair_shaped = [shape_for_render(ln) for ln in pair]
+        pair_fits_min = _fits_at_size(
+            fonts, pair_shaped, font_key, min_sz, max_w, max_h, line_gap_ratio, letter_spacing,
+            stroke_ratio, shear_x, angle_deg, extrude_steps,
+        )
+        sz2 = _fit_size_raw(
+            fonts, pair_shaped, font_key, max_w, max_h, line_gap_ratio, letter_spacing, min_sz, 260,
+            stroke_ratio=stroke_ratio, shear_x=shear_x, angle_deg=angle_deg, extrude_steps=extrude_steps,
+            already_shaped=True,
+        )
         l_short = min(len(pair[0]), len(pair[1]))
         l_long = max(len(pair[0]), len(pair[1]), 1)
         bal = l_short / l_long
-        # Require meaningful size win (>15%) over 1 line, or prefer more balanced split on ties
-        if sz2 > best_sz * 1.15 or (best_lines != single and sz2 >= best_sz * 0.96 and bal > best_balance):
+        rescues_min = (not best_fits_min) and pair_fits_min
+        beats_1line = best_fits_min and pair_fits_min and (
+            (best_lines == single and sz2 > best_sz * 1.15)
+            or (best_lines != single and (sz2 > best_sz * 1.04 or (sz2 >= best_sz * 0.96 and bal > best_balance)))
+        )
+        if rescues_min or (not single_fits_min and best_fits_min and pair_fits_min and (sz2 > best_sz * 1.04 or (sz2 >= best_sz * 0.96 and bal > best_balance))) or beats_1line:
             best_sz = sz2
             best_lines = pair
             best_balance = bal
+            best_fits_min = pair_fits_min
     return best_lines
 
 
@@ -326,8 +384,9 @@ def _fit_size_raw(
     extrude_steps: int = 0,
     ss: int = 1,
     raise_on_overflow: bool = False,
+    already_shaped: bool = False,
 ) -> int:
-    shaped = [shape_for_render(ln) for ln in raw_lines]
+    shaped = list(raw_lines) if already_shaped else [shape_for_render(ln) for ln in raw_lines]
     lo = max(4, int(min_sz))
     hi = max(lo, int(max_sz))
     if not _fits_at_size(fonts, shaped, font_key, lo, max_w, max_h, line_gap_ratio, letter_spacing, stroke_ratio, shear_x, angle_deg, extrude_steps):
@@ -389,12 +448,17 @@ def fit_text_layout(
             max_lines=spec.max_lines,
             line_gap_ratio=spec.line_gap_ratio,
             letter_spacing=eff_track,
+            min_font_size=spec.min_font_size * ss,
+            stroke_ratio=spec.stroke_ratio,
+            shear_x=eff_shear,
+            angle_deg=eff_angle,
+            extrude_steps=spec.extrude_steps * ss,
         )
 
     shaped_lines = tuple(shape_for_render(ln) for ln in raw_lines)
     font_size = _fit_size_raw(
         fonts,
-        raw_lines,
+        shaped_lines,
         font_key,
         safe_w,
         safe_h,
@@ -408,6 +472,7 @@ def fit_text_layout(
         extrude_steps=spec.extrude_steps * ss,
         ss=ss,
         raise_on_overflow=raise_on_overflow,
+        already_shaped=True,
     )
     track_px = font_size * eff_track
     metrics = tuple(measure_line_metrics(fonts, ln, font_key, font_size, track_px) for ln in shaped_lines)
@@ -483,33 +548,31 @@ def _draw_tracked_mask(
                     )
                 cur_x += _glyph_advance(f, seg)
         else:
-            total_chars = sum(len(seg) for seg, _ in runs)
-            idx = 0
-            for seg, f in runs:
-                for ch in seg:
-                    try:
-                        draw.text(
-                            (cur_x, baseline_y),
-                            ch,
-                            font=f,
-                            fill=255,
-                            anchor="ls",
-                            stroke_width=stroke_width,
-                            stroke_fill=255,
-                        )
-                    except (TypeError, ValueError):
-                        draw.text(
-                            (cur_x, cur_y),
-                            ch,
-                            font=f,
-                            fill=255,
-                            stroke_width=stroke_width,
-                            stroke_fill=255,
-                        )
-                    cur_x += _glyph_advance(f, ch)
-                    idx += 1
-                    if idx < total_chars:
-                        cur_x += track
+            clusters = _cluster_runs(fonts, line, layout.font_key, layout.font_size)
+            total_clusters = len(clusters)
+            for idx, (cl, f) in enumerate(clusters):
+                try:
+                    draw.text(
+                        (cur_x, baseline_y),
+                        cl,
+                        font=f,
+                        fill=255,
+                        anchor="ls",
+                        stroke_width=stroke_width,
+                        stroke_fill=255,
+                    )
+                except (TypeError, ValueError):
+                    draw.text(
+                        (cur_x, cur_y),
+                        cl,
+                        font=f,
+                        fill=255,
+                        stroke_width=stroke_width,
+                        stroke_fill=255,
+                    )
+                cur_x += _glyph_advance(f, cl)
+                if idx + 1 < total_clusters:
+                    cur_x += track
         cur_y += (m.bot - m.top) + layout.gap_px
     return mask
 
@@ -554,12 +617,15 @@ def render_styled_text_layer(
         ss=ss, already_split=already_split, raise_on_overflow=raise_on_overflow,
     )
 
-    # Extra generous canvas so shear/rotation/shadow never touch canvas edges before tight crop!
-    pad_ss = max(24 * ss, int(layout.font_size * 0.65))
-    cw = tw_ss + pad_ss * 2
-    ch = th_ss + pad_ss * 2
-
     stroke_w = int(round(layout.font_size * spec.stroke_ratio)) if spec.stroke_ratio > 0 else 0
+    # Size canvas to fit measured text when raise_on_overflow=False fell back to minFontSize!
+    # Preserves exact existing canvas dimensions when text already fits inside (tw_ss, th_ss).
+    pad_ss = max(24 * ss, int(layout.font_size * 0.65))
+    ext_px = spec.extrude_steps * ss
+    eff_draw_w = int(math.ceil(layout.total_w + stroke_w * 2 + ext_px))
+    eff_draw_h = int(math.ceil(layout.total_h + stroke_w * 2 + ext_px))
+    cw = max(tw_ss, eff_draw_w) + pad_ss * 2
+    ch = max(th_ss, eff_draw_h) + pad_ss * 2
     face_mask = _draw_tracked_mask((cw, ch), fonts, layout, stroke_width=0, align=spec.align)
     base_mask = (
         _draw_tracked_mask((cw, ch), fonts, layout, stroke_width=stroke_w, align=spec.align)
