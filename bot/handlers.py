@@ -2335,8 +2335,23 @@ def build_router(
                 return
             clean_txt = raw.strip()[:40]
             back_cb = "tplview:prem" if meta.is_premium else "tplview:free"
-            async with _limiter.render_semaphore:
-                prev = await asyncio.to_thread(render_custom_badge_preview, meta.bid, clean_txt, renderer.fonts)
+            from .text_engine import TextCannotFitError
+
+            try:
+                async with _limiter.render_semaphore:
+                    prev = await asyncio.to_thread(
+                        render_custom_badge_preview, meta.bid, clean_txt, renderer.fonts, raise_on_overflow=True
+                    )
+            except TextCannotFitError as fit_exc:
+                tip = (
+                    f"⚠️ ይህ ጽሁፍ በዚህ 3D ቴምፕሌት ውስጥ በጥራት አይገጥምም!\n"
+                    f"እባክዎ አጭር ጽሁፍ ይሞክሩ — ለምሳሌ: <code>{html.escape(fit_exc.suggestion)}</code>"
+                    if prefs.lang == "am"
+                    else f"⚠️ That text is too long to fit cleanly in this 3D badge!\n"
+                    f"Please try something shorter, e.g.: <code>{html.escape(fit_exc.suggestion)}</code>"
+                )
+                await message.answer(tip, reply_markup=cancel_kb(prefs.lang))
+                return
             cap = (
                 f"✨ <b>{meta.emoji} {html.escape(clean_txt)}</b>\n"
                 "ትክክለኛው የ3D ዲዛይን ተጠብቋል — ፓክ ለመፍጠር መጠን ይምረጡ!"

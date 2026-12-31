@@ -16,6 +16,33 @@ from .bidi_text import shape_for_render
 from .fonts import FontManager
 
 
+class TextCannotFitError(ValueError):
+    """Raised when replacement text cannot fit cleanly inside a template's safe area at minFontSize."""
+
+    def __init__(self, text: str, suggestion: str) -> None:
+        self.text = text
+        self.suggestion = suggestion
+        super().__init__(
+            f"Text '{text}' is too long to fit cleanly inside this template. Try a shorter phrase like '{suggestion}'."
+        )
+
+
+def _suggest_shorter(text: str, max_chars: int = 12) -> str:
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= max_chars:
+        return clean
+    words = clean.split()
+    if len(words) >= 2 and len(words[0]) <= max_chars:
+        acc = words[0]
+        for w in words[1:]:
+            if len(acc) + 1 + len(w) <= max_chars:
+                acc = f"{acc} {w}"
+            else:
+                break
+        return acc
+    return clean[:max_chars].rstrip()
+
+
 @dataclass(frozen=True)
 class TextStyleSpec:
     """Complete saved typography configuration for a template or overlay."""
@@ -250,6 +277,39 @@ def split_balanced_lines(
     return best_lines
 
 
+def _fits_at_size(
+    fonts: FontManager,
+    shaped: Sequence[str],
+    font_key: str,
+    sz: int,
+    max_w: float,
+    max_h: float,
+    line_gap_ratio: float,
+    letter_spacing: float,
+    stroke_ratio: float,
+    shear_x: float,
+    angle_deg: float,
+    extrude_steps: int,
+) -> bool:
+    rad = abs(math.radians(angle_deg))
+    cos_a = abs(math.cos(rad))
+    sin_a = abs(math.sin(rad))
+    track_px = sz * letter_spacing
+    stroke_px = sz * stroke_ratio
+    metrics = [measure_line_metrics(fonts, ln, font_key, sz, track_px) for ln in shaped]
+    gap = sz * line_gap_ratio
+    raw_h = sum(m.bot - m.top for m in metrics) + gap * max(0, len(metrics) - 1)
+    raw_w = max((max(m.width, m.x_max_ink - m.x_min_ink) for m in metrics), default=0.0)
+    ink_w = raw_w + stroke_px * 2.0 + extrude_steps + abs(shear_x) * raw_h
+    ink_h = raw_h + stroke_px * 2.0 + extrude_steps
+    if rad > 0.003:
+        proj_w = ink_w * cos_a + ink_h * sin_a
+        proj_h = ink_w * sin_a + ink_h * cos_a
+    else:
+        proj_w, proj_h = ink_w, ink_h
+    return proj_w <= max_w and proj_h <= max_h
+
+
 def _fit_size_raw(
     fonts: FontManager,
     raw_lines: Sequence[str],
@@ -265,38 +325,26 @@ def _fit_size_raw(
     angle_deg: float = 0.0,
     extrude_steps: int = 0,
     ss: int = 1,
+    raise_on_overflow: bool = False,
 ) -> int:
     shaped = [shape_for_render(ln) for ln in raw_lines]
     lo = max(4, int(min_sz))
     hi = max(lo, int(max_sz))
-    best = lo
-    rad = abs(math.radians(angle_deg))
-    cos_a = abs(math.cos(rad))
-    sin_a = abs(math.sin(rad))
+    if not _fits_at_size(fonts, shaped, font_key, lo, max_w, max_h, line_gap_ratio, letter_spacing, stroke_ratio, shear_x, angle_deg, extrude_steps):
+        if raise_on_overflow:
+            joined = " ".join(raw_lines)
+            raise TextCannotFitError(joined, _suggest_shorter(joined, max_chars=max(4, min(14, len(joined) // 2))))
+        return lo
 
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        track_px = mid * letter_spacing
-        stroke_px = mid * stroke_ratio
-        ext_px = extrude_steps
-        metrics = [measure_line_metrics(fonts, ln, font_key, mid, track_px) for ln in shaped]
-        gap = mid * line_gap_ratio
-        raw_h = sum(m.bot - m.top for m in metrics) + gap * max(0, len(metrics) - 1)
-        raw_w = max((max(m.width, m.x_max_ink - m.x_min_ink) for m in metrics), default=0.0)
-        # Account for stroke expansion + subtle 3D extrusion + italic shear overhang
-        ink_w = raw_w + stroke_px * 2.0 + ext_px + abs(shear_x) * raw_h
-        ink_h = raw_h + stroke_px * 2.0 + ext_px
-        # Account for rotated bounding box inside target safe zone
-        if rad > 0.003:
-            proj_w = ink_w * cos_a + ink_h * sin_a
-            proj_h = ink_w * sin_a + ink_h * cos_a
-        else:
-            proj_w, proj_h = ink_w, ink_h
-        if proj_w <= max_w and proj_h <= max_h:
+    best = lo
+    lo_b, hi_b = lo, hi
+    while lo_b <= hi_b:
+        mid = (lo_b + hi_b) // 2
+        if _fits_at_size(fonts, shaped, font_key, mid, max_w, max_h, line_gap_ratio, letter_spacing, stroke_ratio, shear_x, angle_deg, extrude_steps):
             best = mid
-            lo = mid + 1
+            lo_b = mid + 1
         else:
-            hi = mid - 1
+            hi_b = mid - 1
     _ = ss
     return best
 
@@ -310,6 +358,7 @@ def fit_text_layout(
     *,
     ss: int = 1,
     already_split: Sequence[str] | None = None,
+    raise_on_overflow: bool = False,
 ) -> TextLayout:
     """Compute the single source-of-truth layout used by BOTH preview & exported output."""
     from .presets import default_font_for_text
@@ -358,6 +407,7 @@ def fit_text_layout(
         angle_deg=eff_angle,
         extrude_steps=spec.extrude_steps * ss,
         ss=ss,
+        raise_on_overflow=raise_on_overflow,
     )
     track_px = font_size * eff_track
     metrics = tuple(measure_line_metrics(fonts, ln, font_key, font_size, track_px) for ln in shaped_lines)
@@ -490,6 +540,7 @@ def render_styled_text_layer(
     *,
     ss: int = 3,
     already_split: Sequence[str] | None = None,
+    raise_on_overflow: bool = False,
 ) -> tuple[Image.Image, TextLayout]:
     """Render perfectly fitted, crisp, centered text RGBA cropped & guaranteed inside (target_w, target_h).
 
@@ -498,7 +549,10 @@ def render_styled_text_layer(
     """
     tw_ss = max(16, int(round(target_w * ss)))
     th_ss = max(14, int(round(target_h * ss)))
-    layout = fit_text_layout(fonts, text, float(tw_ss), float(th_ss), spec, ss=ss, already_split=already_split)
+    layout = fit_text_layout(
+        fonts, text, float(tw_ss), float(th_ss), spec,
+        ss=ss, already_split=already_split, raise_on_overflow=raise_on_overflow,
+    )
 
     # Extra generous canvas so shear/rotation/shadow never touch canvas edges before tight crop!
     pad_ss = max(24 * ss, int(layout.font_size * 0.65))

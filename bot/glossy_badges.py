@@ -156,73 +156,90 @@ def _split_badge_lines(text: str, fonts: FontManager, font_key: str, box_w: floa
     return split_balanced_lines(text, fonts, font_key, box_w, box_h, max_lines=2, line_gap_ratio=0.10)
 
 
-def render_custom_badge_rgba(bid_or_key: str, text: str, fonts: FontManager) -> Image.Image:
+def _hex_to_rgb(val: str | list[int], fallback: tuple[int, int, int]) -> tuple[int, int, int]:
+    if isinstance(val, (list, tuple)) and len(val) == 3:
+        return (int(val[0]), int(val[1]), int(val[2]))
+    if isinstance(val, str):
+        h = val.lstrip("#")
+        if len(h) == 6:
+            try:
+                return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+            except ValueError:
+                pass
+    return fallback
+
+
+def render_custom_badge_rgba(
+    bid_or_key: str,
+    text: str,
+    fonts: FontManager,
+    *,
+    raise_on_overflow: bool = False,
+) -> Image.Image:
     """Paint user's custom text directly onto the exact blank 3D glossy badge base using the shared text_engine."""
     meta = resolve_badge(bid_or_key)
     if not meta:
         raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
     base_file = meta.blank_path if meta.blank_path.exists() else meta.image_path
     base = Image.open(base_file).convert("RGBA")
-    zone = _get_zones().get(meta.bid) or {
-        "box": [0.12, 0.27, 0.65, 0.78],
-        "mode": "white",
-        "font_key": "impact",
-        "font_weight": "bold",
-        "angle": 4.0,
-        "shear": 0.14,
-        "letter_spacing": 0.015,
-        "stroke_ratio": 0.032,
-        "shadow_alpha": 140,
-        "extrude_steps": 0,
-        "min_font_size": 10,
-        "max_font_size": 220,
-        "align": "center",
-        "safe_pad_x": 0.04,
-        "safe_pad_y": 0.06,
-        "fill_top": [255, 255, 255],
-        "fill_bot": [232, 238, 248],
-        "shadow": [10, 14, 24],
-    }
-
-    x0f, y0f, x1f, y1f = zone["box"]
     bw, bh = base.size
-    bx0, by0 = int(round(bw * x0f)), int(round(bh * y0f))
-    bx1, by1 = int(round(bw * x1f)), int(round(bh * y1f))
-    zw, zh = max(24, bx1 - bx0), max(18, by1 - by0)
+    zone = _get_zones().get(meta.bid) or {}
+
+    if "textArea" in zone:
+        ta = zone["textArea"]
+        sm = zone.get("safeMargins") or {"top": 6, "right": 8, "bottom": 6, "left": 8}
+        bx0 = int(ta["x"]) + int(sm.get("left", 0))
+        by0 = int(ta["y"]) + int(sm.get("top", 0))
+        bx1 = int(ta["x"]) + int(ta["width"]) - int(sm.get("right", 0))
+        by1 = int(ta["y"]) + int(ta["height"]) - int(sm.get("bottom", 0))
+        zw = max(20, int(zone.get("maxTextWidth") or (bx1 - bx0)))
+        zh = max(14, int(zone.get("maxTextHeight") or (by1 - by0)))
+        cx = int(ta["x"]) + int(ta["width"]) // 2
+        cy = int(ta["y"]) + int(ta["height"]) // 2
+        ts = zone.get("textStyle") or {}
+        sh = ts.get("shadow") or {}
+        is_dark = bool(ts.get("isDarkText", zone.get("mode") == "dark"))
+        fill_top = _hex_to_rgb(ts.get("fillColor", "#FFFFFF"), (255, 255, 255))
+        fill_bot = _hex_to_rgb(ts.get("fillColorBottom", "#E6ECF7"), (230, 236, 247))
+        stroke_rgb = _hex_to_rgb(ts.get("strokeColor", "#0C121E"), (12, 18, 30))
+        shadow_rgb = _hex_to_rgb(sh.get("color", "#0A0E18"), (10, 14, 24))
+        spec = TextStyleSpec(
+            font_key=str(ts.get("fontFamily", "impact")),
+            font_weight=str(ts.get("fontWeight", "bold")),
+            uppercase=False,
+            letter_spacing=float(ts.get("letterSpacing", 0.015)),
+            fill_top=fill_top,
+            fill_bot=fill_bot,
+            stroke_rgb=stroke_rgb,
+            stroke_ratio=float(ts.get("strokeWidth", 0.0 if is_dark else 0.032)),
+            shadow_rgb=shadow_rgb,
+            shadow_alpha=int(sh.get("alpha", 0 if is_dark else 135)),
+            shadow_offset=(float(sh.get("offsetX", 0.03)), float(sh.get("offsetY", 0.055))),
+            shadow_blur=float(sh.get("blur", 0.05)),
+            extrude_steps=int(ts.get("extrudeSteps", 0)),
+            shear_x=float(ts.get("shearX", 0.14)),
+            angle_deg=float(ts.get("angleDeg", 4.0)),
+            align=str(zone.get("horizontalAlignment", "center")),
+            min_font_size=int(zone.get("minFontSize", 12)),
+            max_font_size=int(zone.get("maxFontSize", 160)),
+            line_gap_ratio=0.10,
+            # Safe margins are already applied to (zw, zh) above!
+            safe_pad_x=0.0,
+            safe_pad_y=0.0,
+            gloss_highlight=not is_dark,
+            is_dark_text=is_dark,
+            max_lines=int(zone.get("permittedLineCount", 1)),
+        )
+    else:
+        bx0, by0, bx1, by1 = int(bw * 0.12), int(bh * 0.27), int(bw * 0.65), int(bh * 0.78)
+        zw, zh = max(24, bx1 - bx0), max(18, by1 - by0)
+        cx, cy = (bx0 + bx1) // 2, (by0 + by1) // 2
+        spec = TextStyleSpec(font_key="impact", max_lines=2, safe_pad_x=0.04, safe_pad_y=0.06)
 
     raw_text = (text or "").strip()[:40] or meta.label_en
-    is_dark = zone.get("mode") == "dark"
-    spec = TextStyleSpec(
-        font_key=str(zone.get("font_key", "impact")),
-        font_weight=str(zone.get("font_weight", "bold")),
-        uppercase=False,  # Always preserve user's uppercase, lowercase & mixed-case text!
-        letter_spacing=float(zone.get("letter_spacing", 0.015)),
-        fill_top=tuple(int(c) for c in zone.get("fill_top", [255, 255, 255])),
-        fill_bot=tuple(int(c) for c in zone.get("fill_bot", [232, 238, 248])),
-        stroke_rgb=tuple(int(c) for c in zone.get("shadow", [10, 14, 24])),
-        stroke_ratio=float(zone.get("stroke_ratio", 0.0 if is_dark else 0.032)),
-        shadow_rgb=tuple(int(c) for c in zone.get("shadow", [10, 14, 24])),
-        shadow_alpha=int(zone.get("shadow_alpha", 0 if is_dark else 140)),
-        shadow_offset=(0.03, 0.055),
-        shadow_blur=0.05,
-        extrude_steps=int(zone.get("extrude_steps", 0)),
-        shear_x=float(zone.get("shear", 0.14)),
-        angle_deg=float(zone.get("angle", 4.0)),
-        align=str(zone.get("align", "center")),
-        min_font_size=int(zone.get("min_font_size", 10)),
-        max_font_size=int(zone.get("max_font_size", 220)),
-        line_gap_ratio=0.10,
-        safe_pad_x=float(zone.get("safe_pad_x", 0.04)),
-        safe_pad_y=float(zone.get("safe_pad_y", 0.06)),
-        gloss_highlight=not is_dark,
-        is_dark_text=is_dark,
-        max_lines=2,
-    )
-
-    small, _ = render_styled_text_layer(fonts, raw_text, zw, zh, spec, ss=3)
-    # Mathematically center tight ink layer inside the exact text-safe zone!
-    px = max(0, min(bw - small.width, (bx0 + bx1 - small.width) // 2))
-    py = max(0, min(bh - small.height, (by0 + by1 - small.height) // 2))
+    small, _ = render_styled_text_layer(fonts, raw_text, zw, zh, spec, ss=3, raise_on_overflow=raise_on_overflow)
+    px = max(0, min(bw - small.width, cx - small.width // 2))
+    py = max(0, min(bh - small.height, cy - small.height // 2))
     base.alpha_composite(small, (px, py))
     return base
 
@@ -275,17 +292,32 @@ def _slice_rgba_to_tiles(src: Image.Image, prefix: str, alt_emoji: str, tiles: i
     return out
 
 
-def render_custom_badge_preview(bid_or_key: str, text: str, fonts: FontManager) -> bytes:
+def render_custom_badge_preview(
+    bid_or_key: str,
+    text: str,
+    fonts: FontManager,
+    *,
+    raise_on_overflow: bool = False,
+) -> bytes:
     """Render exact 3D badge with user's custom text onto a sleek dark Telegram preview card."""
-    return _rgba_to_card_png(render_custom_badge_rgba(bid_or_key, text, fonts))
+    return _rgba_to_card_png(
+        render_custom_badge_rgba(bid_or_key, text, fonts, raise_on_overflow=raise_on_overflow)
+    )
 
 
-def slice_custom_badge_tiles(bid_or_key: str, text: str, fonts: FontManager, tiles: int = 2) -> list[RenderedEmoji]:
+def slice_custom_badge_tiles(
+    bid_or_key: str,
+    text: str,
+    fonts: FontManager,
+    tiles: int = 2,
+    *,
+    raise_on_overflow: bool = False,
+) -> list[RenderedEmoji]:
     """Slice a custom-text exact 3D badge into `tiles` seamless 100×100 transparent static emoji tiles."""
     badge_meta = resolve_badge(bid_or_key)
     if not badge_meta:
         raise FileNotFoundError(f"Unknown badge: {bid_or_key}")
-    rgba = render_custom_badge_rgba(badge_meta.bid, text, fonts)
+    rgba = render_custom_badge_rgba(badge_meta.bid, text, fonts, raise_on_overflow=raise_on_overflow)
     return _slice_rgba_to_tiles(rgba, f"{badge_meta.bid}_c", badge_meta.emoji, tiles=tiles)
 
 

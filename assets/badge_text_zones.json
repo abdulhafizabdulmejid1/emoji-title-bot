@@ -1,3001 +1,4175 @@
 {
   "f_live": {
-    "box": [
-      0.18,
-      0.25,
-      0.715,
-      0.82
+    "textArea": {
+      "x": 78,
+      "y": 56,
+      "width": 222,
+      "height": 124
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 13,
+      "bottom": 12,
+      "left": 13
+    },
+    "maxTextWidth": 196,
+    "maxTextHeight": 100,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 76,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "crown",
+        "x": 0,
+        "y": 0,
+        "width": 126,
+        "height": 72
+      },
+      {
+        "label": "play_icon",
+        "x": 302,
+        "y": 0,
+        "width": 118,
+        "height": 225
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.032,
+      "letterSpacing": 0.02,
+      "angleDeg": 7.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 7.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 225
   },
   "f_breaking": {
-    "box": [
-      0.15,
-      0.37,
-      0.895,
-      0.85
+    "textArea": {
+      "x": 65,
+      "y": 88,
+      "width": 313,
+      "height": 115
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 19,
+      "bottom": 12,
+      "left": 19
+    },
+    "maxTextWidth": 275,
+    "maxTextHeight": 91,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 69,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "left_icon",
+        "x": 0,
+        "y": 0,
+        "width": 63,
+        "height": 239
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 7.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 7.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 239
   },
   "f_update": {
-    "box": [
-      0.09,
-      0.24,
-      0.645,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 43,
+      "width": 231,
+      "height": 98
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 203,
+    "maxTextHeight": 78,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 272,
+        "y": 0,
+        "width": 148,
+        "height": 179
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 179
   },
   "f_news": {
-    "box": [
-      0.13,
-      0.27,
-      0.615,
-      0.81
+    "textArea": {
+      "x": 55,
+      "y": 52,
+      "width": 202,
+      "height": 102
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 178,
+    "maxTextHeight": 82,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 62,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 259,
+        "y": 0,
+        "width": 161,
+        "height": 193
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 193
   },
   "f_alert": {
-    "box": [
-      0.1,
-      0.24,
-      0.615,
-      0.78
+    "textArea": {
+      "x": 44,
+      "y": 46,
+      "width": 195,
+      "height": 94
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 12,
+      "bottom": 9,
+      "left": 12
+    },
+    "maxTextWidth": 171,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 241,
+        "y": 0,
+        "width": 179,
+        "height": 182
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#1C202A",
+      "fillColorBottom": "#0A0C12",
+      "strokeColor": "#FFE05A",
+      "strokeWidth": 0.0,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": true,
+      "shadow": {
+        "color": "#FFE05A",
+        "alpha": 0,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "dark",
     "bg": "yellow",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.0,
-    "shadow_alpha": 0,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      28,
-      32,
-      42
-    ],
-    "fill_bot": [
-      10,
-      12,
-      18
-    ],
-    "shadow": [
-      255,
-      224,
-      90
-    ],
     "w": 420,
     "h": 182
   },
   "f_urgent": {
-    "box": [
-      0.08,
-      0.38,
-      0.565,
-      0.78
+    "textArea": {
+      "x": 34,
+      "y": 90,
+      "width": 202,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 178,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 238,
+        "y": 0,
+        "width": 182,
+        "height": 237
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 237
   },
   "f_announcement": {
-    "box": [
-      0.26,
-      0.23,
-      0.925,
-      0.78
+    "textArea": {
+      "x": 118,
+      "y": 40,
+      "width": 262,
+      "height": 91
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 16,
+      "bottom": 9,
+      "left": 16
+    },
+    "maxTextWidth": 230,
+    "maxTextHeight": 73,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 55,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "megaphone",
+        "x": 0,
+        "y": 0,
+        "width": 116,
+        "height": 173
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.032,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.5,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.01,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 173
   },
   "f_trending": {
-    "box": [
-      0.11,
-      0.28,
-      0.705,
-      0.81
+    "textArea": {
+      "x": 47,
+      "y": 57,
+      "width": 248,
+      "height": 107
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 15,
+      "bottom": 11,
+      "left": 15
+    },
+    "maxTextWidth": 218,
+    "maxTextHeight": 85,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 65,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 297,
+        "y": 0,
+        "width": 123,
+        "height": 205
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 205
   },
   "f_sale": {
-    "box": [
-      0.13,
-      0.24,
-      0.65,
-      0.81
+    "textArea": {
+      "x": 55,
+      "y": 44,
+      "width": 217,
+      "height": 103
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 191,
+    "maxTextHeight": 83,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 274,
+        "y": 0,
+        "width": 146,
+        "height": 184
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 6.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 6.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 184
   },
   "f_new": {
-    "box": [
-      0.12,
-      0.25,
-      0.63,
-      0.82
+    "textArea": {
+      "x": 51,
+      "y": 48,
+      "width": 211,
+      "height": 108
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 13,
+      "bottom": 11,
+      "left": 13
+    },
+    "maxTextWidth": 185,
+    "maxTextHeight": 86,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 65,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 264,
+        "y": 0,
+        "width": 156,
+        "height": 193
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 193
   },
   "f_price": {
-    "box": [
-      0.12,
-      0.24,
-      0.595,
-      0.8
+    "textArea": {
+      "x": 51,
+      "y": 48,
+      "width": 198,
+      "height": 108
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 12,
+      "bottom": 11,
+      "left": 12
+    },
+    "maxTextWidth": 174,
+    "maxTextHeight": 86,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 65,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 251,
+        "y": 0,
+        "width": 169,
+        "height": 198
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.018,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.018,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 198
   },
   "f_discount": {
-    "box": [
-      0.09,
-      0.25,
-      0.685,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 49,
+      "width": 247,
+      "height": 106
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 15,
+      "bottom": 11,
+      "left": 15
+    },
+    "maxTextWidth": 217,
+    "maxTextHeight": 84,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 64,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 288,
+        "y": 0,
+        "width": 132,
+        "height": 196
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.15,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.15,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 196
   },
   "f_offer": {
-    "box": [
-      0.1,
-      0.25,
-      0.625,
-      0.81
+    "textArea": {
+      "x": 43,
+      "y": 47,
+      "width": 217,
+      "height": 104
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 191,
+    "maxTextHeight": 84,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 64,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 262,
+        "y": 0,
+        "width": 158,
+        "height": 189
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.018,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.018,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 189
   },
   "f_sold": {
-    "box": [
-      0.13,
-      0.25,
-      0.625,
-      0.79
+    "textArea": {
+      "x": 55,
+      "y": 48,
+      "width": 205,
+      "height": 103
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 181,
+    "maxTextHeight": 83,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 262,
+        "y": 0,
+        "width": 158,
+        "height": 194
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 4.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 194
   },
   "f_available": {
-    "box": [
-      0.09,
-      0.25,
-      0.665,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 44,
+      "width": 238,
+      "height": 97
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 210,
+    "maxTextHeight": 77,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 279,
+        "y": 0,
+        "width": 141,
+        "height": 178
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 178
   },
   "f_out_of_stock": {
-    "box": [
-      0.09,
-      0.17,
-      0.56,
-      0.87
+    "textArea": {
+      "x": 39,
+      "y": 31,
+      "width": 194,
+      "height": 128
+    },
+    "safeMargins": {
+      "top": 13,
+      "right": 12,
+      "bottom": 13,
+      "left": 12
+    },
+    "maxTextWidth": 170,
+    "maxTextHeight": 102,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 235,
+        "y": 0,
+        "width": 185,
+        "height": 185
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.01,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.01,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 185
   },
   "f_welcome": {
-    "box": [
-      0.1,
-      0.25,
-      0.675,
-      0.79
+    "textArea": {
+      "x": 43,
+      "y": 44,
+      "width": 238,
+      "height": 92
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 14,
+      "bottom": 9,
+      "left": 14
+    },
+    "maxTextWidth": 210,
+    "maxTextHeight": 74,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 56,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 283,
+        "y": 0,
+        "width": 137,
+        "height": 175
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 175
   },
   "f_join_us": {
-    "box": [
-      0.09,
-      0.28,
-      0.595,
-      0.79
+    "textArea": {
+      "x": 39,
+      "y": 51,
+      "width": 209,
+      "height": 90
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 13,
+      "bottom": 9,
+      "left": 13
+    },
+    "maxTextWidth": 183,
+    "maxTextHeight": 72,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 55,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 250,
+        "y": 0,
+        "width": 170,
+        "height": 181
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 181
   },
   "f_follow": {
-    "box": [
-      0.1,
-      0.25,
-      0.645,
-      0.81
+    "textArea": {
+      "x": 43,
+      "y": 46,
+      "width": 226,
+      "height": 100
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 198,
+    "maxTextHeight": 80,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 61,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 271,
+        "y": 0,
+        "width": 149,
+        "height": 183
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 183
   },
   "f_subscribe": {
-    "box": [
-      0.09,
-      0.25,
-      0.72,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 44,
+      "width": 261,
+      "height": 93
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 16,
+      "bottom": 9,
+      "left": 16
+    },
+    "maxTextWidth": 229,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 302,
+        "y": 0,
+        "width": 118,
+        "height": 174
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 174
   },
   "f_share": {
-    "box": [
-      0.11,
-      0.25,
-      0.6,
-      0.8
+    "textArea": {
+      "x": 47,
+      "y": 47,
+      "width": 203,
+      "height": 101
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 179,
+    "maxTextHeight": 81,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 62,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 252,
+        "y": 0,
+        "width": 168,
+        "height": 187
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.018,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.018,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 187
   },
   "f_thank_you": {
-    "box": [
-      0.1,
-      0.25,
-      0.705,
-      0.77
+    "textArea": {
+      "x": 43,
+      "y": 46,
+      "width": 251,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 15,
+      "bottom": 10,
+      "left": 15
+    },
+    "maxTextWidth": 221,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 296,
+        "y": 0,
+        "width": 124,
+        "height": 185
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 185
   },
   "f_admin": {
-    "box": [
-      0.1,
-      0.26,
-      0.605,
-      0.8
+    "textArea": {
+      "x": 43,
+      "y": 46,
+      "width": 209,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 183,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 254,
+        "y": 0,
+        "width": 166,
+        "height": 178
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.018,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.018,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 178
   },
   "f_official": {
-    "box": [
-      0.09,
-      0.26,
-      0.625,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 48,
+      "width": 221,
+      "height": 97
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 195,
+    "maxTextHeight": 77,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 262,
+        "y": 0,
+        "width": 158,
+        "height": 183
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.014,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 183
   },
   "f_tech": {
-    "box": [
-      0.11,
-      0.25,
-      0.59,
-      0.8
+    "textArea": {
+      "x": 47,
+      "y": 43,
+      "width": 199,
+      "height": 92
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 12,
+      "bottom": 9,
+      "left": 12
+    },
+    "maxTextWidth": 175,
+    "maxTextHeight": 74,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 56,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 248,
+        "y": 0,
+        "width": 172,
+        "height": 171
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 171
   },
   "f_online": {
-    "box": [
-      0.09,
-      0.25,
-      0.635,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 44,
+      "width": 226,
+      "height": 96
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 198,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 267,
+        "y": 0,
+        "width": 153,
+        "height": 177
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.016,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.016,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 177
   },
   "f_download": {
-    "box": [
-      0.08,
-      0.25,
-      0.715,
-      0.8
+    "textArea": {
+      "x": 34,
+      "y": 44,
+      "width": 264,
+      "height": 96
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 16,
+      "bottom": 10,
+      "left": 16
+    },
+    "maxTextWidth": 232,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 300,
+        "y": 0,
+        "width": 120,
+        "height": 177
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.15,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.15,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 177
   },
   "f_free": {
-    "box": [
-      0.13,
-      0.24,
-      0.615,
-      0.79
+    "textArea": {
+      "x": 55,
+      "y": 43,
+      "width": 201,
+      "height": 96
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 177,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 258,
+        "y": 0,
+        "width": 162,
+        "height": 178
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#1C202A",
+      "fillColorBottom": "#0A0C12",
+      "strokeColor": "#FFE05A",
+      "strokeWidth": 0.0,
+      "letterSpacing": 0.02,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": true,
+      "shadow": {
+        "color": "#FFE05A",
+        "alpha": 0,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "dark",
     "bg": "yellow",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.0,
-    "shadow_alpha": 0,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      28,
-      32,
-      42
-    ],
-    "fill_bot": [
-      10,
-      12,
-      18
-    ],
-    "shadow": [
-      255,
-      224,
-      90
-    ],
     "w": 420,
     "h": 178
   },
   "f_premium": {
-    "box": [
-      0.08,
-      0.26,
-      0.635,
-      0.8
+    "textArea": {
+      "x": 34,
+      "y": 46,
+      "width": 231,
+      "height": 93
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 14,
+      "bottom": 9,
+      "left": 14
+    },
+    "maxTextWidth": 203,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 267,
+        "y": 0,
+        "width": 153,
+        "height": 176
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 176
   },
   "f_new_drop": {
-    "box": [
-      0.08,
-      0.25,
-      0.665,
-      0.81
+    "textArea": {
+      "x": 34,
+      "y": 47,
+      "width": 243,
+      "height": 103
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 15,
+      "bottom": 10,
+      "left": 15
+    },
+    "maxTextWidth": 213,
+    "maxTextHeight": 83,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 279,
+        "y": 0,
+        "width": 141,
+        "height": 188
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.014,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 188
   },
   "f_software": {
-    "box": [
-      0.08,
-      0.27,
-      0.635,
-      0.78
+    "textArea": {
+      "x": 34,
+      "y": 47,
+      "width": 231,
+      "height": 86
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 14,
+      "bottom": 9,
+      "left": 14
+    },
+    "maxTextWidth": 203,
+    "maxTextHeight": 68,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 52,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 267,
+        "y": 0,
+        "width": 153,
+        "height": 173
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 173
   },
   "f_ai": {
-    "box": [
-      0.21,
-      0.21,
-      0.555,
-      0.82
+    "textArea": {
+      "x": 89,
+      "y": 40,
+      "width": 142,
+      "height": 115
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 9,
+      "bottom": 12,
+      "left": 9
+    },
+    "maxTextWidth": 124,
+    "maxTextHeight": 91,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 69,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 233,
+        "y": 0,
+        "width": 187,
+        "height": 191
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.025,
+      "angleDeg": 4.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.16,
-    "letter_spacing": 0.025,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 191
   },
   "f_vip": {
-    "box": [
-      0.24,
-      0.33,
-      0.75,
-      0.83
+    "textArea": {
+      "x": 107,
+      "y": 66,
+      "width": 206,
+      "height": 86
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 12,
+      "bottom": 9,
+      "left": 12
+    },
+    "maxTextWidth": 182,
+    "maxTextHeight": 68,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 52,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "left_ornament",
+        "x": 0,
+        "y": 0,
+        "width": 105,
+        "height": 193
+      },
+      {
+        "label": "right_ornament",
+        "x": 315,
+        "y": 0,
+        "width": 105,
+        "height": 193
+      },
+      {
+        "label": "crown",
+        "x": 63,
+        "y": 0,
+        "width": 189,
+        "height": 64
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.032,
+      "letterSpacing": 0.03,
+      "angleDeg": 0.0,
+      "shearX": 0.04,
+      "extrudeSteps": 1,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 0.0,
-    "shear": 0.04,
-    "letter_spacing": 0.03,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 1,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 193
   },
   "f_dm_us": {
-    "box": [
-      0.1,
-      0.24,
-      0.605,
-      0.78
+    "textArea": {
+      "x": 43,
+      "y": 43,
+      "width": 209,
+      "height": 96
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 183,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 254,
+        "y": 0,
+        "width": 166,
+        "height": 181
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.018,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.018,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 181
   },
   "f_coming_soon": {
-    "box": [
-      0.1,
-      0.2,
-      0.645,
-      0.85
+    "textArea": {
+      "x": 43,
+      "y": 35,
+      "width": 226,
+      "height": 114
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 14,
+      "bottom": 11,
+      "left": 14
+    },
+    "maxTextWidth": 198,
+    "maxTextHeight": 92,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 271,
+        "y": 0,
+        "width": 149,
+        "height": 177
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 177
   },
   "f_exclusive": {
-    "box": [
-      0.09,
-      0.26,
-      0.675,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 48,
+      "width": 242,
+      "height": 98
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 15,
+      "bottom": 10,
+      "left": 15
+    },
+    "maxTextWidth": 212,
+    "maxTextHeight": 78,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 283,
+        "y": 0,
+        "width": 137,
+        "height": 185
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.012,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 185
   },
   "f_limited": {
-    "box": [
-      0.1,
-      0.26,
-      0.675,
-      0.81
+    "textArea": {
+      "x": 43,
+      "y": 48,
+      "width": 238,
+      "height": 101
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 210,
+    "maxTextHeight": 81,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 62,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 283,
+        "y": 0,
+        "width": 137,
+        "height": 186
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 186
   },
   "f_open": {
-    "box": [
-      0.13,
-      0.25,
-      0.575,
-      0.79
+    "textArea": {
+      "x": 55,
+      "y": 46,
+      "width": 184,
+      "height": 98
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 11,
+      "bottom": 10,
+      "left": 11
+    },
+    "maxTextWidth": 162,
+    "maxTextHeight": 78,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 241,
+        "y": 0,
+        "width": 179,
+        "height": 184
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 4.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 184
   },
   "f_closed": {
-    "box": [
-      0.09,
-      0.25,
-      0.655,
-      0.81
+    "textArea": {
+      "x": 39,
+      "y": 45,
+      "width": 234,
+      "height": 99
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 206,
+    "maxTextHeight": 79,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 60,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 275,
+        "y": 0,
+        "width": 145,
+        "height": 180
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.016,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.016,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 180
   },
   "f_success": {
-    "box": [
-      0.09,
-      0.25,
-      0.675,
-      0.8
+    "textArea": {
+      "x": 39,
+      "y": 46,
+      "width": 242,
+      "height": 101
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 15,
+      "bottom": 10,
+      "left": 15
+    },
+    "maxTextWidth": 212,
+    "maxTextHeight": 81,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 62,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 283,
+        "y": 0,
+        "width": 137,
+        "height": 186
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.16,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 186
   },
   "p_vip": {
-    "box": [
-      0.24,
-      0.34,
-      0.76,
-      0.82
+    "textArea": {
+      "x": 107,
+      "y": 78,
+      "width": 206,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 182,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "left_ornament",
+        "x": 0,
+        "y": 0,
+        "width": 105,
+        "height": 216
+      },
+      {
+        "label": "right_ornament",
+        "x": 315,
+        "y": 0,
+        "width": 105,
+        "height": 216
+      },
+      {
+        "label": "crown",
+        "x": 63,
+        "y": 0,
+        "width": 189,
+        "height": 76
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "normal",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.032,
+      "letterSpacing": 0.03,
+      "angleDeg": 0.0,
+      "shearX": 0.0,
+      "extrudeSteps": 1,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 0.0,
-    "shear": 0.0,
-    "letter_spacing": 0.03,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 1,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 216
   },
   "p_premium": {
-    "box": [
-      0.1,
-      0.32,
-      0.72,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 83,
+      "width": 256,
+      "height": 107
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 15,
+      "bottom": 11,
+      "left": 15
+    },
+    "maxTextWidth": 226,
+    "maxTextHeight": 85,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 65,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 302,
+        "y": 0,
+        "width": 118,
+        "height": 244
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 3.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 3.0,
-    "shear": 0.12,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 244
   },
   "p_exclusive": {
-    "box": [
-      0.1,
-      0.39,
-      0.885,
-      0.81
+    "textArea": {
+      "x": 44,
+      "y": 95,
+      "width": 326,
+      "height": 99
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 20,
+      "bottom": 10,
+      "left": 20
+    },
+    "maxTextWidth": 286,
+    "maxTextHeight": 79,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 60,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "left_ornament",
+        "x": 0,
+        "y": 0,
+        "width": 42,
+        "height": 243
+      },
+      {
+        "label": "right_ornament",
+        "x": 372,
+        "y": 0,
+        "width": 48,
+        "height": 243
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 2.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 2.0,
-    "shear": 0.12,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 243
   },
   "p_special_offer": {
-    "box": [
-      0.11,
-      0.22,
-      0.625,
-      0.8
+    "textArea": {
+      "x": 48,
+      "y": 50,
+      "width": 210,
+      "height": 113
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 13,
+      "bottom": 11,
+      "left": 13
+    },
+    "maxTextWidth": 184,
+    "maxTextHeight": 91,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 56,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 260,
+        "y": 0,
+        "width": 160,
+        "height": 209
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white_gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 209
   },
   "p_limited_time": {
-    "box": [
-      0.11,
-      0.28,
-      0.585,
-      0.82
+    "textArea": {
+      "x": 46,
+      "y": 75,
+      "width": 204,
+      "height": 106
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 12,
+      "bottom": 11,
+      "left": 12
+    },
+    "maxTextWidth": 180,
+    "maxTextHeight": 84,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 52,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "crown",
+        "x": 0,
+        "y": 0,
+        "width": 168,
+        "height": 67
+      },
+      {
+        "label": "stopwatch",
+        "x": 256,
+        "y": 0,
+        "width": 164,
+        "height": 226
+      }
     ],
-    "mode": "white_gold",
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
+    "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 226
   },
   "p_top_quality": {
-    "box": [
-      0.1,
-      0.22,
-      0.62,
-      0.81
+    "textArea": {
+      "x": 44,
+      "y": 48,
+      "width": 212,
+      "height": 110
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 13,
+      "bottom": 11,
+      "left": 13
+    },
+    "maxTextWidth": 186,
+    "maxTextHeight": 88,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 55,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 258,
+        "y": 0,
+        "width": 162,
+        "height": 200
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white_gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 200
   },
   "p_pro": {
-    "box": [
-      0.39,
-      0.3,
-      0.855,
-      0.79
+    "textArea": {
+      "x": 166,
+      "y": 65,
+      "width": 191,
+      "height": 99
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 11,
+      "bottom": 10,
+      "left": 11
+    },
+    "maxTextWidth": 169,
+    "maxTextHeight": 79,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 60,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "left_icon",
+        "x": 0,
+        "y": 0,
+        "width": 164,
+        "height": 210
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.025,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.025,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 210
   },
   "p_best_choice": {
-    "box": [
-      0.11,
-      0.22,
-      0.615,
-      0.8
+    "textArea": {
+      "x": 48,
+      "y": 50,
+      "width": 206,
+      "height": 114
+    },
+    "safeMargins": {
+      "top": 11,
+      "right": 12,
+      "bottom": 11,
+      "left": 12
+    },
+    "maxTextWidth": 182,
+    "maxTextHeight": 92,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 256,
+        "y": 0,
+        "width": 164,
+        "height": 210
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 3.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white_gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 3.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 210
   },
   "p_trending": {
-    "box": [
-      0.1,
-      0.32,
-      0.675,
-      0.79
+    "textArea": {
+      "x": 44,
+      "y": 73,
+      "width": 237,
+      "height": 99
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 209,
+    "maxTextHeight": 79,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 60,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 283,
+        "y": 0,
+        "width": 137,
+        "height": 221
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 221
   },
   "p_featured": {
-    "box": [
-      0.08,
-      0.29,
-      0.695,
-      0.79
+    "textArea": {
+      "x": 36,
+      "y": 59,
+      "width": 254,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 15,
+      "bottom": 10,
+      "left": 15
+    },
+    "maxTextWidth": 224,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 292,
+        "y": 0,
+        "width": 128,
+        "height": 198
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 198
   },
   "p_new_update": {
-    "box": [
-      0.11,
-      0.24,
-      0.585,
-      0.82
+    "textArea": {
+      "x": 48,
+      "y": 56,
+      "width": 196,
+      "height": 125
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 12,
+      "bottom": 12,
+      "left": 12
+    },
+    "maxTextWidth": 172,
+    "maxTextHeight": 101,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 246,
+        "y": 0,
+        "width": 174,
+        "height": 223
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 223
   },
   "p_super_deal": {
-    "box": [
-      0.11,
-      0.22,
-      0.585,
-      0.81
+    "textArea": {
+      "x": 48,
+      "y": 53,
+      "width": 195,
+      "height": 122
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 12,
+      "bottom": 12,
+      "left": 12
+    },
+    "maxTextWidth": 171,
+    "maxTextHeight": 98,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 61,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 245,
+        "y": 0,
+        "width": 175,
+        "height": 222
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white_gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 222
   },
   "p_subscribe": {
-    "box": [
-      0.1,
-      0.3,
-      0.685,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 61,
+      "width": 242,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 15,
+      "bottom": 10,
+      "left": 15
+    },
+    "maxTextWidth": 212,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 288,
+        "y": 0,
+        "width": 132,
+        "height": 198
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 198
   },
   "p_follow": {
-    "box": [
-      0.1,
-      0.3,
-      0.645,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 61,
+      "width": 225,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 197,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 271,
+        "y": 0,
+        "width": 149,
+        "height": 198
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.016,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.016,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 198
   },
   "p_join_now": {
-    "box": [
-      0.1,
-      0.32,
-      0.595,
-      0.79
+    "textArea": {
+      "x": 44,
+      "y": 66,
+      "width": 204,
+      "height": 89
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 12,
+      "bottom": 9,
+      "left": 12
+    },
+    "maxTextWidth": 180,
+    "maxTextHeight": 71,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 54,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 250,
+        "y": 0,
+        "width": 170,
+        "height": 199
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 199
   },
   "p_thank_you": {
-    "box": [
-      0.1,
-      0.32,
-      0.665,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 65,
+      "width": 233,
+      "height": 91
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 14,
+      "bottom": 9,
+      "left": 14
+    },
+    "maxTextWidth": 205,
+    "maxTextHeight": 73,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 55,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 279,
+        "y": 0,
+        "width": 141,
+        "height": 197
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 197
   },
   "p_channel": {
-    "box": [
-      0.11,
-      0.32,
-      0.625,
-      0.8
+    "textArea": {
+      "x": 48,
+      "y": 68,
+      "width": 212,
+      "height": 96
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 186,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 262,
+        "y": 0,
+        "width": 158,
+        "height": 207
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.016,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.016,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 207
   },
   "p_official": {
-    "box": [
-      0.1,
-      0.29,
-      0.645,
-      0.79
+    "textArea": {
+      "x": 44,
+      "y": 58,
+      "width": 225,
+      "height": 94
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 14,
+      "bottom": 9,
+      "left": 14
+    },
+    "maxTextWidth": 197,
+    "maxTextHeight": 76,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 271,
+        "y": 0,
+        "width": 149,
+        "height": 195
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 195
   },
   "p_shop_now": {
-    "box": [
-      0.1,
-      0.29,
-      0.665,
-      0.79
+    "textArea": {
+      "x": 44,
+      "y": 54,
+      "width": 233,
+      "height": 86
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 14,
+      "bottom": 9,
+      "left": 14
+    },
+    "maxTextWidth": 205,
+    "maxTextHeight": 68,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 52,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 279,
+        "y": 0,
+        "width": 141,
+        "height": 179
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 179
   },
   "p_discount": {
-    "box": [
-      0.09,
-      0.29,
-      0.665,
-      0.8
+    "textArea": {
+      "x": 40,
+      "y": 61,
+      "width": 237,
+      "height": 99
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 209,
+    "maxTextHeight": 79,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 60,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 279,
+        "y": 0,
+        "width": 141,
+        "height": 202
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 202
   },
   "p_sale": {
-    "box": [
-      0.12,
-      0.26,
-      0.665,
-      0.8
+    "textArea": {
+      "x": 52,
+      "y": 53,
+      "width": 225,
+      "height": 103
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 197,
+    "maxTextHeight": 83,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 279,
+        "y": 0,
+        "width": 141,
+        "height": 198
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.035,
+      "letterSpacing": 0.02,
+      "angleDeg": 5.0,
+      "shearX": 0.16,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "color",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.16,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.035,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 198
   },
   "p_free": {
-    "box": [
-      0.12,
-      0.26,
-      0.585,
-      0.8
+    "textArea": {
+      "x": 52,
+      "y": 51,
+      "width": 192,
+      "height": 98
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 168,
+    "maxTextHeight": 78,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 246,
+        "y": 0,
+        "width": 174,
+        "height": 188
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#1C202A",
+      "fillColorBottom": "#0A0C12",
+      "strokeColor": "#FFE05A",
+      "strokeWidth": 0.0,
+      "letterSpacing": 0.02,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": true,
+      "shadow": {
+        "color": "#FFE05A",
+        "alpha": 0,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "dark",
     "bg": "yellow",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.02,
-    "stroke_ratio": 0.0,
-    "shadow_alpha": 0,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      28,
-      32,
-      42
-    ],
-    "fill_bot": [
-      10,
-      12,
-      18
-    ],
-    "shadow": [
-      255,
-      224,
-      90
-    ],
     "w": 420,
     "h": 188
   },
   "p_giveaway": {
-    "box": [
-      0.09,
-      0.29,
-      0.655,
-      0.8
+    "textArea": {
+      "x": 40,
+      "y": 58,
+      "width": 233,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 205,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 275,
+        "y": 0,
+        "width": 145,
+        "height": 194
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 194
   },
   "p_dont_miss": {
-    "box": [
-      0.1,
-      0.31,
-      0.635,
-      0.79
+    "textArea": {
+      "x": 44,
+      "y": 66,
+      "width": 221,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 195,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 267,
+        "y": 0,
+        "width": 153,
+        "height": 206
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 206
   },
   "p_welcome": {
-    "box": [
-      0.08,
-      0.29,
-      0.675,
-      0.79
+    "textArea": {
+      "x": 36,
+      "y": 57,
+      "width": 245,
+      "height": 92
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 15,
+      "bottom": 9,
+      "left": 15
+    },
+    "maxTextWidth": 215,
+    "maxTextHeight": 74,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 56,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 283,
+        "y": 0,
+        "width": 137,
+        "height": 191
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 191
   },
   "p_good_news": {
-    "box": [
-      0.11,
-      0.22,
-      0.555,
-      0.82
+    "textArea": {
+      "x": 48,
+      "y": 47,
+      "width": 183,
+      "height": 117
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 11,
+      "bottom": 12,
+      "left": 11
+    },
+    "maxTextWidth": 161,
+    "maxTextHeight": 93,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 58,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 233,
+        "y": 0,
+        "width": 187,
+        "height": 203
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 203
   },
   "p_update": {
-    "box": [
-      0.09,
-      0.27,
-      0.655,
-      0.8
+    "textArea": {
+      "x": 40,
+      "y": 55,
+      "width": 233,
+      "height": 101
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 205,
+    "maxTextHeight": 81,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 62,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 275,
+        "y": 0,
+        "width": 145,
+        "height": 197
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 197
   },
   "p_notice": {
-    "box": [
-      0.1,
-      0.29,
-      0.635,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 61,
+      "width": 221,
+      "height": 99
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 195,
+    "maxTextHeight": 79,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 60,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 267,
+        "y": 0,
+        "width": 153,
+        "height": 202
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 5.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 5.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 202
   },
   "p_alert": {
-    "box": [
-      0.1,
-      0.29,
-      0.625,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 61,
+      "width": 216,
+      "height": 98
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 190,
+    "maxTextHeight": 78,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 262,
+        "y": 0,
+        "width": 158,
+        "height": 204
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFF498",
+      "fillColorBottom": "#F2B218",
+      "strokeColor": "#301800",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.018,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#301800",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "gold",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.018,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      244,
-      152
-    ],
-    "fill_bot": [
-      242,
-      178,
-      24
-    ],
-    "shadow": [
-      48,
-      24,
-      0
-    ],
     "w": 420,
     "h": 204
   },
   "p_important": {
-    "box": [
-      0.09,
-      0.31,
-      0.685,
-      0.8
+    "textArea": {
+      "x": 40,
+      "y": 63,
+      "width": 246,
+      "height": 92
+    },
+    "safeMargins": {
+      "top": 9,
+      "right": 15,
+      "bottom": 9,
+      "left": 15
+    },
+    "maxTextWidth": 216,
+    "maxTextHeight": 74,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 56,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 288,
+        "y": 0,
+        "width": 132,
+        "height": 196
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 196
   },
   "p_coming_soon": {
-    "box": [
-      0.11,
-      0.24,
-      0.625,
-      0.83
+    "textArea": {
+      "x": 48,
+      "y": 52,
+      "width": 212,
+      "height": 119
+    },
+    "safeMargins": {
+      "top": 12,
+      "right": 13,
+      "bottom": 12,
+      "left": 13
+    },
+    "maxTextWidth": 186,
+    "maxTextHeight": 95,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 59,
+    "permittedLineCount": 2,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 262,
+        "y": 0,
+        "width": 158,
+        "height": 208
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.012,
+      "angleDeg": 4.0,
+      "shearX": 0.12,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.12,
-    "letter_spacing": 0.012,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 208
   },
   "p_join_us": {
-    "box": [
-      0.1,
-      0.3,
-      0.615,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 64,
+      "width": 212,
+      "height": 100
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 186,
+    "maxTextHeight": 80,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 61,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 258,
+        "y": 0,
+        "width": 162,
+        "height": 208
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.015,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.015,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 208
   },
   "p_dm_us": {
-    "box": [
-      0.11,
-      0.3,
-      0.605,
-      0.8
+    "textArea": {
+      "x": 48,
+      "y": 65,
+      "width": 204,
+      "height": 101
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 10,
+      "left": 12
+    },
+    "maxTextWidth": 180,
+    "maxTextHeight": 81,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 62,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 254,
+        "y": 0,
+        "width": 166,
+        "height": 210
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.016,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.016,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 210
   },
   "p_stay_tuned": {
-    "box": [
-      0.1,
-      0.3,
-      0.635,
-      0.8
+    "textArea": {
+      "x": 44,
+      "y": 62,
+      "width": 221,
+      "height": 95
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 13,
+      "bottom": 10,
+      "left": 13
+    },
+    "maxTextWidth": 195,
+    "maxTextHeight": 75,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 57,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 267,
+        "y": 0,
+        "width": 153,
+        "height": 199
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.014,
+      "angleDeg": 4.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 4.0,
-    "shear": 0.14,
-    "letter_spacing": 0.014,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 199
   },
   "p_thanks": {
-    "box": [
-      0.1,
-      0.35,
-      0.655,
-      0.79
+    "textArea": {
+      "x": 44,
+      "y": 87,
+      "width": 229,
+      "height": 103
+    },
+    "safeMargins": {
+      "top": 10,
+      "right": 14,
+      "bottom": 10,
+      "left": 14
+    },
+    "maxTextWidth": 201,
+    "maxTextHeight": 83,
+    "horizontalAlignment": "center",
+    "verticalAlignment": "center",
+    "minFontSize": 12,
+    "maxFontSize": 63,
+    "permittedLineCount": 1,
+    "decorationExclusionZones": [
+      {
+        "label": "right_icon",
+        "x": 275,
+        "y": 0,
+        "width": 145,
+        "height": 243
+      }
     ],
+    "textStyle": {
+      "fontFamily": "impact",
+      "fontWeight": "bold",
+      "fontStyle": "italic",
+      "fillColor": "#FFFFFF",
+      "fillColorBottom": "#E6ECF7",
+      "strokeColor": "#0C121E",
+      "strokeWidth": 0.03,
+      "letterSpacing": 0.016,
+      "angleDeg": 3.0,
+      "shearX": 0.14,
+      "extrudeSteps": 0,
+      "isDarkText": false,
+      "shadow": {
+        "color": "#0C121E",
+        "alpha": 135,
+        "offsetX": 0.03,
+        "offsetY": 0.055,
+        "blur": 0.05
+      }
+    },
     "mode": "white",
     "bg": "dark",
-    "font_key": "impact",
-    "font_weight": "bold",
-    "angle": 3.0,
-    "shear": 0.14,
-    "letter_spacing": 0.016,
-    "stroke_ratio": 0.03,
-    "shadow_alpha": 140,
-    "extrude_steps": 0,
-    "min_font_size": 10,
-    "max_font_size": 220,
-    "align": "center",
-    "safe_pad_x": 0.04,
-    "safe_pad_y": 0.06,
-    "fill_top": [
-      255,
-      255,
-      255
-    ],
-    "fill_bot": [
-      232,
-      238,
-      248
-    ],
-    "shadow": [
-      12,
-      18,
-      30
-    ],
     "w": 420,
     "h": 243
   }
