@@ -65,6 +65,7 @@ class RenderOptions:
     append_pack_name: str = ""
     template_fx: str = ""
     vip_nb_key: str = ""          # non-empty when building a text-free Nano Banana VIP 3D badge
+    nb_slant: str = ""            # "" (auto) | "upright" | "italic" for Nano Banana 3D badges
 
 
 # Curated order matching the exact stepper sequence (💎 Diamond Blue #1, 🔴 Red #2!)

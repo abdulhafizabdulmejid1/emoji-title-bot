@@ -637,26 +637,83 @@ def templates_kb(
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def vip_nano_detail_kb(lang: str, key: str, custom: bool = False) -> InlineKeyboardMarkup:
-    prefix = "nbc:build" if custom else f"nb:build:{key}"
+def vip_nano_detail_kb(
+    lang: str,
+    key: str,
+    custom: bool = False,
+    draft: RenderOptions | None = None,
+) -> InlineKeyboardMarkup:
+    """Full customization panel for Nano Banana 3D VIP badges (Font, Color, Case, Tilt, Lines, Tiles, Studio, Reset)."""
+    from .vip_nano_badges import NB_TEXT_COLORS
+
+    _ = custom
+    cur_font = draft.font if draft else "akira"
+    cur_color = draft.color if draft else "gold"
+    cur_tiles = draft.tiles if (draft and draft.tiles in (2, 3, 4)) else 3
+    cur_lines = draft.lines if (draft and draft.lines in (1, 2)) else 1
+    f_obj = FONTS.get(cur_font, FONTS["bold"])
+    f_lbl = f_obj.label_am if lang == "am" else f_obj.label_en
+    c_info = NB_TEXT_COLORS.get(cur_color, NB_TEXT_COLORS["gold"])
+    c_lbl = f"{c_info[0]} {c_info[2] if lang == 'am' else c_info[1]}"
+
+    if draft and draft.uppercase:
+        case_lbl = "AA UPPER"
+    elif draft and draft.lowercase:
+        case_lbl = "aa lower"
+    else:
+        case_lbl = "Aa Normal"
+
+    slant_val = draft.nb_slant if draft else ""
+    if slant_val == "italic":
+        slant_lbl = "𝐼 Italic"
+    elif slant_val == "upright":
+        slant_lbl = "I Upright"
+    else:
+        slant_lbl = "I Auto"
+
+    lines_lbl = f"↩️ {cur_lines} {'መስመር' if lang == 'am' else ('Line' if cur_lines == 1 else 'Lines')}"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(
-                    text=("✅ ፓክ ፍጠር (3 Tiles)" if lang == "am" else "✅ Create Pack (3 Tiles)"),
-                    callback_data=f"{prefix}:3",
-                    style="success",
-                )
+                InlineKeyboardButton(text="👈", callback_data="nbstep:font:prev"),
+                InlineKeyboardButton(text=f"🔤 {f_lbl}", callback_data="nbpick:font"),
+                InlineKeyboardButton(text="👉", callback_data="nbstep:font:next"),
+            ],
+            [
+                InlineKeyboardButton(text="👈", callback_data="nbstep:color:prev"),
+                InlineKeyboardButton(text=c_lbl, callback_data="nbpick:color"),
+                InlineKeyboardButton(text="👉", callback_data="nbstep:color:next"),
+            ],
+            [
+                InlineKeyboardButton(text=case_lbl, callback_data="nbtog:case"),
+                InlineKeyboardButton(text=slant_lbl, callback_data="nbtog:slant"),
+                InlineKeyboardButton(text=lines_lbl, callback_data="nbtog:lines"),
+            ],
+            [
+                InlineKeyboardButton(text=("✓ 2 Tiles" if cur_tiles == 2 else "2 Tiles"), callback_data="nbtiles:2"),
+                InlineKeyboardButton(text=("✓ 3 Tiles" if cur_tiles == 3 else "3 Tiles"), callback_data="nbtiles:3"),
+                InlineKeyboardButton(text=("✓ 4 Tiles" if cur_tiles == 4 else "4 Tiles"), callback_data="nbtiles:4"),
             ],
             [
                 InlineKeyboardButton(
-                    text=("2 Tiles" if lang == "am" else "2 Tiles"),
-                    callback_data=f"{prefix}:2",
+                    text=("✏️ ጽሁፍ ቀይር" if lang == "am" else "✏️ Edit Text"),
+                    callback_data=f"nb:edit:{key}",
+                ),
+                InlineKeyboardButton(
+                    text=("✅ ፓክ ፍጠር" if lang == "am" else "✅ Create Pack"),
+                    callback_data="nbc:build",
+                    style="success",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("⚡ አኒሜትድ ስቱዲዮ" if lang == "am" else "⚡ Animated Studio"),
+                    callback_data=f"nb:studio:{key}",
                     style="primary",
                 ),
                 InlineKeyboardButton(
-                    text=("✏️ ጽሁፍ ቀይር" if lang == "am" else "✏️ Edit Text"),
-                    callback_data=f"nb:edit:{key}",
+                    text=("🔄 ዳግም" if lang == "am" else "🔄 Reset"),
+                    callback_data=f"nb:reset:{key}",
                 ),
             ],
             [
@@ -667,6 +724,43 @@ def vip_nano_detail_kb(lang: str, key: str, custom: bool = False) -> InlineKeybo
             ],
         ]
     )
+
+
+def vip_nano_font_picker_kb(lang: str, key: str, current: str, text: str = "") -> InlineKeyboardMarkup:
+    keys = font_keys_for_text(text) if text else list(FONTS.keys())
+    items = [FONTS[k] for k in keys if k in FONTS]
+    rows: list[list[InlineKeyboardButton]] = []
+    for i in range(0, len(items), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=("✓ " if f.key == current else "") + f"{f.emoji} {f.label_am if lang == 'am' else f.label_en}",
+                    callback_data=f"nbset:font:{f.key}",
+                )
+                for f in items[i : i + 2]
+            ]
+        )
+    rows.append([InlineKeyboardButton(text=tr(lang, "btn_back"), callback_data=f"nb:back:{key}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def vip_nano_color_picker_kb(lang: str, key: str, current: str) -> InlineKeyboardMarkup:
+    from .vip_nano_badges import NB_TEXT_COLORS
+
+    items = list(NB_TEXT_COLORS.items())
+    rows: list[list[InlineKeyboardButton]] = []
+    for i in range(0, len(items), 2):
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=("✓ " if ck == current else "") + f"{em} {am if lang == 'am' else en}",
+                    callback_data=f"nbset:color:{ck}",
+                )
+                for ck, (em, en, am, *_) in items[i : i + 2]
+            ]
+        )
+    rows.append([InlineKeyboardButton(text=tr(lang, "btn_back"), callback_data=f"nb:back:{key}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def invite_kb(lang: str, invite_url: str, stars_price: int = 100) -> InlineKeyboardMarkup:

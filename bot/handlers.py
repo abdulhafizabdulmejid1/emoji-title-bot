@@ -74,7 +74,9 @@ from .keyboards import (
     support_exit_kb,
     templates_kb,
     tiles_picker_kb,
+    vip_nano_color_picker_kb,
     vip_nano_detail_kb,
+    vip_nano_font_picker_kb,
 )
 from .support_ai import ADMIN_HANDLE, ask_support_ai, clear_support_history
 from .templates import (
@@ -1334,9 +1336,47 @@ def build_router(
             templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"]), show_premium=False),
         )
 
+    async def _vip_nano_caption(lang: str, meta, draft: RenderOptions) -> str:
+        shown = html.escape(draft.text[:28] + ("…" if len(draft.text) > 28 else ""))
+        if lang == "am":
+            return (
+                f"💎 <b>{meta.emoji} {shown} 👑</b>\n"
+                "ፊደል፣ ቀለም፣ ቅርጽ እና ጽሁፍ ይቀይሩ — ወይም <b>⚡ አኒሜትድ ስቱዲዮ</b> ይክፈቱ!"
+            )
+        return (
+            f"💎 <b>{meta.emoji} {shown} 👑</b>\n"
+            "Change <b>font, color, case, tilt, lines &amp; tiles</b> — or open <b>⚡ Animated Studio</b>!"
+        )
+
+    async def _update_vip_nano_card(callback: CallbackQuery, uid: int, lang: str, meta, draft: RenderOptions, reply_markup=None, caption_override: str | None = None) -> None:
+        from .vip_nano_badges import render_vip_nano_preview
+
+        mid = callback.message.message_id
+        async with _limiter.render_semaphore:
+            prev = await asyncio.to_thread(render_vip_nano_preview, meta.key, draft.text, renderer.fonts, draft=draft)
+        cap = caption_override if caption_override is not None else await _vip_nano_caption(lang, meta, draft)
+        kb = reply_markup if reply_markup is not None else vip_nano_detail_kb(lang, meta.key, draft=draft)
+        try:
+            await callback.message.edit_media(
+                InputMediaPhoto(media=BufferedInputFile(prev, filename=f"vipnb_{meta.key}.png"), caption=cap),
+                reply_markup=kb,
+            )
+        except TelegramBadRequest as exc:
+            if "not modified" not in str(exc).lower():
+                sent = await callback.message.answer_photo(
+                    BufferedInputFile(prev, filename=f"vipnb_{meta.key}.png"),
+                    caption=cap,
+                    reply_markup=kb,
+                )
+                if sent:
+                    db.bind_draft_mem(uid, sent.message_id, draft)
+                    await db.save_draft(uid, draft, msg_id=sent.message_id)
+        else:
+            db.bind_draft_mem(uid, mid, draft)
+
     @router.callback_query(F.data.startswith("nb:pick:"))
     async def cb_vip_nano_pick(callback: CallbackQuery) -> None:
-        from .vip_nano_badges import VIP_NANO_MAP, render_vip_nano_preview
+        from .vip_nano_badges import VIP_NANO_MAP, default_vip_nano_draft, render_vip_nano_preview
 
         if not await guard_callback(callback):
             return
@@ -1357,21 +1397,19 @@ def build_router(
             )
             return
         lbl = meta.label_am if prefs.lang == "am" else meta.label_en
+        draft = default_vip_nano_draft(meta, lbl)
         await callback.answer(f"{meta.emoji} {lbl}")
         async with _limiter.render_semaphore:
-            prev = await asyncio.to_thread(render_vip_nano_preview, meta.key, lbl, renderer.fonts)
-        cap = (
-            f"💎 <b>{meta.emoji} {html.escape(lbl)} 👑</b>\n"
-            "የራስዎን ጽሁፍ (አማርኛ/English/العربية) ለመጻፍ <b>✏️ ጽሁፍ ቀይር</b> ይንኩ!"
-            if prefs.lang == "am"
-            else f"💎 <b>{meta.emoji} {html.escape(lbl)} 👑</b>\n"
-            "Build instantly or tap <b>✏️ Edit Text</b> to write any word in any language!"
-        )
-        await callback.message.answer_photo(
+            prev = await asyncio.to_thread(render_vip_nano_preview, meta.key, draft.text, renderer.fonts, draft=draft)
+        cap = await _vip_nano_caption(prefs.lang, meta, draft)
+        sent = await callback.message.answer_photo(
             BufferedInputFile(prev, filename=f"vipnb_{meta.key}.png"),
             caption=cap,
-            reply_markup=vip_nano_detail_kb(prefs.lang, meta.key, custom=False),
+            reply_markup=vip_nano_detail_kb(prefs.lang, meta.key, draft=draft),
         )
+        new_mid = sent.message_id if sent else None
+        db.bind_draft_mem(uid, new_mid, draft)
+        await db.save_draft(uid, draft, sync=True, msg_id=new_mid)
 
     @router.callback_query(F.data.startswith("nb:edit:"))
     async def cb_vip_nano_edit(callback: CallbackQuery) -> None:
@@ -1396,16 +1434,268 @@ def build_router(
             )
             return
         await callback.answer("✏️")
-        await db.set_pending_action(uid, f"nb_text:{meta.key}")
+        mid = callback.message.message_id if callback.message else None
+        await db.set_pending_action(uid, f"nb_text:{meta.key}:{mid}" if mid is not None else f"nb_text:{meta.key}")
         lbl = meta.label_am if prefs.lang == "am" else meta.label_en
         await callback.message.answer(
             f"✏️ <b>{meta.emoji} {html.escape(lbl)}</b> — የራስዎን ጽሁፍ ይላኩ!\n"
-            "3D ዲዛይኑ ሳይቀየር ንጹሕ ሆኖ በውስጡ ይቀመጣል (አማርኛ / English / العربية)።"
+            "የመረጡት ፊደልና ቀለም ተጠብቆ በ3D ዲዛይኑ ውስጥ ይቀመጣል (አማርኛ / English / العربية)።"
             if prefs.lang == "am"
             else f"✏️ <b>{meta.emoji} {html.escape(lbl)}</b> — send your text!\n"
-            "Rendered cleanly inside the blank 3D luxury glass (English / Amharic / Arabic / etc.).",
+            "Your chosen font, color &amp; style will be preserved (English / Amharic / Arabic / etc.).",
             reply_markup=cancel_kb(prefs.lang),
         )
+
+    @router.callback_query(F.data.startswith("nbstep:"))
+    async def cb_vip_nano_step(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import NB_COLOR_KEYS, VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.vip_nb_key:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = VIP_NANO_MAP.get(draft.vip_nb_key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        if _limiter.check_cooldown("nb_step", uid, 0.40) > 0:
+            await callback.answer("⏳")
+            return
+        _, field, direction = callback.data.split(":", 2)
+        delta = 1 if direction == "next" else -1
+        d = dict(draft.__dict__)
+        if field == "font":
+            f_keys = font_keys_for_text(draft.text)
+            idx = f_keys.index(draft.font) if draft.font in f_keys else 0
+            d["font"] = f_keys[(idx + delta) % len(f_keys)]
+        elif field == "color":
+            idx = NB_COLOR_KEYS.index(draft.color) if draft.color in NB_COLOR_KEYS else 0
+            d["color"] = NB_COLOR_KEYS[(idx + delta) % len(NB_COLOR_KEYS)]
+        updated = RenderOptions(**d)
+        await callback.answer()
+        await db.save_draft(uid, updated, msg_id=mid)
+        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated)
+
+    @router.callback_query(F.data.startswith("nbpick:"))
+    async def cb_vip_nano_picker(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.vip_nb_key:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = VIP_NANO_MAP.get(draft.vip_nb_key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        kind = callback.data.split(":", 1)[1]
+        await callback.answer()
+        if kind == "font":
+            await _safe_edit_markup(callback.message, tr(prefs.lang, "pick_font"), vip_nano_font_picker_kb(prefs.lang, meta.key, draft.font, draft.text))
+        elif kind == "color":
+            await _safe_edit_markup(callback.message, tr(prefs.lang, "pick_color"), vip_nano_color_picker_kb(prefs.lang, meta.key, draft.color))
+
+    @router.callback_query(F.data.startswith("nbset:"))
+    async def cb_vip_nano_set(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import NB_TEXT_COLORS, VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.vip_nb_key:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = VIP_NANO_MAP.get(draft.vip_nb_key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        _, field, value = callback.data.split(":", 2)
+        d = dict(draft.__dict__)
+        if field == "font" and value in FONTS:
+            d["font"] = value
+            keep_cap = tr(prefs.lang, "pick_font")
+            updated = RenderOptions(**d)
+            keep_kb = vip_nano_font_picker_kb(prefs.lang, meta.key, updated.font, updated.text)
+        elif field == "color" and value in NB_TEXT_COLORS:
+            d["color"] = value
+            keep_cap = tr(prefs.lang, "pick_color")
+            updated = RenderOptions(**d)
+            keep_kb = vip_nano_color_picker_kb(prefs.lang, meta.key, updated.color)
+        else:
+            await callback.answer()
+            return
+        await callback.answer("✓")
+        await db.save_draft(uid, updated, msg_id=mid)
+        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated, reply_markup=keep_kb, caption_override=keep_cap)
+
+    @router.callback_query(F.data.startswith("nbtog:"))
+    async def cb_vip_nano_toggle(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.vip_nb_key:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = VIP_NANO_MAP.get(draft.vip_nb_key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        what = callback.data.split(":", 1)[1]
+        d = dict(draft.__dict__)
+        if what == "case":
+            if not draft.uppercase and not draft.lowercase:
+                d["uppercase"], d["lowercase"] = True, False
+            elif draft.uppercase:
+                d["uppercase"], d["lowercase"] = False, True
+            else:
+                d["uppercase"], d["lowercase"] = False, False
+        elif what == "slant":
+            order = ["", "italic", "upright"]
+            idx = order.index(draft.nb_slant) if draft.nb_slant in order else 0
+            d["nb_slant"] = order[(idx + 1) % len(order)]
+        elif what == "lines":
+            d["lines"] = 2 if draft.lines == 1 else 1
+        updated = RenderOptions(**d)
+        await callback.answer("✓")
+        await db.save_draft(uid, updated, msg_id=mid)
+        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated)
+
+    @router.callback_query(F.data.startswith("nbtiles:"))
+    async def cb_vip_nano_tiles(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.vip_nb_key:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = VIP_NANO_MAP.get(draft.vip_nb_key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        raw_n = callback.data.split(":", 1)[1]
+        n = max(2, min(4, int(raw_n) if raw_n.isdigit() else 3))
+        updated = RenderOptions(**{**draft.__dict__, "tiles": n})
+        await callback.answer(f"{n} Tiles")
+        await db.save_draft(uid, updated, msg_id=mid)
+        await _safe_edit_markup(callback.message, await _vip_nano_caption(prefs.lang, meta, updated), vip_nano_detail_kb(prefs.lang, meta.key, draft=updated))
+
+    @router.callback_query(F.data.startswith("nb:back:"))
+    async def cb_vip_nano_back(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 2)[2]
+        meta = VIP_NANO_MAP.get(key)
+        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
+        if not meta or not draft:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        await callback.answer()
+        await _safe_edit_markup(callback.message, await _vip_nano_caption(prefs.lang, meta, draft), vip_nano_detail_kb(prefs.lang, meta.key, draft=draft))
+
+    @router.callback_query(F.data.startswith("nb:reset:"))
+    async def cb_vip_nano_reset(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP, default_vip_nano_draft
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        mid = callback.message.message_id
+        key = callback.data.split(":", 2)[2]
+        meta = VIP_NANO_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        old = await db.get_draft(uid, msg_id=mid)
+        cur_txt = old.text if (old and old.text.strip()) else (meta.label_am if prefs.lang == "am" else meta.label_en)
+        updated = default_vip_nano_draft(meta, cur_txt)
+        await callback.answer("🔄 Reset!")
+        await db.save_draft(uid, updated, sync=True, msg_id=mid)
+        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated)
+
+    @router.callback_query(F.data.startswith("nb:studio:"))
+    async def cb_vip_nano_studio(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP, default_vip_nano_draft, vip_nano_to_studio_options
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 2)[2]
+        meta = VIP_NANO_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
+            return
+        await callback.answer("⚡")
+        cur_draft = await db.get_draft(uid, msg_id=callback.message.message_id)
+        if not cur_draft or cur_draft.vip_nb_key != meta.key:
+            cur_draft = default_vip_nano_draft(meta, meta.label_am if prefs.lang == "am" else meta.label_en)
+        opts = vip_nano_to_studio_options(meta, cur_draft)
+        sent = await _send_or_update_preview(callback.message, renderer, prefs.lang, opts, edit_existing=False)
+        new_mid = sent.message_id if sent else None
+        db.bind_draft_mem(uid, new_mid, opts)
+        try:
+            await db.save_draft(uid, opts, sync=True, msg_id=new_mid)
+        except Exception as exc:
+            logger.warning("Failed to save VIP Nano studio draft for %d: %s", uid, exc)
+            await callback.message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+            return
+        await db.set_pending_action(uid, f"edit_text:{new_mid}" if new_mid is not None else "edit_text")
 
     async def _build_vip_nano_pack(
         callback: CallbackQuery,
@@ -1441,7 +1731,9 @@ def build_router(
         _refund_credit_once = _make_credit_refunder(db, uid, lambda: credit_reserved and not pack_created)
         try:
             async with _limiter.render_semaphore:
-                tiles_list = await asyncio.to_thread(slice_vip_nano_tiles, key, label_text, renderer.fonts, tiles_n)
+                tiles_list = await asyncio.to_thread(
+                    slice_vip_nano_tiles, key, label_text, renderer.fonts, tiles_n, draft=retry_draft
+                )
             on_prog = _make_throttled_progress(status_msg, lang, "uploading", min_interval=2.0)
 
             async def on_flood(sec: int) -> None:
@@ -1556,7 +1848,7 @@ def build_router(
         lbl = meta.label_am if prefs.lang == "am" else meta.label_en
         await _build_vip_nano_pack(callback, bot, meta.key, lbl, tiles_n, f"nb:build:{meta.key}:{tiles_n}")
 
-    @router.callback_query(F.data.startswith("nbc:build:"))
+    @router.callback_query(F.data.startswith("nbc:build"))
     async def cb_vip_nano_custom_build(callback: CallbackQuery, bot: Bot) -> None:
         from .vip_nano_badges import VIP_NANO_MAP
 
@@ -1565,12 +1857,13 @@ def build_router(
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         parts = callback.data.split(":")
-        tiles_n = max(2, min(4, int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 3))
         mid = callback.message.message_id if callback.message else None
         draft = await db.get_draft(uid, msg_id=mid)
         if not draft or not draft.vip_nb_key:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
+        tiles_n = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else (draft.tiles if draft.tiles in (2, 3, 4) else 3)
+        tiles_n = max(2, min(4, tiles_n))
         meta = VIP_NANO_MAP.get(draft.vip_nb_key)
         if not meta:
             await callback.answer("Not found", show_alert=True)
@@ -2155,9 +2448,11 @@ def build_router(
 
         if pending and pending.startswith("nb_text:"):
             from .text_engine import TextCannotFitError
-            from .vip_nano_badges import VIP_NANO_MAP, render_vip_nano_preview
+            from .vip_nano_badges import VIP_NANO_MAP, default_vip_nano_draft, render_vip_nano_preview
 
-            key = pending.split(":", 1)[1]
+            p_parts = pending.split(":")
+            key = p_parts[1] if len(p_parts) > 1 else ""
+            src_mid = int(p_parts[2]) if len(p_parts) > 2 and p_parts[2].isdigit() else None
             meta = VIP_NANO_MAP.get(key)
             if not meta:
                 await db.set_pending_action(uid, None)
@@ -2176,10 +2471,22 @@ def build_router(
                 await message.answer(tr(prefs.lang, "moderation_blocked"))
                 return
             clean_txt = raw.strip()[:40]
+            prev_draft = await db.get_draft(uid, msg_id=src_mid) if src_mid is not None else None
+            if prev_draft and prev_draft.vip_nb_key == meta.key:
+                # Preserve user's custom Font, Color, Case, Slant, Lines & Tiles when changing text!
+                opts = RenderOptions(
+                    **{
+                        **prev_draft.__dict__,
+                        "text": clean_txt,
+                        "font": default_font_for_text(clean_txt, prev_draft.font),
+                    }
+                )
+            else:
+                opts = default_vip_nano_draft(meta, clean_txt)
             try:
                 async with _limiter.render_semaphore:
                     prev = await asyncio.to_thread(
-                        render_vip_nano_preview, meta.key, clean_txt, renderer.fonts, raise_on_overflow=True
+                        render_vip_nano_preview, meta.key, clean_txt, renderer.fonts, draft=opts, raise_on_overflow=True
                     )
             except TextCannotFitError as fit_exc:
                 tip = (
@@ -2191,28 +2498,11 @@ def build_router(
                 )
                 await message.answer(tip, reply_markup=cancel_kb(prefs.lang))
                 return
-            cap = (
-                f"💎 <b>{meta.emoji} {html.escape(clean_txt)} 👑</b>\n"
-                "ፓክ ለመፍጠር መጠን ይምረጡ!"
-                if prefs.lang == "am"
-                else f"💎 <b>{meta.emoji} {html.escape(clean_txt)} 👑</b>\n"
-                "Luxury 3D badge ready — pick pack width!"
-            )
+            cap = await _vip_nano_caption(prefs.lang, meta, opts)
             sent = await message.answer_photo(
                 BufferedInputFile(prev, filename=f"vipnb_{meta.key}_custom.png"),
                 caption=cap,
-                reply_markup=vip_nano_detail_kb(prefs.lang, meta.key, custom=True),
-            )
-            opts = RenderOptions(
-                text=clean_txt,
-                mode="banner",
-                style="luxury",
-                color="gold",
-                font="bold",
-                fmt="static",
-                animation="none",
-                lines=1,
-                vip_nb_key=meta.key,
+                reply_markup=vip_nano_detail_kb(prefs.lang, meta.key, draft=opts),
             )
             new_mid = sent.message_id if sent else None
             db.bind_draft_mem(uid, new_mid, opts)
