@@ -84,6 +84,28 @@ def fx_safe_pads(fx: str, w: int, h: int, sc: float) -> tuple[float, float, floa
         return (24 * sc, 24 * sc, 6 * sc, 6 * sc)
     if fx == "bolt_flash":
         return (72 * sc, 72 * sc, 0.0, 0.0)
+    if fx == "sold_stamp":
+        return (34 * sc, 86 * sc, 8 * sc, 8 * sc)
+    if fx == "check_circle":
+        return (86 * sc, 24 * sc, 0.0, 0.0)
+    if fx == "closed_sign":
+        return (84 * sc, 24 * sc, 0.0, 0.0)
+    if fx == "wifi_signal":
+        return (24 * sc, 86 * sc, 0.0, 0.0)
+    if fx == "plus_badge":
+        return (86 * sc, 24 * sc, 0.0, 0.0)
+    if fx == "bell_ring":
+        return (24 * sc, 88 * sc, 6 * sc, 0.0)
+    if fx == "share_arrow":
+        return (24 * sc, 84 * sc, 0.0, 0.0)
+    if fx == "gear_chip":
+        return (24 * sc, 88 * sc, 0.0, 0.0)
+    if fx == "shield_badge":
+        return (86 * sc, 28 * sc, 12 * sc, 8 * sc)
+    if fx == "megaphone_fx":
+        return (94 * sc, 48 * sc, 8 * sc, 8 * sc)
+    if fx == "heart_glow":
+        return (24 * sc, 86 * sc, 0.0, 0.0)
     return (0.0, 0.0, 0.0, 0.0)
 
 
@@ -565,6 +587,106 @@ def apply_template_fx_pillow(canvas: Image.Image, fx: str, palette: ColorPalette
         _star5(d, 44 * sc, h * 0.5, 16 * sc, (*gold, 250), (*gold_edge, 220), max(1, int(2 * sc)))
         _star5(d, w - 44 * sc, h * 0.5, 16 * sc, (*gold, 250), (*gold_edge, 220), max(1, int(2 * sc)))
 
+    # -------- 11 NEW crisp everyday & VIP vector icons --------
+    elif fx == "sold_stamp":
+        cx, cy, rr = w - 60 * sc, h * 0.5, 26 * sc
+        d.ellipse((cx - rr - 4 * sc, cy - rr - 4 * sc, cx + rr + 4 * sc, cy + rr + 4 * sc), fill=(255, 255, 255, 240))
+        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(220, 38, 38, 255))
+        lw = max(3, int(6.5 * sc))
+        d.line([(cx - rr * 0.42, cy - rr * 0.42), (cx + rr * 0.42, cy + rr * 0.42)], fill=(255, 255, 255, 255), width=lw)
+        d.line([(cx + rr * 0.42, cy - rr * 0.42), (cx - rr * 0.42, cy + rr * 0.42)], fill=(255, 255, 255, 255), width=lw)
+
+    elif fx == "check_circle":
+        cx, cy, rr = 60 * sc, h * 0.5, 26 * sc
+        d.ellipse((cx - rr - 4 * sc, cy - rr - 4 * sc, cx + rr + 4 * sc, cy + rr + 4 * sc), fill=(255, 255, 255, 255))
+        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(16, 185, 129, 255))
+        lw = max(3, int(6.5 * sc))
+        d.line([(cx - rr * 0.44, cy + rr * 0.04), (cx - rr * 0.12, cy + rr * 0.36), (cx + rr * 0.46, cy - rr * 0.30)], fill=(255, 255, 255, 255), width=lw, joint="curve")
+
+    elif fx == "closed_sign":
+        cx, cy, rr = 58 * sc, h * 0.5, 24 * sc
+        lw = max(3, int(6 * sc))
+        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(255, 255, 255, 245), width=lw)
+        d.ellipse((cx - rr + 2 * sc, cy - rr + 2 * sc, cx + rr - 2 * sc, cy + rr - 2 * sc), outline=(239, 68, 68, 255), width=max(2, int(4 * sc)))
+        d.line([(cx - rr * 0.65, cy + rr * 0.65), (cx + rr * 0.65, cy - rr * 0.65)], fill=(239, 68, 68, 255), width=lw)
+
+    elif fx == "wifi_signal":
+        wx, wy = w - 60 * sc, h * 0.5 + 16 * sc
+        lw = max(3, int(5.5 * sc))
+        for rr in (16 * sc, 30 * sc, 44 * sc):
+            d.arc((wx - rr, wy - rr, wx + rr, wy + rr), start=220, end=320, fill=(255, 255, 255, 250), width=lw)
+        d.ellipse((wx - 7 * sc, wy - 7 * sc, wx + 7 * sc, wy + 7 * sc), fill=(255, 255, 255, 255))
+
+    elif fx == "plus_badge":
+        cx, cy, rr = 60 * sc, h * 0.5, 26 * sc
+        d.ellipse((cx - rr - 3 * sc, cy - rr - 3 * sc, cx + rr + 3 * sc, cy + rr + 3 * sc), fill=(255, 255, 255, 235))
+        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=(*hi, 255))
+        lw = max(3, int(6.5 * sc))
+        d.line([(cx - rr * 0.45, cy), (cx + rr * 0.45, cy)], fill=(*dark, 245), width=lw)
+        d.line([(cx, cy - rr * 0.45), (cx, cy + rr * 0.45)], fill=(*dark, 245), width=lw)
+
+    elif fx == "bell_ring":
+        bx, by, bs = w - 60 * sc, h * 0.5, 24 * sc
+        d.pieslice((bx - bs * 0.85, by - bs * 0.95, bx + bs * 0.85, by + bs * 0.65), start=180, end=360, fill=(*gold, 255), outline=(*gold_edge, 240), width=max(2, int(3 * sc)))
+        d.polygon([(bx - bs * 0.85, by - bs * 0.15), (bx + bs * 0.85, by - bs * 0.15), (bx + bs * 1.10, by + bs * 0.62), (bx - bs * 1.10, by + bs * 0.62)], fill=(*gold, 255), outline=(*gold_edge, 240), width=max(2, int(3 * sc)))
+        d.ellipse((bx - 6 * sc, by + bs * 0.58, bx + 6 * sc, by + bs * 1.05), fill=(*gold, 255), outline=(*gold_edge, 240), width=2)
+        d.ellipse((bx - 4 * sc, by - bs * 1.20, bx + 4 * sc, by - bs * 0.88), fill=(*gold, 255))
+        lw = max(2, int(3.5 * sc))
+        d.arc((bx - bs * 1.45, by - bs * 0.8, bx - bs * 0.65, by + bs * 0.2), start=140, end=220, fill=(255, 255, 255, 240), width=lw)
+        d.arc((bx + bs * 0.65, by - bs * 0.8, bx + bs * 1.45, by + bs * 0.2), start=-40, end=40, fill=(255, 255, 255, 240), width=lw)
+
+    elif fx == "share_arrow":
+        sx, sy, ss = w - 60 * sc, h * 0.5, 24 * sc
+        pts = [
+            (sx + ss * 0.95, sy - ss * 0.15),
+            (sx + ss * 0.05, sy - ss * 0.95),
+            (sx + ss * 0.05, sy - ss * 0.42),
+            (sx - ss * 0.85, sy - ss * 0.25),
+            (sx - ss * 0.95, sy + ss * 0.72),
+            (sx - ss * 0.25, sy + ss * 0.15),
+            (sx + ss * 0.05, sy + ss * 0.15),
+            (sx + ss * 0.05, sy + ss * 0.65),
+        ]
+        d.polygon(pts, fill=(255, 255, 255, 255))
+
+    elif fx == "gear_chip":
+        cx, cy, s = w - 60 * sc, h * 0.5, 20 * sc
+        lw = max(2, int(4 * sc))
+        for off in (-10 * sc, 0.0, 10 * sc):
+            d.line([(cx + off, cy - s - 9 * sc), (cx + off, cy + s + 9 * sc)], fill=(125, 211, 252, 245), width=lw)
+            d.line([(cx - s - 9 * sc, cy + off), (cx + s + 9 * sc, cy + off)], fill=(125, 211, 252, 245), width=lw)
+        d.rounded_rectangle((cx - s, cy - s, cx + s, cy + s), radius=max(4, int(6 * sc)), fill=(15, 23, 42, 255), outline=(255, 255, 255, 250), width=max(2, int(3.5 * sc)))
+        d.rounded_rectangle((cx - s * 0.46, cy - s * 0.46, cx + s * 0.46, cy + s * 0.46), radius=3, fill=(56, 189, 248, 255))
+
+    elif fx == "shield_badge":
+        sx, sy, ss = 60 * sc, h * 0.5, 26 * sc
+        sh = [
+            (sx, sy - ss),
+            (sx + ss * 0.85, sy - ss * 0.62),
+            (sx + ss * 0.72, sy + ss * 0.25),
+            (sx, sy + ss),
+            (sx - ss * 0.72, sy + ss * 0.25),
+            (sx - ss * 0.85, sy - ss * 0.62),
+        ]
+        d.polygon(sh, fill=(59, 130, 246, 255), outline=(*gold, 255), width=max(2, int(4.5 * sc)))
+        _star5(d, sx, sy - 2 * sc, 11 * sc, (*gold, 255))
+
+    elif fx == "megaphone_fx":
+        mx, my, ms = 66 * sc, h * 0.5, 25 * sc
+        d.polygon([(mx - ms * 0.9, my - ms * 0.28), (mx + ms * 0.55, my - ms * 0.88), (mx + ms * 0.55, my + ms * 0.78), (mx - ms * 0.9, my + ms * 0.22)], fill=(255, 255, 255, 255), outline=(15, 23, 42, 200), width=2)
+        d.rectangle((mx - ms * 0.45, my + ms * 0.25, mx - ms * 0.10, my + ms * 0.95), fill=(*gold, 255), outline=(*gold_edge, 230), width=2)
+        d.arc((mx + ms * 0.55, my - ms * 0.62, mx + ms * 1.15, my + ms * 0.52), start=-55, end=55, fill=(*gold, 250), width=max(2, int(4.5 * sc)))
+
+    elif fx == "heart_glow":
+        hx, hy, hs = w - 60 * sc, h * 0.5 - 2 * sc, 21 * sc
+        d.ellipse((hx - hs * 1.12, hy - hs * 0.95, hx + hs * 0.14, hy + hs * 0.35), fill=(255, 255, 255, 255))
+        d.ellipse((hx - hs * 0.14, hy - hs * 0.95, hx + hs * 1.12, hy + hs * 0.35), fill=(255, 255, 255, 255))
+        d.polygon([(hx - hs * 1.06, hy - hs * 0.05), (hx + hs * 1.06, hy - hs * 0.05), (hx, hy + hs * 1.25)], fill=(255, 255, 255, 255))
+        s2 = hs * 0.78
+        d.ellipse((hx - s2 * 1.12, hy - s2 * 0.95, hx + s2 * 0.14, hy + s2 * 0.35), fill=(244, 63, 94, 255))
+        d.ellipse((hx - s2 * 0.14, hy - s2 * 0.95, hx + s2 * 1.12, hy + s2 * 0.35), fill=(244, 63, 94, 255))
+        d.polygon([(hx - s2 * 1.06, hy - s2 * 0.05), (hx + s2 * 1.06, hy - s2 * 0.05), (hx, hy + s2 * 1.25)], fill=(244, 63, 94, 255))
+
     else:
         return canvas
 
@@ -763,9 +885,17 @@ def build_tgs_fx_layers(
             ind += 1
             layers.append(_circle_layer(ind, f"bb_{ind}", [bx, 126], 16, (255, 248, 195), p_ks, s_ks, r_ks, o_ks, op))
             ind += 1
-    elif fx in ("gift_bow", "price_tag", "discount_pct", "dm_bubbles", "news_desk"):
-        cx_i = lx if fx == "news_desk" else rx
-        col_i = (236, 72, 153) if fx == "discount_pct" else ((239, 68, 68) if fx == "gift_bow" else (255, 255, 255) if fx in ("dm_bubbles", "news_desk") else gold)
+    elif fx in ("gift_bow", "price_tag", "discount_pct", "dm_bubbles", "news_desk", "sold_stamp", "check_circle", "closed_sign", "wifi_signal", "plus_badge", "bell_ring", "share_arrow", "gear_chip", "shield_badge", "megaphone_fx", "heart_glow"):
+        cx_i = lx if fx in ("news_desk", "check_circle", "closed_sign", "plus_badge", "shield_badge", "megaphone_fx") else rx
+        col_i = (
+            (236, 72, 153) if fx == "discount_pct"
+            else (239, 68, 68) if fx in ("gift_bow", "sold_stamp", "closed_sign")
+            else (244, 63, 94) if fx == "heart_glow"
+            else (16, 185, 129) if fx == "check_circle"
+            else (56, 189, 248) if fx in ("gear_chip", "shield_badge")
+            else gold if fx in ("price_tag", "bell_ring")
+            else (255, 255, 255)
+        )
         layers.append(_circle_layer(ind, "icon_badge", [cx_i, 0], 44, col_i, p_ks, s_ks, r_ks, o_ks, op))
     elif fx in ("sale_slash", "welcome_sparkles", "new_burst", "soon_clock", "update_sync", "drop_splash"):
         layers.append(_poly_layer(ind, "sp1", _star_pts(half_w - 46, -108, 18), gold if fx != "drop_splash" else hi, p_ks, s_ks, r_ks, o_ks, op))

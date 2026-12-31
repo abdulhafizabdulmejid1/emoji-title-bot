@@ -765,13 +765,13 @@ def _render_styled_canvas(
     else:
         stroke_w = 14 if style == "text" else 5
         shadow_shift = 9 if style == "text" else 6
-        shadow_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w, y_shift=shadow_shift)
+        shadow_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w, x_shift=txt_x_shift, y_shift=txt_y_shift + shadow_shift)
         canvas.alpha_composite(_add_alpha_glow(shadow_m, (0, 0, 0), radius=8, intensity=0.65))
         if stroke_w > 0:
-            out_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w)
+            out_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=stroke_w, x_shift=txt_x_shift, y_shift=txt_y_shift)
             out_color = outline_rgb
             canvas.alpha_composite(_colorize_mask(out_m, (*out_color, 255)))
-        core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
+        core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0, x_shift=txt_x_shift, y_shift=txt_y_shift)
         if style == "luxury":
             lux_top = tuple(min(255, int(c + (255 - c) * 0.78)) for c in glow_rgb)
             lux_bot = bg2 if palette.key != "black" else (148, 163, 184)

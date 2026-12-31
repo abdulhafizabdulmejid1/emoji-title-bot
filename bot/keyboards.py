@@ -548,11 +548,11 @@ def templates_kb(
 ) -> InlineKeyboardMarkup:
     """Clean zero-jealousy /templates layout (100% pure-vector editable designs):
 
-    - Default view (`show_premium=False`): shows ALL 16 Free signature templates (8×2)
+    - Default view (`show_premium=False`): shows ALL 24 Free signature templates (12×2)
       with ZERO locked VIP buttons visible + active seasonal holiday templates + one
       full-width RED button (`style="danger"`) at the bottom hiding the VIP section.
-    - Premium view (`show_premium=True`): shows ALL 12 Exclusive VIP signature templates
-      (6×2, locked 🔒 for non-VIP, GREEN 👑 for VIP).
+    - Premium view (`show_premium=True`): shows ALL 18 Exclusive VIP signature templates
+      (9×2, locked 🔒 for non-VIP, GREEN 👑 for VIP).
     """
     from .templates import TEMPLATES, is_seasonal_unlocked
 
