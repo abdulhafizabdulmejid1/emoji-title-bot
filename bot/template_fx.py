@@ -758,6 +758,124 @@ def _poly_layer(
     }
 
 
+def _path_layer(
+    ind: int,
+    nm: str,
+    pts: list[list[float]],
+    stroke_rgb: tuple[int, int, int],
+    stroke_w: float,
+    p_ks: dict[str, Any],
+    s_ks: dict[str, Any],
+    r_ks: dict[str, Any],
+    o_ks: dict[str, Any],
+    op: int = 180,
+    closed: bool = False,
+) -> dict[str, Any]:
+    return {
+        "ddd": 0,
+        "ind": ind,
+        "ty": 4,
+        "nm": nm,
+        "sr": 1,
+        "ks": {"o": o_ks, "r": r_ks, "p": p_ks, "a": {"a": 0, "k": [0, 0, 0]}, "s": s_ks},
+        "ao": 0,
+        "shapes": [
+            {
+                "ty": "gr",
+                "nm": nm,
+                "it": [
+                    {
+                        "ty": "sh",
+                        "d": 1,
+                        "ks": {"a": 0, "k": {"c": closed, "v": pts, "i": [[0, 0]] * len(pts), "o": [[0, 0]] * len(pts)}},
+                        "nm": "p",
+                        "hd": False,
+                    },
+                    {
+                        "ty": "st",
+                        "c": {"a": 0, "k": _rgba(stroke_rgb)},
+                        "o": {"a": 0, "k": 100},
+                        "w": {"a": 0, "k": stroke_w},
+                        "lc": 2,
+                        "lj": 2,
+                        "ml": 4,
+                        "bm": 0,
+                        "nm": "st",
+                        "hd": False,
+                    },
+                    {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                ],
+            }
+        ],
+        "ip": 0,
+        "op": op,
+        "st": 0,
+        "bm": 0,
+    }
+
+
+def _rect_layer(
+    ind: int,
+    nm: str,
+    pos: list[float],
+    size: list[float],
+    radius: float,
+    fill_rgb: tuple[int, int, int] | None,
+    p_ks: dict[str, Any],
+    s_ks: dict[str, Any],
+    r_ks: dict[str, Any],
+    o_ks: dict[str, Any],
+    op: int = 180,
+    stroke_rgb: tuple[int, int, int] | None = None,
+    stroke_w: float = 0.0,
+) -> dict[str, Any]:
+    it: list[dict[str, Any]] = [
+        {"ty": "rc", "d": 1, "s": {"a": 0, "k": size}, "p": {"a": 0, "k": pos}, "r": {"a": 0, "k": radius}, "nm": "rc", "hd": False}
+    ]
+    if fill_rgb is not None:
+        it.append({"ty": "fl", "c": {"a": 0, "k": _rgba(fill_rgb)}, "o": {"a": 0, "k": 100}, "r": 1, "bm": 0, "nm": "fl", "hd": False})
+    if stroke_rgb is not None and stroke_w > 0:
+        it.append(
+            {
+                "ty": "st",
+                "c": {"a": 0, "k": _rgba(stroke_rgb)},
+                "o": {"a": 0, "k": 100},
+                "w": {"a": 0, "k": stroke_w},
+                "lc": 2,
+                "lj": 2,
+                "ml": 4,
+                "bm": 0,
+                "nm": "st",
+                "hd": False,
+            }
+        )
+    it.append(
+        {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}}
+    )
+    return {
+        "ddd": 0,
+        "ind": ind,
+        "ty": 4,
+        "nm": nm,
+        "sr": 1,
+        "ks": {"o": o_ks, "r": r_ks, "p": p_ks, "a": {"a": 0, "k": [0, 0, 0]}, "s": s_ks},
+        "ao": 0,
+        "shapes": [{"ty": "gr", "nm": nm, "it": it}],
+        "ip": 0,
+        "op": op,
+        "st": 0,
+        "bm": 0,
+    }
+
+
+def _arc_pts(cx: float, cy: float, r: float, deg_start: float, deg_end: float, steps: int = 8) -> list[list[float]]:
+    pts: list[list[float]] = []
+    for k in range(steps + 1):
+        ang = math.radians(deg_start + (deg_end - deg_start) * (k / steps))
+        pts.append([round(cx + math.cos(ang) * r, 1), round(cy + math.sin(ang) * r, 1)])
+    return pts
+
+
 def _circle_layer(
     ind: int,
     nm: str,
@@ -887,16 +1005,154 @@ def build_tgs_fx_layers(
             ind += 1
     elif fx in ("gift_bow", "price_tag", "discount_pct", "dm_bubbles", "news_desk", "sold_stamp", "check_circle", "closed_sign", "wifi_signal", "plus_badge", "bell_ring", "share_arrow", "gear_chip", "shield_badge", "megaphone_fx", "heart_glow"):
         cx_i = lx if fx in ("news_desk", "check_circle", "closed_sign", "plus_badge", "shield_badge", "megaphone_fx") else rx
-        col_i = (
-            (236, 72, 153) if fx == "discount_pct"
-            else (239, 68, 68) if fx in ("gift_bow", "sold_stamp", "closed_sign")
-            else (244, 63, 94) if fx == "heart_glow"
-            else (16, 185, 129) if fx == "check_circle"
-            else (56, 189, 248) if fx in ("gear_chip", "shield_badge")
-            else gold if fx in ("price_tag", "bell_ring")
-            else (255, 255, 255)
-        )
-        layers.append(_circle_layer(ind, "icon_badge", [cx_i, 0], 44, col_i, p_ks, s_ks, r_ks, o_ks, op))
+        white = (255, 255, 255)
+        slate = (15, 23, 42)
+        ink_mid = (51, 65, 85)
+        # Note: in Lottie, earlier layers render ON TOP of later layers.
+        if fx == "check_circle":
+            layers.append(_path_layer(ind, "chk", [[cx_i - 12, 1], [cx_i - 3, 10], [cx_i + 13, -8]], white, 6.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "chk_bg", [cx_i, 0], 50, (16, 185, 129), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "chk_rim", [cx_i, 0], 58, white, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "sold_stamp":
+            layers.append(_path_layer(ind, "x1", [[cx_i - 11, -11], [cx_i + 11, 11]], white, 6.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_path_layer(ind, "x2", [[cx_i + 11, -11], [cx_i - 11, 11]], white, 6.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "sold_bg", [cx_i, 0], 50, (220, 38, 38), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "sold_rim", [cx_i, 0], 58, white, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "closed_sign":
+            layers.append(_path_layer(ind, "slash", [[cx_i - 16, 16], [cx_i + 16, -16]], (239, 68, 68), 6.0, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_path_layer(ind, "ring_r", _arc_pts(cx_i, 0, 22, 0, 360, 16), (239, 68, 68), 4.5, p_ks, s_ks, r_ks, o_ks, op, closed=True))
+            ind += 1
+            layers.append(_path_layer(ind, "ring_w", _arc_pts(cx_i, 0, 24, 0, 360, 16), white, 7.5, p_ks, s_ks, r_ks, o_ks, op, closed=True))
+        elif fx == "plus_badge":
+            layers.append(_path_layer(ind, "pl_h", [[cx_i - 12, 0], [cx_i + 12, 0]], slate, 6.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_path_layer(ind, "pl_v", [[cx_i, -12], [cx_i, 12]], slate, 6.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "pl_bg", [cx_i, 0], 50, hi, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "pl_rim", [cx_i, 0], 58, white, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "discount_pct":
+            layers.append(_circle_layer(ind, "pct_d1", [cx_i - 10, -10], 11, white, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "pct_d2", [cx_i + 10, 10], 11, white, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_path_layer(ind, "pct_s", [[cx_i - 12, 12], [cx_i + 12, -12]], white, 6.0, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "pct_bg", [cx_i, 0], 54, (236, 72, 153), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "pct_rim", [cx_i, 0], 62, white, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "wifi_signal":
+            wy = 18.0
+            for idx_a, rr_w in enumerate((16.0, 29.0, 42.0)):
+                layers.append(_path_layer(ind, f"wf_{idx_a}", _arc_pts(cx_i, wy, rr_w, 222, 318, 7), white, 5.5, p_ks, s_ks, r_ks, o_ks, op))
+                ind += 1
+            layers.append(_circle_layer(ind, "wf_dot", [cx_i, wy], 14, white, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "price_tag":
+            layers.append(_path_layer(ind, "pt_l1", [[cx_i + 3, -7], [cx_i + 16, -7]], gold_edge, 3.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_path_layer(ind, "pt_l2", [[cx_i + 3, 6], [cx_i + 13, 6]], gold_edge, 3.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "pt_hole", [cx_i - 9, 0], 9.5, slate, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            tag = [[cx_i - 24, 0], [cx_i - 4, -21], [cx_i + 24, -21], [cx_i + 24, 21], [cx_i - 4, 21]]
+            layers.append(_poly_layer(ind, "pt_body", tag, gold, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold_edge, stroke_w=3.5))
+        elif fx == "gift_bow":
+            layers.append(_rect_layer(ind, "gf_rib", [cx_i, 3], [11, 48], 0, gold, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_rect_layer(ind, "gf_lid", [cx_i, -16], [56, 13], 4, (248, 113, 113), p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=(127, 29, 29), stroke_w=2.5))
+            ind += 1
+            layers.append(_rect_layer(ind, "gf_box", [cx_i, 7], [50, 39], 5, (239, 68, 68), p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=(127, 29, 29), stroke_w=3.0))
+            ind += 1
+            layers.append(_path_layer(ind, "gf_bl", _arc_pts(cx_i - 10, -29, 8.5, 0, 360, 10), gold, 4.5, p_ks, s_ks, r_ks, o_ks, op, closed=True))
+            ind += 1
+            layers.append(_path_layer(ind, "gf_br", _arc_pts(cx_i + 10, -29, 8.5, 0, 360, 10), gold, 4.5, p_ks, s_ks, r_ks, o_ks, op, closed=True))
+        elif fx == "dm_bubbles":
+            bg_c = hex_to_rgb(palette.bg_start)
+            for idx_d, dx in enumerate((-8.0, 0.0, 8.0)):
+                layers.append(_circle_layer(ind, f"dm_d{idx_d}", [cx_i - 7 + dx, 0], 6, bg_c, p_ks, s_ks, r_ks, o_ks, op))
+                ind += 1
+            layers.append(_poly_layer(ind, "dm_tail", [[cx_i - 17, 10], [cx_i - 9, 10], [cx_i - 20, 22]], white, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_rect_layer(ind, "dm_fg", [cx_i - 7, 0], [42, 29], 9, white, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=bg_c, stroke_w=2.0))
+            ind += 1
+            layers.append(_rect_layer(ind, "dm_bg", [cx_i + 9, -15], [30, 21], 7, (210, 255, 240), p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "news_desk":
+            for idx_n, ry in enumerate((2.0, 10.0, 18.0)):
+                layers.append(_path_layer(ind, f"nw_l{idx_n}", [[cx_i - 16, ry], [cx_i + 16, ry]], ink_mid, 3.5, p_ks, s_ks, r_ks, o_ks, op))
+                ind += 1
+            layers.append(_rect_layer(ind, "nw_hd", [cx_i, -13], [32, 12], 2, (29, 78, 216), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_rect_layer(ind, "nw_card", [cx_i, 0], [48, 52], 6, white, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=slate, stroke_w=3.0))
+        elif fx == "bell_ring":
+            layers.append(_path_layer(ind, "bl_wl", _arc_pts(cx_i - 26, -6, 10, 138, 222, 6), white, 3.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_path_layer(ind, "bl_wr", _arc_pts(cx_i + 26, -6, 10, -42, 42, 6), white, 3.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            bell = [
+                [cx_i - 25, 14], [cx_i - 18, -5], [cx_i - 15, -16], [cx_i - 8, -22],
+                [cx_i + 8, -22], [cx_i + 15, -16], [cx_i + 18, -5], [cx_i + 25, 14],
+            ]
+            layers.append(_poly_layer(ind, "bl_body", bell, gold, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold_edge, stroke_w=3.0))
+            ind += 1
+            layers.append(_circle_layer(ind, "bl_clap", [cx_i, 19], 12, gold, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_circle_layer(ind, "bl_top", [cx_i, -25], 8, gold, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "share_arrow":
+            arrow = [
+                [cx_i + 23, -4], [cx_i + 2, -23], [cx_i + 2, -10],
+                [cx_i - 20, -6], [cx_i - 23, 18], [cx_i - 6, 4],
+                [cx_i + 2, 4], [cx_i + 2, 16],
+            ]
+            layers.append(_poly_layer(ind, "sh_arr", arrow, white, p_ks, s_ks, r_ks, o_ks, op))
+        elif fx == "gear_chip":
+            layers.append(_rect_layer(ind, "gc_core", [cx_i, 0], [18, 18], 3, (56, 189, 248), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_rect_layer(ind, "gc_body", [cx_i, 0], [40, 40], 6, slate, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=white, stroke_w=3.5))
+            ind += 1
+            for idx_p, off in enumerate((-10.0, 0.0, 10.0)):
+                layers.append(_path_layer(ind, f"gc_pv{idx_p}", [[cx_i + off, -29], [cx_i + off, 29]], (125, 211, 252), 4.0, p_ks, s_ks, r_ks, o_ks, op))
+                ind += 1
+                layers.append(_path_layer(ind, f"gc_ph{idx_p}", [[cx_i - 29, off], [cx_i + 29, off]], (125, 211, 252), 4.0, p_ks, s_ks, r_ks, o_ks, op))
+                ind += 1
+        elif fx == "shield_badge":
+            st5: list[list[float]] = []
+            for k in range(10):
+                ang = -math.pi * 0.5 + k * math.pi / 5.0
+                rr_s = 11.5 if k % 2 == 0 else 5.2
+                st5.append([round(cx_i + math.cos(ang) * rr_s, 1), round(-2.0 + math.sin(ang) * rr_s, 1)])
+            layers.append(_poly_layer(ind, "sd_star", st5, gold, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            sh_pts = [
+                [cx_i, -26], [cx_i + 22, -16], [cx_i + 19, 6],
+                [cx_i, 26], [cx_i - 19, 6], [cx_i - 22, -16],
+            ]
+            layers.append(_poly_layer(ind, "sd_body", sh_pts, (59, 130, 246), p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold, stroke_w=4.5))
+        elif fx == "megaphone_fx":
+            layers.append(_path_layer(ind, "mg_wav", _arc_pts(cx_i + 14, -1, 14, -55, 55, 6), gold, 4.5, p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            cone = [[cx_i - 22, -7], [cx_i + 14, -22], [cx_i + 14, 19], [cx_i - 22, 6]]
+            layers.append(_poly_layer(ind, "mg_cone", cone, white, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=slate, stroke_w=2.5))
+            ind += 1
+            layers.append(_rect_layer(ind, "mg_hnd", [cx_i - 7, 15], [9, 17], 2, gold, p_ks, s_ks, r_ks, o_ks, op, stroke_rgb=gold_edge, stroke_w=2.0))
+        elif fx == "heart_glow":
+            def _heart_poly(scale_h: float) -> list[list[float]]:
+                pts_h: list[list[float]] = []
+                for k in range(16):
+                    t = (2.0 * math.pi * k) / 16.0
+                    hx = 16.0 * (math.sin(t) ** 3)
+                    hy = -(13.0 * math.cos(t) - 5.0 * math.cos(2 * t) - 2.0 * math.cos(3 * t) - math.cos(4 * t))
+                    pts_h.append([round(cx_i + hx * scale_h, 1), round(-2.0 + hy * scale_h, 1)])
+                return pts_h
+
+            layers.append(_poly_layer(ind, "ht_in", _heart_poly(1.08), (244, 63, 94), p_ks, s_ks, r_ks, o_ks, op))
+            ind += 1
+            layers.append(_poly_layer(ind, "ht_out", _heart_poly(1.38), white, p_ks, s_ks, r_ks, o_ks, op))
     elif fx in ("sale_slash", "welcome_sparkles", "new_burst", "soon_clock", "update_sync", "drop_splash"):
         layers.append(_poly_layer(ind, "sp1", _star_pts(half_w - 46, -108, 18), gold if fx != "drop_splash" else hi, p_ks, s_ks, r_ks, o_ks, op))
     return layers

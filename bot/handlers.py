@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import html
 import io
 import json
@@ -1498,13 +1499,70 @@ def build_router(
             "Change <b>font, color, case, tilt, lines &amp; tiles</b> — or open <b>⚡ Animated Studio</b>!"
         )
 
-    async def _update_vip_nano_card(callback: CallbackQuery, uid: int, lang: str, meta, draft: RenderOptions, reply_markup=None, caption_override: str | None = None) -> None:
+    _nb_locks: dict[tuple[int, int], asyncio.Lock] = {}
+    _nb_lock_refs: dict[tuple[int, int], int] = {}
+    _nb_seq: dict[tuple[int, int], int] = {}
+
+    @asynccontextmanager
+    async def _nb_lock_for(uid: int, mid: int):
+        key = (uid, mid)
+        lock = _nb_locks.get(key)
+        if lock is None:
+            if len(_nb_locks) > 1000:
+                stale = [k for k in list(_nb_locks) if _nb_lock_refs.get(k, 0) == 0]
+                for k in stale:
+                    _nb_locks.pop(k, None)
+                    _nb_lock_refs.pop(k, None)
+                    _nb_seq.pop(k, None)
+            lock = asyncio.Lock()
+            _nb_locks[key] = lock
+        _nb_lock_refs[key] = _nb_lock_refs.get(key, 0) + 1
+        try:
+            async with lock:
+                yield
+        finally:
+            rem = _nb_lock_refs.get(key, 1) - 1
+            if rem <= 0:
+                _nb_lock_refs.pop(key, None)
+                if len(_nb_locks) > 1000:
+                    _nb_locks.pop(key, None)
+                    _nb_seq.pop(key, None)
+            else:
+                _nb_lock_refs[key] = rem
+
+    def _next_nb_seq(uid: int, mid: int) -> int:
+        key = (uid, mid)
+        if len(_nb_seq) > 1000:
+            stale = [k for k in list(_nb_seq) if k != key and _nb_lock_refs.get(k, 0) == 0]
+            for k in stale:
+                _nb_seq.pop(k, None)
+        nxt = _nb_seq.get(key, 0) + 1
+        _nb_seq[key] = nxt
+        return nxt
+
+    async def _update_vip_nano_card(
+        callback: CallbackQuery,
+        uid: int,
+        lang: str,
+        meta,
+        draft: RenderOptions,
+        reply_markup=None,
+        caption_override: str | None = None,
+        *,
+        expected_seq: int | None = None,
+    ) -> None:
         from .vip_nano_badges import render_vip_nano_preview
 
         mid = callback.message.message_id
+        seq_key = (uid, mid)
+        my_seq = expected_seq if expected_seq is not None else _next_nb_seq(uid, mid)
         async with _limiter.render_semaphore:
             prev = await asyncio.to_thread(render_vip_nano_preview, meta.key, draft.text, renderer.fonts, draft=draft)
+        if _nb_seq.get(seq_key) != my_seq:
+            return
         cap = caption_override if caption_override is not None else await _vip_nano_caption(lang, meta, draft)
+        if _nb_seq.get(seq_key) != my_seq:
+            return
         kb = reply_markup if reply_markup is not None else vip_nano_detail_kb(lang, meta.key, draft=draft)
         try:
             await callback.message.edit_media(
@@ -1513,6 +1571,8 @@ def build_router(
             )
         except TelegramBadRequest as exc:
             if "not modified" not in str(exc).lower():
+                if _nb_seq.get(seq_key) != my_seq:
+                    return
                 sent = await callback.message.answer_photo(
                     BufferedInputFile(prev, filename=f"vipnb_{meta.key}.png"),
                     caption=cap,
@@ -1522,7 +1582,8 @@ def build_router(
                     db.bind_draft_mem(uid, sent.message_id, draft)
                     await db.save_draft(uid, draft, msg_id=sent.message_id)
         else:
-            db.bind_draft_mem(uid, mid, draft)
+            if _nb_seq.get(seq_key) == my_seq:
+                db.bind_draft_mem(uid, mid, draft)
 
     @router.callback_query(F.data.startswith("nb:pick:"))
     async def cb_vip_nano_pick(callback: CallbackQuery) -> None:
@@ -1622,18 +1683,23 @@ def build_router(
             return
         _, field, direction = callback.data.split(":", 2)
         delta = 1 if direction == "next" else -1
-        d = dict(draft.__dict__)
-        if field == "font":
-            f_keys = font_keys_for_text(draft.text)
-            idx = f_keys.index(draft.font) if draft.font in f_keys else 0
-            d["font"] = f_keys[(idx + delta) % len(f_keys)]
-        elif field == "color":
-            idx = NB_COLOR_KEYS.index(draft.color) if draft.color in NB_COLOR_KEYS else 0
-            d["color"] = NB_COLOR_KEYS[(idx + delta) % len(NB_COLOR_KEYS)]
-        updated = RenderOptions(**d)
         await callback.answer()
-        await db.save_draft(uid, updated, msg_id=mid)
-        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated)
+        async with _nb_lock_for(uid, mid):
+            cur = await db.get_draft(uid, msg_id=mid)
+            if not cur or cur.vip_nb_key != meta.key:
+                return
+            d = dict(cur.__dict__)
+            if field == "font":
+                f_keys = font_keys_for_text(cur.text)
+                idx = f_keys.index(cur.font) if cur.font in f_keys else 0
+                d["font"] = f_keys[(idx + delta) % len(f_keys)]
+            elif field == "color":
+                idx = NB_COLOR_KEYS.index(cur.color) if cur.color in NB_COLOR_KEYS else 0
+                d["color"] = NB_COLOR_KEYS[(idx + delta) % len(NB_COLOR_KEYS)]
+            updated = RenderOptions(**d)
+            seq = _next_nb_seq(uid, mid)
+            await db.save_draft(uid, updated, msg_id=mid)
+            await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated, expected_seq=seq)
 
     @router.callback_query(F.data.startswith("nbpick:"))
     async def cb_vip_nano_picker(callback: CallbackQuery) -> None:
@@ -1685,23 +1751,30 @@ def build_router(
             await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
             return
         _, field, value = callback.data.split(":", 2)
-        d = dict(draft.__dict__)
-        if field == "font" and value in FONTS:
-            d["font"] = value
-            keep_cap = tr(prefs.lang, "pick_font")
-            updated = RenderOptions(**d)
-            keep_kb = vip_nano_font_picker_kb(prefs.lang, meta.key, updated.font, updated.text)
-        elif field == "color" and value in NB_TEXT_COLORS:
-            d["color"] = value
-            keep_cap = tr(prefs.lang, "pick_color")
-            updated = RenderOptions(**d)
-            keep_kb = vip_nano_color_picker_kb(prefs.lang, meta.key, updated.color)
-        else:
+        if not ((field == "font" and value in FONTS) or (field == "color" and value in NB_TEXT_COLORS)):
             await callback.answer()
             return
         await callback.answer("✓")
-        await db.save_draft(uid, updated, msg_id=mid)
-        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated, reply_markup=keep_kb, caption_override=keep_cap)
+        async with _nb_lock_for(uid, mid):
+            cur = await db.get_draft(uid, msg_id=mid)
+            if not cur or cur.vip_nb_key != meta.key:
+                return
+            d = dict(cur.__dict__)
+            if field == "font":
+                d["font"] = value
+                keep_cap = tr(prefs.lang, "pick_font")
+                updated = RenderOptions(**d)
+                keep_kb = vip_nano_font_picker_kb(prefs.lang, meta.key, updated.font, updated.text)
+            else:
+                d["color"] = value
+                keep_cap = tr(prefs.lang, "pick_color")
+                updated = RenderOptions(**d)
+                keep_kb = vip_nano_color_picker_kb(prefs.lang, meta.key, updated.color)
+            seq = _next_nb_seq(uid, mid)
+            await db.save_draft(uid, updated, msg_id=mid)
+            await _update_vip_nano_card(
+                callback, uid, prefs.lang, meta, updated, reply_markup=keep_kb, caption_override=keep_cap, expected_seq=seq
+            )
 
     @router.callback_query(F.data.startswith("nbtog:"))
     async def cb_vip_nano_toggle(callback: CallbackQuery) -> None:
@@ -1725,24 +1798,29 @@ def build_router(
             await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
             return
         what = callback.data.split(":", 1)[1]
-        d = dict(draft.__dict__)
-        if what == "case":
-            if not draft.uppercase and not draft.lowercase:
-                d["uppercase"], d["lowercase"] = True, False
-            elif draft.uppercase:
-                d["uppercase"], d["lowercase"] = False, True
-            else:
-                d["uppercase"], d["lowercase"] = False, False
-        elif what == "slant":
-            order = ["", "italic", "upright"]
-            idx = order.index(draft.nb_slant) if draft.nb_slant in order else 0
-            d["nb_slant"] = order[(idx + 1) % len(order)]
-        elif what == "lines":
-            d["lines"] = 2 if draft.lines == 1 else 1
-        updated = RenderOptions(**d)
         await callback.answer("✓")
-        await db.save_draft(uid, updated, msg_id=mid)
-        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated)
+        async with _nb_lock_for(uid, mid):
+            cur = await db.get_draft(uid, msg_id=mid)
+            if not cur or cur.vip_nb_key != meta.key:
+                return
+            d = dict(cur.__dict__)
+            if what == "case":
+                if not cur.uppercase and not cur.lowercase:
+                    d["uppercase"], d["lowercase"] = True, False
+                elif cur.uppercase:
+                    d["uppercase"], d["lowercase"] = False, True
+                else:
+                    d["uppercase"], d["lowercase"] = False, False
+            elif what == "slant":
+                order = ["", "italic", "upright"]
+                idx = order.index(cur.nb_slant) if cur.nb_slant in order else 0
+                d["nb_slant"] = order[(idx + 1) % len(order)]
+            elif what == "lines":
+                d["lines"] = 2 if cur.lines == 1 else 1
+            updated = RenderOptions(**d)
+            seq = _next_nb_seq(uid, mid)
+            await db.save_draft(uid, updated, msg_id=mid)
+            await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated, expected_seq=seq)
 
     @router.callback_query(F.data.startswith("nbtiles:"))
     async def cb_vip_nano_tiles(callback: CallbackQuery) -> None:
@@ -1767,10 +1845,15 @@ def build_router(
             return
         raw_n = callback.data.split(":", 1)[1]
         n = max(2, min(4, int(raw_n) if raw_n.isdigit() else 3))
-        updated = RenderOptions(**{**draft.__dict__, "tiles": n})
         await callback.answer(f"{n} Tiles")
-        await db.save_draft(uid, updated, msg_id=mid)
-        await _safe_edit_markup(callback.message, await _vip_nano_caption(prefs.lang, meta, updated), vip_nano_detail_kb(prefs.lang, meta.key, draft=updated))
+        async with _nb_lock_for(uid, mid):
+            cur = await db.get_draft(uid, msg_id=mid)
+            if not cur or cur.vip_nb_key != meta.key:
+                return
+            updated = RenderOptions(**{**cur.__dict__, "tiles": n})
+            _next_nb_seq(uid, mid)
+            await db.save_draft(uid, updated, msg_id=mid)
+            await _safe_edit_markup(callback.message, await _vip_nano_caption(prefs.lang, meta, updated), vip_nano_detail_kb(prefs.lang, meta.key, draft=updated))
 
     @router.callback_query(F.data.startswith("nb:back:"))
     async def cb_vip_nano_back(callback: CallbackQuery) -> None:
@@ -1782,12 +1865,17 @@ def build_router(
         prefs = await db.ensure_user(uid)
         key = callback.data.split(":", 2)[2]
         meta = VIP_NANO_MAP.get(key)
-        draft = await db.get_draft(uid, msg_id=callback.message.message_id)
+        mid = callback.message.message_id
+        draft = await db.get_draft(uid, msg_id=mid)
         if not meta or not draft:
             await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
             return
         await callback.answer()
-        await _safe_edit_markup(callback.message, await _vip_nano_caption(prefs.lang, meta, draft), vip_nano_detail_kb(prefs.lang, meta.key, draft=draft))
+        async with _nb_lock_for(uid, mid):
+            cur = await db.get_draft(uid, msg_id=mid)
+            if not cur:
+                return
+            await _safe_edit_markup(callback.message, await _vip_nano_caption(prefs.lang, meta, cur), vip_nano_detail_kb(prefs.lang, meta.key, draft=cur))
 
     @router.callback_query(F.data.startswith("nb:reset:"))
     async def cb_vip_nano_reset(callback: CallbackQuery) -> None:
@@ -1807,12 +1895,14 @@ def build_router(
         if not is_vip:
             await callback.answer(f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!", show_alert=True)
             return
-        old = await db.get_draft(uid, msg_id=mid)
-        cur_txt = old.text if (old and old.text.strip()) else (meta.label_am if prefs.lang == "am" else meta.label_en)
-        updated = default_vip_nano_draft(meta, cur_txt)
         await callback.answer("🔄 Reset!")
-        await db.save_draft(uid, updated, sync=True, msg_id=mid)
-        await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated)
+        async with _nb_lock_for(uid, mid):
+            old = await db.get_draft(uid, msg_id=mid)
+            cur_txt = old.text if (old and old.text.strip()) else (meta.label_am if prefs.lang == "am" else meta.label_en)
+            updated = default_vip_nano_draft(meta, cur_txt)
+            seq = _next_nb_seq(uid, mid)
+            await db.save_draft(uid, updated, sync=True, msg_id=mid)
+            await _update_vip_nano_card(callback, uid, prefs.lang, meta, updated, expected_seq=seq)
 
     @router.callback_query(F.data.startswith("nb:studio:"))
     async def cb_vip_nano_studio(callback: CallbackQuery) -> None:
