@@ -546,15 +546,17 @@ def templates_kb(
     page: int = 0,
     show_premium: bool = False,
 ) -> InlineKeyboardMarkup:
-    """Clean zero-jealousy /templates layout (100% pure-vector editable designs):
+    """Clean zero-jealousy /templates layout:
 
-    - Default view (`show_premium=False`): shows ALL 24 Free signature templates (12×2)
-      with ZERO locked VIP buttons visible + active seasonal holiday templates + one
-      full-width RED button (`style="danger"`) at the bottom hiding the VIP section.
-    - Premium view (`show_premium=True`): shows ALL 18 Exclusive VIP signature templates
-      (9×2, locked 🔒 for non-VIP, GREEN 👑 for VIP).
+    - Default view (`show_premium=False`): shows ALL 24 Free pure-vector animated templates
+      (12×2) with ZERO locked VIP buttons visible + active seasonal holiday templates + one
+      full-width BLUE button (`style="primary"`) at the bottom hiding the VIP section.
+    - Premium view (`show_premium=True`): shows ALL 6 luxury 100% text-free Nano Banana 3D
+      VIP badges (3×2) + ALL 18 Exclusive VIP animated vector templates (9×2), locked 🔒 for
+      non-VIP and GREEN 👑 for VIP!
     """
     from .templates import TEMPLATES, is_seasonal_unlocked
+    from .vip_nano_badges import VIP_NANO_BADGES
 
     _ = page
     seasonal_active = [t for t in TEMPLATES if t.seasonal and is_seasonal_unlocked(t.seasonal)]
@@ -573,19 +575,19 @@ def templates_kb(
                     for t in seasonal_active[i : i + 2]
                 ])
 
-        # 2. ALL 16 Free pure-vector editable signature templates (8 rows × 2 cols)
+        # 2. ALL 24 Free pure-vector editable signature templates (12 rows × 2 cols)
         for i in range(0, len(free_tpls), 2):
             rows.append([
                 InlineKeyboardButton(text=f"{t.emoji} {t.label_for(lang)}", callback_data=f"tpl:{t.key}")
                 for t in free_tpls[i : i + 2]
             ])
 
-        # 3. Full-width RED button hiding ALL VIP templates cleanly at the bottom
+        # 3. Full-width BLUE button hiding ALL VIP templates cleanly at the bottom
         prem_btn_txt = "👑 ፕሪሚየም ቴምፕሌቶች ▾" if lang == "am" else "👑 Premium Templates ▾"
-        rows.append([InlineKeyboardButton(text=prem_btn_txt, callback_data="tplview:prem", style="danger")])
+        rows.append([InlineKeyboardButton(text=prem_btn_txt, callback_data="tplview:prem", style="primary")])
         return InlineKeyboardMarkup(inline_keyboard=rows)
 
-    # ---- Premium expanded view (opened via the full-width RED button) ----
+    # ---- Premium expanded view (opened via the full-width BLUE button) ----
     rows.append([
         InlineKeyboardButton(
             text=("⬅️ ነፃ ቴምፕሌቶች" if lang == "am" else "⬅️ Free Templates"),
@@ -594,6 +596,30 @@ def templates_kb(
         )
     ])
 
+    # 1. ALL 6 Luxury 3D VIP Blank Badges (Nano Banana — zero baked text, 100% editable!)
+    rows.append([
+        InlineKeyboardButton(
+            text=("💎 ልዩ 3D VIP ባጆች 💎" if lang == "am" else "💎 Luxury 3D VIP Badges 💎"),
+            callback_data="noop",
+        )
+    ])
+    for i in range(0, len(VIP_NANO_BADGES), 2):
+        row_nb: list[InlineKeyboardButton] = []
+        for b in VIP_NANO_BADGES[i : i + 2]:
+            name = b.label_am if lang == "am" else b.label_en
+            if is_vip:
+                row_nb.append(InlineKeyboardButton(text=f"{b.emoji} {name} 👑", callback_data=f"nb:pick:{b.key}", style="success"))
+            else:
+                row_nb.append(InlineKeyboardButton(text=f"🔒 {name}", callback_data=f"nb:pick:{b.key}"))
+        rows.append(row_nb)
+
+    # 2. ALL 18 Exclusive VIP Animated Vector Templates
+    rows.append([
+        InlineKeyboardButton(
+            text=("✨ VIP አኒሜትድ ዲዛይኖች ✨" if lang == "am" else "✨ VIP Animated Designs ✨"),
+            callback_data="noop",
+        )
+    ])
     for i in range(0, len(prem_tpls), 2):
         row_btns: list[InlineKeyboardButton] = []
         for t in prem_tpls[i : i + 2]:
@@ -609,6 +635,38 @@ def templates_kb(
     if not is_vip:
         rows.append([InlineKeyboardButton(text=f"⭐ PRO — {stars_price} Stars", callback_data="stars:buy", style="success")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def vip_nano_detail_kb(lang: str, key: str, custom: bool = False) -> InlineKeyboardMarkup:
+    prefix = "nbc:build" if custom else f"nb:build:{key}"
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=("✅ ፓክ ፍጠር (3 Tiles)" if lang == "am" else "✅ Create Pack (3 Tiles)"),
+                    callback_data=f"{prefix}:3",
+                    style="success",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("2 Tiles" if lang == "am" else "2 Tiles"),
+                    callback_data=f"{prefix}:2",
+                    style="primary",
+                ),
+                InlineKeyboardButton(
+                    text=("✏️ ጽሁፍ ቀይር" if lang == "am" else "✏️ Edit Text"),
+                    callback_data=f"nb:edit:{key}",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=("⬅️ ፕሪሚየም" if lang == "am" else "⬅️ Premium"),
+                    callback_data="tplview:prem",
+                )
+            ],
+        ]
+    )
 
 
 def invite_kb(lang: str, invite_url: str, stars_price: int = 100) -> InlineKeyboardMarkup:

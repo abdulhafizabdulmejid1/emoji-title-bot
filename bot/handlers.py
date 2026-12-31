@@ -74,6 +74,7 @@ from .keyboards import (
     support_exit_kb,
     templates_kb,
     tiles_picker_kb,
+    vip_nano_detail_kb,
 )
 from .support_ai import ADMIN_HANDLE, ask_support_ai, clear_support_history
 from .templates import (
@@ -1333,6 +1334,258 @@ def build_router(
             templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"]), show_premium=False),
         )
 
+    @router.callback_query(F.data.startswith("nb:pick:"))
+    async def cb_vip_nano_pick(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP, render_vip_nano_preview
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 2)[2]
+        meta = VIP_NANO_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(
+                f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም ⭐ PRO (Stars) ይክፈቱ!"
+                if prefs.lang == "am"
+                else f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars) for these luxury 3D VIP badges!",
+                show_alert=True,
+            )
+            return
+        lbl = meta.label_am if prefs.lang == "am" else meta.label_en
+        await callback.answer(f"{meta.emoji} {lbl}")
+        async with _limiter.render_semaphore:
+            prev = await asyncio.to_thread(render_vip_nano_preview, meta.key, lbl, renderer.fonts)
+        cap = (
+            f"💎 <b>{meta.emoji} {html.escape(lbl)} 👑</b>\n"
+            "የራስዎን ጽሁፍ (አማርኛ/English/العربية) ለመጻፍ <b>✏️ ጽሁፍ ቀይር</b> ይንኩ!"
+            if prefs.lang == "am"
+            else f"💎 <b>{meta.emoji} {html.escape(lbl)} 👑</b>\n"
+            "Build instantly or tap <b>✏️ Edit Text</b> to write any word in any language!"
+        )
+        await callback.message.answer_photo(
+            BufferedInputFile(prev, filename=f"vipnb_{meta.key}.png"),
+            caption=cap,
+            reply_markup=vip_nano_detail_kb(prefs.lang, meta.key, custom=False),
+        )
+
+    @router.callback_query(F.data.startswith("nb:edit:"))
+    async def cb_vip_nano_edit(callback: CallbackQuery) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        key = callback.data.split(":", 2)[2]
+        meta = VIP_NANO_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(
+                f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም ⭐ PRO (Stars) ይክፈቱ!"
+                if prefs.lang == "am"
+                else f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!",
+                show_alert=True,
+            )
+            return
+        await callback.answer("✏️")
+        await db.set_pending_action(uid, f"nb_text:{meta.key}")
+        lbl = meta.label_am if prefs.lang == "am" else meta.label_en
+        await callback.message.answer(
+            f"✏️ <b>{meta.emoji} {html.escape(lbl)}</b> — የራስዎን ጽሁፍ ይላኩ!\n"
+            "3D ዲዛይኑ ሳይቀየር ንጹሕ ሆኖ በውስጡ ይቀመጣል (አማርኛ / English / العربية)።"
+            if prefs.lang == "am"
+            else f"✏️ <b>{meta.emoji} {html.escape(lbl)}</b> — send your text!\n"
+            "Rendered cleanly inside the blank 3D luxury glass (English / Amharic / Arabic / etc.).",
+            reply_markup=cancel_kb(prefs.lang),
+        )
+
+    async def _build_vip_nano_pack(
+        callback: CallbackQuery,
+        bot: Bot,
+        key: str,
+        label_text: str,
+        tiles_n: int,
+        retry_cb: str,
+        retry_draft: RenderOptions | None = None,
+    ) -> None:
+        from .vip_nano_badges import slice_vip_nano_tiles
+
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        lang = prefs.lang
+        wait_b = _limiter.check_cooldown("build", uid, 15.0)
+        if wait_b > 0:
+            await callback.answer(
+                f"⏳ እባክዎ {wait_b:.0f} ሰከንድ ይጠብቁ!" if lang == "am" else f"⏳ Please wait {wait_b:.0f}s before building another pack.",
+                show_alert=True,
+            )
+            return
+        await callback.answer("💎")
+        if not await _ensure_joined_channel(bot, callback.message, uid, lang):
+            return
+        status_msg = await callback.message.answer(
+            tr(lang, "rendering", bar=_progress_bar(0, tiles_n), done=0, total=tiles_n)
+        )
+        credit_reserved = False
+        pack_created = False
+        created_short_name = ""
+        pack_title = label_text[:50]
+        _refund_credit_once = _make_credit_refunder(db, uid, lambda: credit_reserved and not pack_created)
+        try:
+            async with _limiter.render_semaphore:
+                tiles_list = await asyncio.to_thread(slice_vip_nano_tiles, key, label_text, renderer.fonts, tiles_n)
+            on_prog = _make_throttled_progress(status_msg, lang, "uploading", min_interval=2.0)
+
+            async def on_flood(sec: int) -> None:
+                try:
+                    await status_msg.edit_text(tr(lang, "flood_wait", sec=sec))
+                except Exception:
+                    pass
+
+            def _mark_nb_created(name: str) -> None:
+                nonlocal pack_created, created_short_name
+                pack_created = True
+                created_short_name = name
+
+            pack_title, wm_note, credit_reserved = await _build_rewarded_pack_title(
+                db, settings, bot_username, uid, lang, label_text[:50]
+            )
+            short_name, count, items = await upload_new_emoji_pack(
+                bot=bot,
+                user_id=uid,
+                bot_username=bot_username,
+                title=pack_title,
+                tiles=tiles_list,
+                needs_repainting=False,
+                on_progress=on_prog,
+                on_flood=on_flood,
+                on_created=_mark_nb_created,
+            )
+            pack_created = True
+            await db.record_pack(
+                user_id=uid,
+                short_name=short_name,
+                title=pack_title,
+                sticker_format="static",
+                emoji_count=count,
+                source="created",
+                needs_repainting=False,
+                emoji_items=[it.to_dict() for it in items],
+            )
+            saved = await db.get_pack_by_short_name(uid, short_name)
+            try:
+                await status_msg.delete()
+            except TelegramBadRequest:
+                pass
+            await send_with_effect(
+                callback.message,
+                tr(
+                    lang,
+                    "created_ok",
+                    title=html.escape(pack_title),
+                    count=count,
+                    fmt=_fmt_display(lang, "static"),
+                    repaint_tag="",
+                    link=f"https://t.me/addemoji/{short_name}",
+                )
+                + wm_note,
+                effect_id=EFFECT_CONFETTI,
+                reply_markup=pack_done_kb(lang, short_name, pack_title, saved.id if saved else None, bot_username),
+                disable_web_page_preview=True,
+            )
+        except PackRateLimitError as exc:
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
+            if pack_created and created_short_name:
+                try:
+                    await db.record_pack(uid, created_short_name, pack_title, "static", max(int(exc.uploaded or 0), 1), "created", False, [])
+                except Exception:
+                    pass
+                rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang)
+                await _report_error(status_msg, callback.message, f"✅ https://t.me/addemoji/{created_short_name}\n\n" + rl_txt, reply_markup=rl_kb)
+                return
+            rl_txt, rl_kb = _format_rate_limit_msg(exc.retry_after, lang, retry_cb=retry_cb)
+            rl_msg = await _report_error(status_msg, callback.message, rl_txt, reply_markup=rl_kb)
+            if retry_draft is not None and rl_msg:
+                db.bind_draft_mem(uid, rl_msg.message_id, retry_draft)
+                await db.save_draft(uid, retry_draft, msg_id=rl_msg.message_id)
+        except BaseException as exc:
+            try:
+                await _refund_credit_once()
+            except Exception:
+                pass
+            if not isinstance(exc, Exception):
+                raise
+            logger.exception("VIP Nano badge pack failed for user %d", uid)
+            await _report_error(status_msg, callback.message, tr(lang, "error_generic", err=html.escape(str(exc)[:180])))
+
+    @router.callback_query(F.data.startswith("nb:build:"))
+    async def cb_vip_nano_build(callback: CallbackQuery, bot: Bot) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = callback.data.split(":")
+        key = parts[2] if len(parts) > 2 else ""
+        tiles_n = max(2, min(4, int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 3))
+        meta = VIP_NANO_MAP.get(key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(
+                f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም ⭐ PRO (Stars) ይክፈቱ!"
+                if prefs.lang == "am"
+                else f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!",
+                show_alert=True,
+            )
+            return
+        lbl = meta.label_am if prefs.lang == "am" else meta.label_en
+        await _build_vip_nano_pack(callback, bot, meta.key, lbl, tiles_n, f"nb:build:{meta.key}:{tiles_n}")
+
+    @router.callback_query(F.data.startswith("nbc:build:"))
+    async def cb_vip_nano_custom_build(callback: CallbackQuery, bot: Bot) -> None:
+        from .vip_nano_badges import VIP_NANO_MAP
+
+        if not await guard_callback(callback):
+            return
+        uid = callback.from_user.id
+        prefs = await db.ensure_user(uid)
+        parts = callback.data.split(":")
+        tiles_n = max(2, min(4, int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 3))
+        mid = callback.message.message_id if callback.message else None
+        draft = await db.get_draft(uid, msg_id=mid)
+        if not draft or not draft.vip_nb_key:
+            await callback.answer(tr(prefs.lang, "no_active_draft"), show_alert=True)
+            return
+        meta = VIP_NANO_MAP.get(draft.vip_nb_key)
+        if not meta:
+            await callback.answer("Not found", show_alert=True)
+            return
+        _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+        if not is_vip:
+            await callback.answer(
+                f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም ⭐ PRO (Stars) ይክፈቱ!"
+                if prefs.lang == "am"
+                else f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!",
+                show_alert=True,
+            )
+            return
+        await _build_vip_nano_pack(callback, bot, meta.key, draft.text, tiles_n, f"nbc:build:{tiles_n}", retry_draft=draft)
+
     @router.callback_query(F.data.startswith("gb:") | F.data.startswith("gbc:"))
     async def cb_legacy_image_badge(callback: CallbackQuery) -> None:
         if not await guard_callback(callback):
@@ -1898,6 +2151,78 @@ def build_router(
                 return
             await db.set_pending_action(uid, None)
             await _run_merge_packs(message, bot, db, settings, bot_username, uid, prefs.lang, names)
+            return
+
+        if pending and pending.startswith("nb_text:"):
+            from .text_engine import TextCannotFitError
+            from .vip_nano_badges import VIP_NANO_MAP, render_vip_nano_preview
+
+            key = pending.split(":", 1)[1]
+            meta = VIP_NANO_MAP.get(key)
+            if not meta:
+                await db.set_pending_action(uid, None)
+                await message.answer(tr(prefs.lang, "no_active_draft"), reply_markup=main_menu_kb(prefs.lang))
+                return
+            _, is_vip, _, _, _, _ = await _tier_info(db, settings, uid)
+            if not is_vip:
+                await db.set_pending_action(uid, None)
+                await message.answer(
+                    f"🔒 {VIP_INVITES} ጓደኞችን ይጋብዙ ወይም ⭐ PRO (Stars) ይክፈቱ!"
+                    if prefs.lang == "am"
+                    else f"🔒 Invite {VIP_INVITES} friends or unlock ⭐ PRO (Stars)!"
+                )
+                return
+            if not is_text_allowed(raw):
+                await message.answer(tr(prefs.lang, "moderation_blocked"))
+                return
+            clean_txt = raw.strip()[:40]
+            try:
+                async with _limiter.render_semaphore:
+                    prev = await asyncio.to_thread(
+                        render_vip_nano_preview, meta.key, clean_txt, renderer.fonts, raise_on_overflow=True
+                    )
+            except TextCannotFitError as fit_exc:
+                tip = (
+                    f"⚠️ ይህ ጽሁፍ በዚህ 3D ባጅ ውስጥ በጥራት አይገጥምም!\n"
+                    f"እባክዎ አጭር ጽሁፍ ይሞክሩ — ለምሳሌ: <code>{html.escape(fit_exc.suggestion)}</code>"
+                    if prefs.lang == "am"
+                    else f"⚠️ That text is too long for this luxury 3D badge!\n"
+                    f"Try something shorter, e.g.: <code>{html.escape(fit_exc.suggestion)}</code>"
+                )
+                await message.answer(tip, reply_markup=cancel_kb(prefs.lang))
+                return
+            cap = (
+                f"💎 <b>{meta.emoji} {html.escape(clean_txt)} 👑</b>\n"
+                "ፓክ ለመፍጠር መጠን ይምረጡ!"
+                if prefs.lang == "am"
+                else f"💎 <b>{meta.emoji} {html.escape(clean_txt)} 👑</b>\n"
+                "Luxury 3D badge ready — pick pack width!"
+            )
+            sent = await message.answer_photo(
+                BufferedInputFile(prev, filename=f"vipnb_{meta.key}_custom.png"),
+                caption=cap,
+                reply_markup=vip_nano_detail_kb(prefs.lang, meta.key, custom=True),
+            )
+            opts = RenderOptions(
+                text=clean_txt,
+                mode="banner",
+                style="luxury",
+                color="gold",
+                font="bold",
+                fmt="static",
+                animation="none",
+                lines=1,
+                vip_nb_key=meta.key,
+            )
+            new_mid = sent.message_id if sent else None
+            db.bind_draft_mem(uid, new_mid, opts)
+            try:
+                await db.save_draft(uid, opts, sync=True, msg_id=new_mid)
+            except Exception as exc:
+                logger.warning("Failed to save VIP Nano draft for %d: %s", uid, exc)
+                await message.answer(tr(prefs.lang, "error_generic", err="Could not save draft — please try again."))
+                return
+            await db.set_pending_action(uid, None)
             return
 
         if pending and pending.startswith("gb_text:"):
