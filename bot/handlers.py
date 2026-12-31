@@ -723,22 +723,120 @@ def build_router(
         _bg_user_tasks.add(t)
         t.add_done_callback(_bg_user_tasks.discard)
 
-    async def guard_message(message: Message) -> bool:
+    _fj_ok_cache: dict[int, float] = {}
+    _fj_prompt_ts: dict[int, float] = {}
+
+    async def _is_channel_member(bot: Bot, uid: int, channel: str) -> bool:
+        """Check membership in @channel (60s OK cache so leavers are caught quickly). Fails OPEN if bot isn't admin."""
+        import time as _t
+
+        now = _t.monotonic()
+        if uid in settings.admin_ids:
+            return True
+        last_ok = _fj_ok_cache.get(uid)
+        if last_ok is not None and (now - last_ok) < 60.0:
+            return True
+        chat_ref = f"@{channel.lstrip('@').strip()}"
+        try:
+            member = await bot.get_chat_member(chat_ref, uid)
+            status = str(getattr(member, "status", "") or "").lower()
+            if status in ("left", "kicked"):
+                _fj_ok_cache.pop(uid, None)
+                return False
+            if len(_fj_ok_cache) > 2000:
+                _fj_ok_cache.clear()
+            _fj_ok_cache[uid] = now
+            return True
+        except Exception as exc:
+            logger.warning("Force-join check skipped for %s (add bot as admin to channel): %s", chat_ref, exc)
+            return True
+
+    def _fj_prompt_parts(channel: str, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+        url = f"https://t.me/{channel}"
+        msg = (
+            f"📢 <b>ቦቱን ለመጠቀም መጀመሪያ ቻናላችንን ይቀላቀሉ!</b>\n\n"
+            f"አዳዲስ ዲዛይኖችና ዝመናዎችን ለማግኘት <b>@{html.escape(channel)}</b> ን ይቀላቀሉ፣ ከዚያ <b>ተቀላቅያለሁ</b> ይንኩ።"
+            if lang == "am"
+            else f"📢 <b>Please join our channel to use this bot!</b>\n\n"
+            f"Join <b>@{html.escape(channel)}</b> first, then tap <b>I Joined</b> below to continue."
+        )
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=f"📢 Join @{channel}", url=url, style="primary")],
+                [InlineKeyboardButton(text=("✅ ተቀላቅያለሁ" if lang == "am" else "✅ I Joined"), callback_data="fj:check", style="success")],
+            ]
+        )
+        return msg, kb
+
+    async def _ensure_joined_channel(
+        bot: Bot,
+        target_msg: Message | None,
+        uid: int,
+        lang: str,
+        *,
+        throttle_sec: float = 0.0,
+    ) -> bool:
+        import time as _t
+
+        bcfg = await db.get_bot_settings()
+        if not bcfg["force_join_enabled"]:
+            return True
+        channel = bcfg["force_join_channel"]
+        if await _is_channel_member(bot, uid, channel):
+            return True
+        if target_msg is not None:
+            now = _t.monotonic()
+            if throttle_sec <= 0.0 or (now - _fj_prompt_ts.get(uid, 0.0)) >= throttle_sec:
+                if len(_fj_prompt_ts) > 2000:
+                    _fj_prompt_ts.clear()
+                _fj_prompt_ts[uid] = now
+                msg, kb = _fj_prompt_parts(channel, lang)
+                try:
+                    await target_msg.answer(msg, reply_markup=kb, disable_web_page_preview=True)
+                except Exception:
+                    pass
+        return False
+
+    async def guard_message(message: Message, *, check_join: bool = True) -> bool:
         if not message.from_user:
             return False
-        if not _is_allowed(settings, message.from_user.id):
+        uid = message.from_user.id
+        if not _is_allowed(settings, uid):
             await message.answer(tr(settings.default_lang, "access_denied"))
             return False
-        _track_username(message.from_user.id, message.from_user.username or "")
+        _track_username(uid, message.from_user.username or "")
+        if check_join and message.bot is not None:
+            prefs = await db.ensure_user(uid)
+            if not await _ensure_joined_channel(message.bot, message, uid, prefs.lang):
+                return False
         return True
 
-    async def guard_callback(callback: CallbackQuery) -> bool:
+    async def guard_callback(callback: CallbackQuery, *, check_join: bool = True) -> bool:
         if not callback.from_user:
             return False
-        if not _is_allowed(settings, callback.from_user.id):
+        uid = callback.from_user.id
+        if not _is_allowed(settings, uid):
             await callback.answer(tr(settings.default_lang, "access_denied"), show_alert=True)
             return False
-        _track_username(callback.from_user.id, callback.from_user.username or "")
+        _track_username(uid, callback.from_user.username or "")
+        if check_join and callback.bot is not None:
+            bcfg = await db.get_bot_settings()
+            if bcfg["force_join_enabled"]:
+                channel = bcfg["force_join_channel"]
+                if not await _is_channel_member(callback.bot, uid, channel):
+                    prefs = await db.ensure_user(uid)
+                    alert_txt = (
+                        f"📢 መጀመሪያ @{channel} ይቀላቀሉ!"
+                        if prefs.lang == "am"
+                        else f"📢 Please join @{channel} first!"
+                    )
+                    try:
+                        await callback.answer(alert_txt, show_alert=True)
+                    except Exception:
+                        pass
+                    target = callback.message if isinstance(callback.message, Message) else None
+                    await _ensure_joined_channel(callback.bot, target, uid, prefs.lang, throttle_sec=8.0)
+                    return False
         return True
 
     async def _get_merge_selection(uid: int) -> set[int]:
@@ -755,13 +853,12 @@ def build_router(
 
     @router.message(CommandStart())
     async def cmd_start(message: Message, bot: Bot) -> None:
-        if not await guard_message(message):
+        if not await guard_message(message, check_join=False):
             return
         from .languages import LANG_PICKER_HEADER, detect_telegram_lang
 
         uid = message.from_user.id
         prefs = await db.ensure_user(uid)
-        await db.set_pending_action(uid, None)
         raw_tg_lang = getattr(message.from_user, "language_code", None)
         detected = detect_telegram_lang(raw_tg_lang) or ""
         if raw_tg_lang:
@@ -769,7 +866,7 @@ def build_router(
         start_parts = (message.text or "").split(maxsplit=1)
         payload = start_parts[1].strip() if len(start_parts) > 1 else ""
 
-        # Handle Referral deep-link: /start ref_<USER_ID>
+        # Handle Referral deep-link FIRST so invite rewards aren't lost before Force-Join
         if payload.lower().startswith("ref_"):
             raw_ref = payload[4:].strip()
             if raw_ref.isdigit():
@@ -795,6 +892,11 @@ def build_router(
                 except Exception as exc:
                     logger.debug("Referral record skipped: %s", exc)
 
+        # Require BOTH new AND previously-started users to join the channel!
+        if not await _ensure_joined_channel(bot, message, uid, prefs.lang):
+            return
+
+        await db.set_pending_action(uid, None)
         if payload.lower() == "create":
             await db.set_pending_action(uid, "text")
             await send_with_effect(
@@ -881,56 +983,6 @@ def build_router(
             reply_markup=templates_kb(prefs.lang, is_vip=is_vip, stars_price=int(bcfg["stars_price"])),
         )
 
-    _fj_ok_cache: dict[int, float] = {}
-
-    async def _is_channel_member(bot: Bot, uid: int, channel: str) -> bool:
-        """Check membership in @channel; fails OPEN if bot is not yet admin so users are never locked out."""
-        import time as _t
-
-        now = _t.monotonic()
-        if uid in settings.admin_ids:
-            return True
-        last_ok = _fj_ok_cache.get(uid)
-        if last_ok is not None and (now - last_ok) < 600.0:
-            return True
-        chat_ref = f"@{channel.lstrip('@').strip()}"
-        try:
-            member = await bot.get_chat_member(chat_ref, uid)
-            status = str(getattr(member, "status", "") or "").lower()
-            if status in ("left", "kicked"):
-                return False
-            if len(_fj_ok_cache) > 2000:
-                _fj_ok_cache.clear()
-            _fj_ok_cache[uid] = now
-            return True
-        except Exception as exc:
-            logger.warning("Force-join check skipped for %s (add bot as admin to channel): %s", chat_ref, exc)
-            return True
-
-    async def _ensure_joined_channel(bot: Bot, target_msg: Message, uid: int, lang: str) -> bool:
-        bcfg = await db.get_bot_settings()
-        if not bcfg["force_join_enabled"]:
-            return True
-        channel = bcfg["force_join_channel"]
-        if await _is_channel_member(bot, uid, channel):
-            return True
-        url = f"https://t.me/{channel}"
-        msg = (
-            f"📢 <b>ፓክ ከመፍጠርዎ በፊት ቻናላችንን ይቀላቀሉ!</b>\n\n"
-            f"አዳዲስ ዲዛይኖችና ዝመናዎችን ለማግኘት <b>@{html.escape(channel)}</b> ን ይቀላቀሉ፣ ከዚያ <b>ተቀላቅያለሁ</b> ይንኩ።"
-            if lang == "am"
-            else f"📢 <b>One quick step before creating your pack!</b>\n\n"
-            f"Join <b>@{html.escape(channel)}</b> for updates &amp; new designs, then tap <b>I Joined</b> below."
-        )
-        kb = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text=f"📢 Join @{channel}", url=url, style="primary")],
-                [InlineKeyboardButton(text=("✅ ተቀላቅያለሁ" if lang == "am" else "✅ I Joined"), callback_data="fj:check", style="success")],
-            ]
-        )
-        await target_msg.answer(msg, reply_markup=kb, disable_web_page_preview=True)
-        return False
-
     async def _send_stars_invoice(target_msg: Message, uid: int, lang: str) -> None:
         bcfg = await db.get_bot_settings()
         price = int(bcfg["stars_price"])
@@ -951,23 +1003,40 @@ def build_router(
 
     @router.callback_query(F.data == "fj:check")
     async def cb_fj_check(callback: CallbackQuery, bot: Bot) -> None:
-        if not await guard_callback(callback):
+        if not await guard_callback(callback, check_join=False):
             return
+        from .languages import LANG_PICKER_HEADER, detect_telegram_lang
+
         uid = callback.from_user.id
         prefs = await db.ensure_user(uid)
         _fj_ok_cache.pop(uid, None)
+        _fj_prompt_ts.pop(uid, None)
         bcfg = await db.get_bot_settings()
         if not bcfg["force_join_enabled"] or await _is_channel_member(bot, uid, bcfg["force_join_channel"]):
-            await callback.answer("✅ Verified! You can create packs now.", show_alert=True)
-            try:
-                await callback.message.delete()
-            except TelegramBadRequest:
-                pass
+            await callback.answer(
+                "✅ ተረጋግጧል! አሁን ቦቱን መጠቀም ይችላሉ!"
+                if prefs.lang == "am"
+                else "✅ Verified! You can use the bot now.",
+                show_alert=True,
+            )
+            target = callback.message if isinstance(callback.message, Message) else None
+            if target is not None:
+                try:
+                    await target.delete()
+                except TelegramBadRequest:
+                    pass
+                detected = detect_telegram_lang(getattr(callback.from_user, "language_code", None)) or ""
+                await send_with_effect(
+                    target,
+                    LANG_PICKER_HEADER,
+                    effect_id=EFFECT_HEART,
+                    reply_markup=lang_picker_kb(prefs.lang, detected=detected),
+                )
         else:
             await callback.answer(
-                f"Please join @{bcfg['force_join_channel']} first!"
-                if prefs.lang != "am"
-                else f"እባክዎ መጀመሪያ @{bcfg['force_join_channel']} ይቀላቀሉ!",
+                f"እባክዎ መጀመሪያ @{bcfg['force_join_channel']} ይቀላቀሉ!"
+                if prefs.lang == "am"
+                else f"Please join @{bcfg['force_join_channel']} first!",
                 show_alert=True,
             )
 
