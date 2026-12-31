@@ -219,6 +219,54 @@ TEMPLATE_LOCALIZATIONS: dict[str, dict[str, tuple[str, str]]] = {
         "ru": ("2026", "2026"), "pt": ("2026", "2026"), "hi": ("2026", "2026"), "tr": ("2026", "2026"),
         "de": ("2026", "2026"), "it": ("2026", "2026"), "fa": ("2026", "2026"), "id": ("2026", "2026"),
     },
+    "news": {
+        "en": ("NEWS", "NEWS"), "am": ("ዜና", "ዜና"), "ar": ("أخبار", "أخبار"), "zh": ("新闻", "新闻"),
+        "om": ("ODUU", "ODUU"), "ti": ("ዜና", "ዜና"), "fr": ("ACTUS", "ACTUS"), "es": ("NOTICIAS", "NOTICIAS"),
+        "ru": ("НОВОСТИ", "НОВОСТИ"), "pt": ("NOTÍCIAS", "NOTÍCIAS"), "hi": ("समाचार", "समाचार"), "tr": ("HABER", "HABER"),
+        "de": ("NEWS", "NEWS"), "it": ("NEWS", "NEWS"), "fa": ("اخبار", "اخبار"), "id": ("BERITA", "BERITA"),
+    },
+    "price": {
+        "en": ("PRICE", "PRICE"), "am": ("ዋጋ", "ዋጋ"), "ar": ("السعر", "السعر"), "zh": ("价格", "价格"),
+        "om": ("GATII", "GATII"), "ti": ("ዋጋ", "ዋጋ"), "fr": ("PRIX", "PRIX"), "es": ("PRECIO", "PRECIO"),
+        "ru": ("ЦЕНА", "ЦЕНА"), "pt": ("PREÇO", "PREÇO"), "hi": ("कीमत", "कीमत"), "tr": ("FİYAT", "FİYAT"),
+        "de": ("PREIS", "PREIS"), "it": ("PREZZO", "PREZZO"), "fa": ("قیمت", "قیمت"), "id": ("HARGA", "HARGA"),
+    },
+    "discount": {
+        "en": ("DISCOUNT %", "DISCOUNT"), "am": ("ቅናሽ %", "ቅናሽ %"), "ar": ("تخفيض %", "تخفيض"), "zh": ("折扣 %", "折扣"),
+        "om": ("HIR'ISA %", "DISCOUNT"), "ti": ("ቅናሽ %", "ቅናሽ %"), "fr": ("REMISE %", "REMISE"), "es": ("DESCUENTO", "DESCUENTO"),
+        "ru": ("СКИДКА %", "СКИДКА"), "pt": ("DESCONTO", "DESCONTO"), "hi": ("छूट %", "छूट %"), "tr": ("İNDİRİM %", "İNDİRİM"),
+        "de": ("RABATT %", "RABATT"), "it": ("SCONTO %", "SCONTO"), "fa": ("تخفیف %", "تخفیف"), "id": ("DISKON %", "DISKON"),
+    },
+    "free": {
+        "en": ("FREE", "FREE"), "am": ("ነፃ", "ነፃ"), "ar": ("مجاني", "مجاني"), "zh": ("免费", "免费"),
+        "om": ("BILISA", "FREE"), "ti": ("ብነጻ", "ብነጻ"), "fr": ("GRATUIT", "GRATUIT"), "es": ("GRATIS", "GRATIS"),
+        "ru": ("БЕСПЛАТНО", "БЕСПЛАТНО"), "pt": ("GRÁTIS", "GRÁTIS"), "hi": ("फ्री", "फ्री"), "tr": ("ÜCRETSİZ", "ÜCRETSİZ"),
+        "de": ("GRATIS", "GRATIS"), "it": ("GRATIS", "GRATIS"), "fa": ("رایگان", "رایگان"), "id": ("GRATIS", "GRATIS"),
+    },
+    "dm": {
+        "en": ("DM US", "DM US"), "am": ("ያናግሩን", "ያናግሩን"), "ar": ("راسلنا", "راسلنا"), "zh": ("私信我们", "私信我们"),
+        "om": ("NU QUNNAMAA", "DM US"), "ti": ("ጽሓፉልና", "ጽሓፉልና"), "fr": ("ÉCRIS-NOUS", "DM US"), "es": ("ESCRÍBENOS", "DM US"),
+        "ru": ("НАПИШИ", "НАПИШИ"), "pt": ("CHAME NO DM", "DM US"), "hi": ("संपर्क करें", "DM US"), "tr": ("YAZIN", "DM US"),
+        "de": ("SCHREIB UNS", "DM US"), "it": ("SCRIVICI", "DM US"), "fa": ("پیام دهید", "پیام"), "id": ("CHAT KAMI", "DM US"),
+    },
+    "giveaway": {
+        "en": ("GIVEAWAY", "GIVEAWAY"), "am": ("ስጦታ", "ስጦታ"), "ar": ("مسابقة", "مسابقة"), "zh": ("抽奖福利", "抽奖福利"),
+        "om": ("KENNAA", "GIVEAWAY"), "ti": ("ህያብ", "ህያብ"), "fr": ("CONCOURS", "CONCOURS"), "es": ("SORTEO", "SORTEO"),
+        "ru": ("РОЗЫГРЫШ", "РОЗЫГРЫШ"), "pt": ("SORTEIO", "SORTEIO"), "hi": ("गिवअवे", "गिवअवे"), "tr": ("ÇEKİLİŞ", "ÇEKİLİŞ"),
+        "de": ("GEWINNSPIEL", "GIVEAWAY"), "it": ("GIVEAWAY", "GIVEAWAY"), "fa": ("جایزه", "جایزه"), "id": ("GIVEAWAY", "GIVEAWAY"),
+    },
+    "special": {
+        "en": ("SPECIAL", "SPECIAL"), "am": ("ልዩ ቅናሽ", "ልዩ ቅናሽ"), "ar": ("عرض خاص", "عرض خاص"), "zh": ("特别推荐", "特别推荐"),
+        "om": ("ADDAA", "SPECIAL"), "ti": ("ፍሉይ", "ፍሉይ"), "fr": ("SPÉCIAL", "SPÉCIAL"), "es": ("ESPECIAL", "ESPECIAL"),
+        "ru": ("ОСОБОЕ", "ОСОБОЕ"), "pt": ("ESPECIAL", "ESPECIAL"), "hi": ("स्पेशल", "स्पेशल"), "tr": ("ÖZEL", "ÖZEL"),
+        "de": ("SPEZIAL", "SPEZIAL"), "it": ("SPECIALE", "SPECIALE"), "fa": ("ویژه", "ویژه"), "id": ("SPESIAL", "SPESIAL"),
+    },
+    "alert": {
+        "en": ("ALERT", "ALERT"), "am": ("ማስጠንቀቂያ", "ማስጠንቀቂያ"), "ar": ("تنبيه", "تنبيه"), "zh": ("提醒", "提醒"),
+        "om": ("AKEEKACHISA", "ALERT"), "ti": ("መጠንቀቕታ", "መጠንቀቕታ"), "fr": ("ALERTE", "ALERTE"), "es": ("ALERTA", "ALERTA"),
+        "ru": ("ТРЕВОГА", "ТРЕВОГА"), "pt": ("ALERTA", "ALERTA"), "hi": ("अलर्ट", "अलर्ट"), "tr": ("UYARI", "UYARI"),
+        "de": ("ACHTUNG", "ACHTUNG"), "it": ("AVVISO", "AVVISO"), "fa": ("هشدار", "هشدار"), "id": ("PERINGATAN", "ALERT"),
+    },
 }
 
 VIP_INVITES = 3
@@ -229,9 +277,7 @@ GOLD_COLOR_KEYS: frozenset[str] = frozenset({"champagne", "aurora", "rose", "cri
 GOLD_STYLE_KEYS: frozenset[str] = frozenset({"luxury", "double", "banner3d"})
 
 TEMPLATES: tuple[EmojiTemplate, ...] = (
-    # Featured VIP template — sits full-width GREEN on row 1 (unlocked at 3+ invites!)
-    EmojiTemplate("vip", "👑", "VIP", "VIP", "luxury", "gold", "glow", "akira", "vip_crown", vip_only=True, featured_blue=True),
-    # Free signature templates (11 — EVERY SINGLE ONE visually distinct!)
+    # Free signature templates (16 — 8 neat rows × 2, ALL visually distinct, 100% pure-vector & editable!)
     EmojiTemplate("live", "🔴", "LIVE", "LIVE", "pill", "red", "pulse", "impact", "live_dot"),
     EmojiTemplate("sale", "🏷️", "SALE -50%", "SALE -50%", "ticket", "red", "sheen", "impact", "sale_slash"),
     EmojiTemplate("open", "🟢", "OPEN", "OPEN", "rounded", "emerald", "breathe", "bold", "open_marquee"),
@@ -243,15 +289,24 @@ TEMPLATES: tuple[EmojiTemplate, ...] = (
     EmojiTemplate("soon", "⏳", "COMING SOON", "COMING SOON", "glass", "purple", "fade", "akira", "soon_clock"),
     EmojiTemplate("hot", "🔥", "HOT DEAL", "HOT DEAL", "banner3d", "sunset", "pulse", "akira", "hot_flame"),
     EmojiTemplate("join", "✈️", "JOIN US", "JOIN US", "chatbubble", "blue", "sway", "bold", "join_arrow"),
-    # Exclusive VIP Referral Reward templates (GREEN, unlocked at 3+ invites — ALL UNIQUE!)
+    EmojiTemplate("news", "📰", "NEWS", "NEWS", "double", "blue", "sheen", "serif", "news_desk"),
+    EmojiTemplate("price", "🏷️", "PRICE", "PRICE", "pill", "emerald", "glow", "impact", "price_tag"),
+    EmojiTemplate("discount", "💯", "DISCOUNT %", "DISCOUNT", "ticket", "purple", "shimmer", "impact", "discount_pct"),
+    EmojiTemplate("free", "🎁", "FREE", "FREE", "banner3d", "gold", "pulse", "impact", "gift_bow"),
+    EmojiTemplate("dm", "💬", "DM US", "DM US", "chatbubble", "emerald", "sway", "bold", "dm_bubbles"),
+    # Exclusive VIP Referral Reward templates (12 — 6 neat rows × 2, hidden behind RED button!)
+    EmojiTemplate("vip", "👑", "VIP", "VIP", "luxury", "gold", "glow", "akira", "vip_crown", vip_only=True, featured_blue=True),
     EmojiTemplate("official", "🏛️", "OFFICIAL", "OFFICIAL", "double", "blue", "glow", "serif", "official_crest", vip_only=True),
-    EmojiTemplate("pro", "⚡", "PRO", "PRO", "stripe", "black", "sheen", "akira", "pro_circuit", vip_only=True),
+    EmojiTemplate("pro", "⚡", "PRO", "PRO", "stripe", "cyber", "sheen", "akira", "pro_circuit", vip_only=True),
     EmojiTemplate("king", "👑", "KING", "KING", "banner3d", "crimson", "breathe", "akira", "king_tiara", vip_only=True),
     EmojiTemplate("limited", "🌹", "LIMITED", "LIMITED", "ribbon", "rose", "fade", "impact", "limited_seal", vip_only=True),
     EmojiTemplate("verified", "✅", "VERIFIED", "VERIFIED", "pill", "emerald", "glow", "bold", "verified_seal", vip_only=True),
-    EmojiTemplate("exclusive", "💎", "EXCLUSIVE", "EXCLUSIVE", "block3d", "aurora", "shimmer", "akira", "diamond_crest", vip_only=True),
+    EmojiTemplate("exclusive", "💎", "EXCLUSIVE", "EXCLUSIVE", "luxury", "aurora", "shimmer", "akira", "diamond_crest", vip_only=True),
     EmojiTemplate("best", "🏆", "BEST SELLER", "BEST", "shield", "gold", "pulse", "impact", "best_trophy", vip_only=True),
     EmojiTemplate("urgent", "🚨", "URGENT", "URGENT", "square", "red", "glitch", "impact", "urgent_alert", vip_only=True),
+    EmojiTemplate("giveaway", "🎉", "GIVEAWAY", "GIVEAWAY", "banner3d", "purple", "shimmer", "akira", "gift_bow", vip_only=True),
+    EmojiTemplate("special", "⭐", "SPECIAL", "SPECIAL", "luxury", "crimson", "glow", "akira", "special_star", vip_only=True),
+    EmojiTemplate("alert", "⚠️", "ALERT", "ALERT", "square", "gold", "pulse", "impact", "urgent_alert", vip_only=True),
     # Seasonal Islamic & Neutral Event Templates (auto-unlock FREE for ALL users on Ramadan & Eid days!)
     EmojiTemplate("ramadan", "🌙", "RAMADAN", "RAMADAN KAREEM", "luxury", "gold", "glow", "akira", "king_tiara", vip_only=True, seasonal="ramadan"),
     EmojiTemplate("eid", "✨", "EID MUBARAK", "EID MUBARAK", "luxury", "emerald", "shimmer", "akira", "welcome_sparkles", vip_only=True, seasonal="eid"),

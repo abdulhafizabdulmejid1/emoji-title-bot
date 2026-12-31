@@ -745,7 +745,20 @@ def _build_tgs_bytes(
     else:
         text_box_w = 340.0 if has_bg else 380.0
         text_box_h = 164.0 if has_bg else 350.0
+    # Reserve space for side/top vector FX icons in .TGS so animated text never overlaps icons!
+    fx_shift_x = 0.0
+    if template_fx and has_bg and not needs_repainting:
+        from .template_fx import fx_safe_pads
+
+        fxl, fxr, _, _ = fx_safe_pads(template_fx, 512, 512, 0.72)
+        extra_l = max(0.0, fxl - 36.0)
+        extra_r = max(0.0, fxr - 36.0)
+        text_box_w = max(140.0, text_box_w - extra_l - extra_r)
+        fx_shift_x = (extra_l - extra_r) * 0.5
     contours = _extract_text_contours(fonts, text, font_key, text_box_w, text_box_h, decimals=decimals, already_shaped=already_shaped)
+    if fx_shift_x != 0.0:
+        for c in contours:
+            c["v"] = [[round(vx + fx_shift_x, decimals), vy] for vx, vy in c["v"]]
     if not contours:
         # Clean diamond fallback vector if a character has no vector outline in any font
         r = 120.0
@@ -1022,7 +1035,8 @@ def _build_tgs_bytes(
             rw, rh = (banner_w if is_multi else 456), 300
         elif style == "double":
             bg_fill = _grad_fill(bg1, bg2, [-210, -140], [210, 140], shimmer=(animation in ("shimmer", "sheen", "glow")))
-            bg_stroke = _stroke((255, 255, 255), 14, 92)
+            rim_col = (255, 214, 68) if template_fx == "official_crest" else (255, 255, 255)
+            bg_stroke = _stroke(rim_col, 14, 92)
             rad = 64.0
             rw, rh = (banner_w if is_multi else 456), 300
         elif style == "dashed":
@@ -1199,7 +1213,7 @@ def _build_tgs_bytes(
             rw, rh = (banner_w if is_multi else 456), 296
         else:
             bg_fill = _grad_fill(bg1, bg2, [-(banner_w * 0.5) if is_multi else -230, -150], [(banner_w * 0.5) if is_multi else 230, 150], shimmer=(animation == "shimmer"))
-            bg_stroke = None
+            bg_stroke = _stroke((255, 255, 255), 6, 48)
             rad = 150.0
             rw, rh = (banner_w if is_multi else 460), 300
         if has_bg:
@@ -1223,7 +1237,8 @@ def _build_tgs_bytes(
     if template_fx and include_sparkles and not needs_repainting:
         from .template_fx import build_tgs_fx_layers
 
-        fx_layers = build_tgs_fx_layers(template_fx, palette, 100, p_ks, s_ks, r_ks, o_ks, TGS_FRAMES)
+        fx_half_w = (banner_w * 0.5) if is_multi else 225.0
+        fx_layers = build_tgs_fx_layers(template_fx, palette, 100, p_ks, s_ks, r_ks, o_ks, TGS_FRAMES, half_w=fx_half_w)
         # Put FX layers right in front of badge_bg (lower index in Lottie = higher z-order)
         for i_fx, lay in enumerate(fx_layers):
             lay["ind"] = 200 + i_fx

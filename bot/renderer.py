@@ -165,21 +165,29 @@ def estimate_banner_tiles(
     style: str,
     requested_tiles: int = 0,
     max_tiles: int = 12,
+    template_fx: str = "",
 ) -> int:
     if requested_tiles > 0:
         return max(1, min(requested_tiles, max_tiles))
 
+    from .template_fx import fx_safe_pads
+
     probe_size = 180
     pad_x = 64 if style in ("pill", "luxury", "glass") else 34
+    fx_l, fx_r, _, _ = fx_safe_pads(template_fx, 600, 300, 1.0) if template_fx else (0.0, 0.0, 0.0, 0.0)
+    eff_extra = max(0.0, fx_l + fx_r - pad_x)
     max_w = max((_measure_line_width(fonts, line, font_key, probe_size) for line in lines), default=0.0)
     target_canvas_h = 300.0
     if len(lines) == 1:
-        effective_ratio = (max_w + pad_x * 2) / target_canvas_h
+        effective_ratio = (max_w + pad_x * 2 + eff_extra) / target_canvas_h
         tiles = int(math.ceil(effective_ratio * 0.90))
     else:
-        scaled_w = max_w * 0.54 + pad_x * 2
+        scaled_w = max_w * 0.54 + pad_x * 2 + eff_extra
         tiles = int(math.ceil((scaled_w / target_canvas_h) * 0.92))
-    return max(2 if len("".join(lines)) >= 4 else 1, min(tiles, max_tiles))
+    # Guarantee enough room for left/right ornaments even on very short words like "HI" or "ነፃ"!
+    has_side_fx = (fx_l + fx_r) >= 95.0
+    min_tiles = 3 if has_side_fx else (2 if len("".join(lines)) >= 4 else 1)
+    return max(min_tiles, min(tiles, max_tiles))
 
 
 def _measure_line_bounds(
@@ -370,33 +378,79 @@ def _render_styled_canvas(
     elif len(lines) >= 2 and style in ("ribbon", "shield"):
         margin_y = max(6, int(round(28 * sc)))
 
+    def _badge_polish(
+        mask: Image.Image,
+        rim_draw_fn=None,
+        gloss_alpha: int = 46,
+        shadow_shift: int = 8,
+    ) -> None:
+        """Apply tasteful soft drop shadow + subtle curved top specular sheen (zero blinding glare)."""
+        if shadow_shift > 0:
+            sh = Image.new("L", (w, h), 0)
+            sh.paste(mask, (0, max(2, int(round(shadow_shift * sc)))))
+            sh_rgba = _add_alpha_glow(sh, (0, 0, 0), radius=max(2.0, 9.0 * sc), intensity=0.42)
+            # Draw shadow behind existing badge pixels!
+            base_copy = canvas.copy()
+            canvas.paste((0, 0, 0, 0), (0, 0, w, h))
+            canvas.alpha_composite(sh_rgba)
+            canvas.alpha_composite(base_copy)
+        # Subtle curved upper-half gloss highlight clipped strictly inside mask
+        top_cut = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(top_cut).rectangle((0, 0, w, int(h * 0.48)), fill=gloss_alpha)
+        sheen_m = ImageChops.darker(mask, top_cut)
+        canvas.alpha_composite(_colorize_mask(sheen_m, (255, 255, 255, 255)))
+        if rim_draw_fn is not None:
+            rim_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            rim_draw_fn(ImageDraw.Draw(rim_layer))
+            canvas.alpha_composite(rim_layer)
+
+    def _rich_vgrad(c1: tuple[int, int, int], c2: tuple[int, int, int]) -> Image.Image:
+        # Subtle lighter crown + deeper grounded bottom while staying 100% faithful to user palette!
+        top_c = tuple(min(255, int(c + (255 - c) * 0.14)) for c in c2)
+        bot_c = tuple(max(0, int(c * 0.80)) for c in c1)
+        return _linear_gradient(w, h, top_c, bot_c, horizontal=False)
+
     if style == "pill":
-        # Exact horizontal gradient pill (sampled directly from user's reference: #2C88CF -> #57ABE7)
         pill_box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = (h - 2 * margin_y) // 2
         pill_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(pill_mask).rounded_rectangle(pill_box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(pill_mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(pill_mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            pill_mask,
+            rim_draw_fn=lambda d: d.rounded_rectangle(pill_box, radius=radius, outline=(255, 255, 255, 118), width=max(2, int(round(4 * sc)))),
+            gloss_alpha=44,
+        )
 
     elif style == "rounded":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(38, (h - 2 * margin_y) // 4)
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            mask,
+            rim_draw_fn=lambda d: d.rounded_rectangle(box, radius=radius, outline=(*outline_rgb, 210) if template_fx == "open_marquee" else (255, 255, 255, 115), width=max(2, int(round(6 * sc if template_fx == "open_marquee" else 4 * sc)))),
+            gloss_alpha=42,
+        )
 
     elif style == "square":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(mask).rounded_rectangle(box, radius=6, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        ImageDraw.Draw(mask).rounded_rectangle(box, radius=max(4, int(round(10 * sc))), fill=255)
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            mask,
+            rim_draw_fn=lambda d: d.rounded_rectangle(box, radius=max(4, int(round(10 * sc))), outline=(255, 255, 255, 115), width=max(2, int(round(4 * sc)))),
+            gloss_alpha=40,
+        )
 
     elif style == "ticket":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         mask = Image.new("L", (w, h), 0)
         md = ImageDraw.Draw(mask)
-        md.rounded_rectangle(box, radius=20, fill=255)
-        notch_r = 22
+        md.rounded_rectangle(box, radius=max(10, int(round(20 * sc))), fill=255)
+        notch_r = max(10, int(round(20 * sc)))
         mid_y = h // 2
         for cx, cy in [
             (margin_x, margin_y),
@@ -407,10 +461,19 @@ def _render_styled_canvas(
             (w - margin_x, mid_y),
         ]:
             md.ellipse((cx - notch_r, cy - notch_r, cx + notch_r, cy + notch_r), fill=0)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+
+        def _ticket_rim(d: ImageDraw.ImageDraw) -> None:
+            # Subtle vertical stub perforation near left edge for authentic ticket feel
+            px = margin_x + int(round(32 * sc))
+            yy = margin_y + int(round(22 * sc))
+            while yy < h - margin_y - int(round(18 * sc)):
+                d.line([(px, yy), (px, yy + int(round(9 * sc)))], fill=(255, 255, 255, 130), width=max(2, int(round(2.5 * sc))))
+                yy += int(round(16 * sc))
+
+        _badge_polish(mask, rim_draw_fn=_ticket_rim, gloss_alpha=42)
 
     elif style == "chatbubble":
-        # Sleek speech bubble pill with soft bottom-left pointer tail
         tail_h = max(12, int(round(28 * sc)))
         b_bot = h - margin_y - tail_h // 2
         b_top = max(8, margin_y - tail_h // 2)
@@ -424,10 +487,14 @@ def _render_styled_canvas(
             [(tx, b_bot - 6), (tx + int(round(44 * sc)), b_bot - 6), (tx - int(round(12 * sc)), b_bot + tail_h)],
             fill=255,
         )
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            mask,
+            rim_draw_fn=lambda d: d.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 118), width=max(2, int(round(3.5 * sc)))),
+            gloss_alpha=44,
+        )
 
     elif style == "shield":
-        # Modern chevron/shield crest banner with beveled side points
         top_y = margin_y
         bot_y = h - margin_y
         mid_y = (top_y + bot_y) // 2
@@ -442,13 +509,14 @@ def _render_styled_canvas(
         ]
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).polygon(poly, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
-        rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ImageDraw.Draw(rim).polygon(poly, outline=(255, 255, 255, 175), width=max(2, int(round(4 * sc))))
-        canvas.alpha_composite(rim)
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            mask,
+            rim_draw_fn=lambda d: d.polygon(poly, outline=(255, 255, 255, 195), width=max(2, int(round(4.5 * sc)))),
+            gloss_alpha=44,
+        )
 
     elif style == "banner3d":
-        # Crisp extruded offset pill badge with subtle top sheen
         dx = max(4, int(round(10 * sc)))
         dy = max(5, int(round(12 * sc)))
         radius = max(12, (h - 2 * margin_y - dy) // 2)
@@ -459,23 +527,21 @@ def _render_styled_canvas(
         front_box = (margin_x, margin_y, w - margin_x - dx, h - margin_y - dy)
         f_mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(f_mask).rounded_rectangle(front_box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(f_mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
-        sheen = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(sheen).rounded_rectangle(
-            (margin_x + int(10 * sc), margin_y + int(6 * sc), w - margin_x - dx - int(10 * sc), (margin_y + h - margin_y - dy) // 2),
-            radius=max(8, radius // 2),
-            fill=48,
+        canvas.alpha_composite(_colorize_mask(f_mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            f_mask,
+            rim_draw_fn=lambda d: d.rounded_rectangle(front_box, radius=radius, outline=(255, 255, 255, 128), width=max(2, int(round(3.5 * sc)))),
+            gloss_alpha=48,
+            shadow_shift=0,
         )
-        sheen = ImageChops.darker(sheen, f_mask)
-        canvas.alpha_composite(_colorize_mask(sheen, (255, 255, 255, 255)))
 
     elif style == "dashed":
-        # Stitched patch badge with crisp dashed white inner border
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(int(round(44 * sc)), (h - 2 * margin_y) // 3)
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(mask, gloss_alpha=42)
         inset = max(6, int(round(12 * sc)))
         x0, y0, x1, y1 = margin_x + inset, margin_y + inset, w - margin_x - inset, h - margin_y - inset
         sd = ImageDraw.Draw(canvas)
@@ -485,61 +551,66 @@ def _render_styled_canvas(
         x = x0 + radius // 2
         while x < x1 - radius // 2:
             x_end = min(x1 - radius // 2, x + dash)
-            sd.line([(x, y0), (x_end, y0)], fill=(255, 255, 255, 225), width=sw)
-            sd.line([(x, y1), (x_end, y1)], fill=(255, 255, 255, 225), width=sw)
+            sd.line([(x, y0), (x_end, y0)], fill=(255, 255, 255, 232), width=sw)
+            sd.line([(x, y1), (x_end, y1)], fill=(255, 255, 255, 232), width=sw)
             x += dash + gap
         y = y0 + max(8, int(round(14 * sc)))
         while y < y1 - max(8, int(round(14 * sc))):
             y_end = min(y1 - max(8, int(round(14 * sc))), y + dash)
-            sd.line([(x0, y), (x0, y_end)], fill=(255, 255, 255, 225), width=sw)
-            sd.line([(x1, y), (x1, y_end)], fill=(255, 255, 255, 225), width=sw)
+            sd.line([(x0, y), (x0, y_end)], fill=(255, 255, 255, 232), width=sw)
+            sd.line([(x1, y), (x1, y_end)], fill=(255, 255, 255, 232), width=sw)
             y += dash + gap
 
     elif style == "stripe":
-        # Dark modern card with bold glowing palette accent bar on the left
+        # Rich dark obsidian card tinted slightly toward palette + blazing glowing left accent bar!
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(int(round(36 * sc)), (h - 2 * margin_y) // 3)
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, (15, 23, 42), (30, 41, 59), horizontal=False)))
-        bar_w = max(12, int(round(30 * sc)))
+        dark_top = tuple(max(12, int(14 + c * 0.14)) for c in bg1)
+        dark_bot = tuple(max(8, int(10 + c * 0.08)) for c in outline_rgb)
+        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, dark_top, dark_bot, horizontal=False)))
+        bar_w = max(14, int(round(28 * sc)))
         bar_m = Image.new("L", (w, h), 0)
         ImageDraw.Draw(bar_m).rectangle((margin_x, margin_y, margin_x + bar_w, h - margin_y), fill=255)
         bar_m = ImageChops.darker(bar_m, mask)
-        canvas.alpha_composite(_colorize_mask(bar_m, _linear_gradient(w, h, bg1, bg2, horizontal=False)))
-        rim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(*glow_rgb, 150), width=max(2, int(round(3 * sc))))
-        canvas.alpha_composite(rim)
+        canvas.alpha_composite(_colorize_mask(bar_m, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            mask,
+            rim_draw_fn=lambda d: d.rounded_rectangle(box, radius=radius, outline=(*glow_rgb, 185), width=max(2, int(round(3.5 * sc)))),
+            gloss_alpha=28,
+        )
 
     elif style == "double":
-        # Double-framed refined badge with crisp outer border + white halo gap
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
         radius = min(int(round(46 * sc)), (h - 2 * margin_y) // 3)
         outer_m = Image.new("L", (w, h), 0)
         ImageDraw.Draw(outer_m).rounded_rectangle(box, radius=radius, fill=255)
-        canvas.alpha_composite(_colorize_mask(outer_m, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(outer_m, _rich_vgrad(bg1, bg2)))
+        _badge_polish(outer_m, gloss_alpha=42)
         gap1 = max(5, int(round(11 * sc)))
         gap2 = max(9, int(round(18 * sc)))
+        inner_col = (255, 214, 68, 240) if template_fx == "official_crest" else (255, 255, 255, 225)
+        inner_col2 = (255, 240, 175, 130) if template_fx == "official_crest" else (255, 255, 255, 118)
         frame_d = ImageDraw.Draw(canvas)
         frame_d.rounded_rectangle(
             (margin_x + gap1, margin_y + gap1, w - margin_x - gap1, h - margin_y - gap1),
             radius=max(6, radius - gap1),
-            outline=(255, 255, 255, 220),
-            width=max(2, int(round(4 * sc))),
+            outline=inner_col,
+            width=max(2, int(round(4.5 * sc))),
         )
         frame_d.rounded_rectangle(
             (margin_x + gap2, margin_y + gap2, w - margin_x - gap2, h - margin_y - gap2),
             radius=max(4, radius - gap2),
-            outline=(255, 255, 255, 110),
+            outline=inner_col2,
             width=max(1, int(round(2 * sc))),
         )
 
     elif style == "ribbon":
-        # Waving curved ribbon banner (00:24 in recording)
         top_pts: list[tuple[float, float]] = []
         bot_pts: list[tuple[float, float]] = []
         steps = max(32, w // 18)
-        amp = 22.0
+        amp = 18.0 * sc
         for i in range(steps + 1):
             t = i / steps
             x = margin_x + t * (w - 2 * margin_x)
@@ -549,7 +620,12 @@ def _render_styled_canvas(
         poly = top_pts + list(reversed(bot_pts))
         mask = Image.new("L", (w, h), 0)
         ImageDraw.Draw(mask).polygon(poly, fill=255)
-        canvas.alpha_composite(_colorize_mask(mask, _linear_gradient(w, h, bg1, bg2, horizontal=True)))
+        canvas.alpha_composite(_colorize_mask(mask, _rich_vgrad(bg1, bg2)))
+        _badge_polish(
+            mask,
+            rim_draw_fn=lambda d: d.polygon(poly, outline=(255, 255, 255, 120), width=max(2, int(round(3 * sc)))),
+            gloss_alpha=42,
+        )
 
     elif style == "luxury":
         box = (margin_x, margin_y, w - margin_x, h - margin_y)
@@ -607,11 +683,20 @@ def _render_styled_canvas(
         ImageDraw.Draw(rim).rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 195), width=6)
         canvas.alpha_composite(rim)
 
+    from .template_fx import fx_safe_pads
+
     flat_badge = style in ("pill", "rounded", "square", "ticket", "ribbon", "chatbubble", "shield", "banner3d", "dashed", "stripe", "double")
     pad_inner_x = max(14, int(round((72 if style == "shield" else (56 if style in ("pill", "ticket", "stripe", "double") else (50 if has_bg else 32))) * sc)))
     pad_inner_y = max(10, int(round(((margin_y + (20 if len(lines) >= 2 else (36 if style in ("chatbubble", "double", "dashed") else 34)) * sc) if flat_badge else (64 * sc if style == "outline" else (58 * sc if has_bg else 44 * sc))))))
-    avail_w = max(80, w - 2 * pad_inner_x)
-    avail_h = max(48, h - 2 * pad_inner_y)
+    fx_l, fx_r, fx_t, fx_b = fx_safe_pads(template_fx, w, h, sc) if (template_fx and style != "adaptive") else (0.0, 0.0, 0.0, 0.0)
+    eff_left = max(pad_inner_x, int(round(fx_l)))
+    eff_right = max(pad_inner_x, int(round(fx_r)))
+    eff_top = max(pad_inner_y, int(round(fx_t + margin_y * 0.45))) if fx_t > 0 else pad_inner_y
+    eff_bot = max(pad_inner_y, int(round(fx_b + margin_y * 0.45))) if fx_b > 0 else pad_inner_y
+    avail_w = max(80, w - eff_left - eff_right)
+    avail_h = max(48, h - eff_top - eff_bot)
+    txt_x_shift = int(round((eff_left - eff_right) * 0.5))
+    txt_y_shift = int(round((eff_top - eff_bot) * 0.5))
     # Reserve space for style-specific outline stroke so letters NEVER touch/cross the badge border!
     est_stroke_ratio = 0.0
     if style == "outline":
@@ -627,11 +712,13 @@ def _render_styled_canvas(
     fg_grad = _linear_gradient(w, h, fg1, fg2, horizontal=False)
 
     if flat_badge:
-        # Ensure readable foreground on fixed dark `stripe` card (e.g. when user picks White palette)
         text_rgb = fg1
         if style == "stripe" and (0.299 * fg1[0] + 0.587 * fg1[1] + 0.114 * fg1[2]) < 140:
             text_rgb = (248, 250, 252)
-        core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0)
+        # Subtle crisp grounding shadow so letters pop cleanly on bright emerald, gold, cyan & red!
+        sh_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=max(1, int(round(3 * sc))), x_shift=txt_x_shift, y_shift=txt_y_shift + max(2, int(round(5 * sc))))
+        canvas.alpha_composite(_add_alpha_glow(sh_m, (0, 0, 0), radius=max(1.5, 4.0 * sc), intensity=0.45))
+        core_m = _draw_runs_mask((w, h), fonts, lines, font_key, font_size, stroke_width=0, x_shift=txt_x_shift, y_shift=txt_y_shift)
         canvas.alpha_composite(_colorize_mask(core_m, (*text_rgb, 255)))
         if template_fx:
             from .template_fx import apply_template_fx_pillow
@@ -1187,7 +1274,7 @@ class EmojiRenderer:
             return 1
         if opts.mode == "letters":
             return max(1, len(_extract_letter_chars(" ".join(lines), opts.unique_letters)))
-        return estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
+        return estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner, template_fx=opts.template_fx)
 
     def _build_base_strip(self, opts: RenderOptions) -> tuple[list[Image.Image], list[str], Image.Image, int, int]:
         lines = _normalize_lines(opts.text, opts.lines, opts.uppercase, opts.lowercase)
@@ -1209,7 +1296,7 @@ class EmojiRenderer:
             rows = int(math.ceil(len(tiles_img) / cols))
             return tiles_img, chars, sheet, cols, rows
 
-        n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
+        n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner, template_fx=opts.template_fx)
         # Keep peak RAM safe on 256 MiB free containers when rendering very wide banners
         eff_scale = 2 if n_tiles >= 10 else SCALE
         hi = _render_styled_canvas(self.fonts, lines, n_tiles * TILE_SIZE * eff_scale, TILE_SIZE * eff_scale, opts.style, palette, opts.font, template_fx=opts.template_fx)
@@ -1311,7 +1398,7 @@ class EmojiRenderer:
                 raise RuntimeError("TGS vector engine requires fontTools. Install requirements-lite.txt.")
             rendered = []
             if opts.mode == "banner":
-                n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner)
+                n_tiles = estimate_banner_tiles(self.fonts, lines, opts.font, opts.style, opts.tiles, self.max_tiles_banner, template_fx=opts.template_fx)
                 banner_text = "\n".join(lines).strip() or "?"
                 for idx in range(n_tiles):
                     tgs_bytes = render_tgs_emoji(
