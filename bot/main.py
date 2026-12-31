@@ -297,11 +297,69 @@ async def run_bot() -> None:
     dp = Dispatcher()
     dp.include_router(build_router(db, renderer, settings, bot_username, admin_bot=admin_bot))
 
+    async def _verify_force_join_admin() -> None:
+        from .db import normalize_channel_username
+
+        try:
+            bcfg = await db.get_bot_settings()
+            if not bcfg["force_join_enabled"]:
+                logger.info("Force-Join is currently DISABLED in bot_settings.")
+                return
+            channel = normalize_channel_username(bcfg["force_join_channel"])
+            member = await bot.get_chat_member(f"@{channel}", me.id)
+            raw_status = getattr(member, "status", None)
+            status = str(getattr(raw_status, "value", raw_status) or "").strip().lower()
+            if status in ("administrator", "creator"):
+                logger.info("Force-Join startup check OK: @%s is %s in @%s", bot_username, status, channel)
+            else:
+                logger.error(
+                    "Force-Join startup check FAILED: @%s status is '%s' in @%s — add bot as Administrator! (fail-closed active)",
+                    bot_username,
+                    status,
+                    channel,
+                )
+                if admin_bot is not None and settings.admin_ids:
+                    warn = (
+                        f"🚨 <b>Force-Join Startup Check Failed</b>\n\n"
+                        f"@{html.escape(bot_username)} is currently <code>{html.escape(status or 'unknown')}</code> "
+                        f"in <b>@{html.escape(channel)}</b>.\n"
+                        f"Please add <b>@{html.escape(bot_username)}</b> as an <b>Administrator</b> in "
+                        f"<b>@{html.escape(channel)}</b> so members can be verified.\n"
+                        f"<i>Access is blocked fail-closed until fixed.</i>"
+                    )
+                    for aid in settings.admin_ids:
+                        try:
+                            await admin_bot.send_message(aid, warn)
+                        except Exception:
+                            pass
+        except Exception as exc:
+            logger.error(
+                "Force-Join startup check ERROR for @%s: %s (fail-closed active)",
+                bot_username,
+                _safe_err(exc, bot.token),
+            )
+            if admin_bot is not None and settings.admin_ids:
+                warn = (
+                    f"🚨 <b>Force-Join Startup Check Failed</b>\n\n"
+                    f"@{html.escape(bot_username)} could not verify membership in the Force-Join channel.\n"
+                    f"Error: <code>{html.escape(_safe_err(exc, bot.token)[:180])}</code>\n"
+                    f"Please add <b>@{html.escape(bot_username)}</b> as an <b>Administrator</b> in your channel.\n"
+                    f"<i>Access is blocked fail-closed until fixed.</i>"
+                )
+                for aid in settings.admin_ids:
+                    try:
+                        await admin_bot.send_message(aid, warn)
+                    except Exception:
+                        pass
+
     try:
+        await _verify_force_join_admin()
         try:
             await bot.delete_webhook(drop_pending_updates=True)
         except Exception as exc:
             logger.warning("delete_webhook warning (continuing): %s", exc)
+        allowed_updates = dp.resolve_used_update_types()
+        logger.info("Polling allowed_updates: %s", allowed_updates)
         if admin_dp is not None and admin_bot is not None:
             async def _supervise_admin() -> None:
                 backoff = 2
@@ -327,7 +385,7 @@ async def run_bot() -> None:
                 adm_task = asyncio.create_task(_supervise_admin())
                 digest_task = asyncio.create_task(daily_digest_loop(admin_bot, db, settings, bot_username))
                 try:
-                    await dp.start_polling(bot, handle_signals=True)
+                    await dp.start_polling(bot, handle_signals=True, allowed_updates=allowed_updates)
                 finally:
                     try:
                         await admin_dp.stop_polling()
@@ -342,7 +400,7 @@ async def run_bot() -> None:
 
             await _run_both()
         else:
-            await dp.start_polling(bot)
+            await dp.start_polling(bot, allowed_updates=allowed_updates)
     finally:
         if health_runner is not None:
             await health_runner.cleanup()

@@ -23,6 +23,21 @@ class RefundPreWriteError(RuntimeError):
     """Raised when release_no_wm_credit fails before attempting any DB write."""
 
 
+_TG_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{5,32}$")
+
+
+def normalize_channel_username(raw: Any, default: str = "tgbotdevelopement") -> str:
+    """Normalize a Telegram channel reference (URL, @handle, or bare name) to bare username."""
+    s = str(raw or "").strip()
+    s = re.sub(r"^https?://(?:www\.)?(?:t\.me|telegram\.me)/", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"^(?:t\.me|telegram\.me)/", "", s, flags=re.IGNORECASE)
+    s = s.split("?", 1)[0].split("#", 1)[0].strip("/")
+    if "/" in s:
+        s = s.split("/", 1)[0]
+    s = s.lstrip("@").strip()
+    return s if _TG_USERNAME_RE.fullmatch(s) else default
+
+
 @dataclass
 class UserPrefs:
     user_id: int
@@ -299,13 +314,15 @@ class _PremiumMetaMixin:
         cfg = meta.get("bot_settings") or {}
         return {
             "force_join_enabled": bool(cfg.get("force_join_enabled", True)),
-            "force_join_channel": str(cfg.get("force_join_channel") or "tgbotdevelopement").lstrip("@").strip() or "tgbotdevelopement",
+            "force_join_channel": normalize_channel_username(cfg.get("force_join_channel")),
             "stars_price": max(1, int(cfg.get("stars_price") or 100)),
         }
 
     async def set_bot_setting(self, key: str, value: Any) -> dict[str, Any]:
         if key not in ("force_join_enabled", "force_join_channel", "stars_price"):
             raise ValueError(f"Unsupported setting: {key}")
+        if key == "force_join_channel":
+            value = normalize_channel_username(value)
         async with self._meta_lock:
             meta = await self._load_meta()  # type: ignore[attr-defined]
             cfg = meta.setdefault("bot_settings", {})
